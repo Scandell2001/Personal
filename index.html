@@ -841,11 +841,17 @@ V.branches=async()=>{
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
  ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}</small></div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sb">Volver</button></div>
+ <h3>Provincias para los clientes</h3>
+ <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
+ <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></details>
+ <details class="line"><summary>Próximamente (${provCfg().pronto.length})</summary><div id="pq">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().pronto.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></details>
  <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://" value="${esc(p.sucLink||'')}">
  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p>`;
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
  $('#sn').onclick=()=>go('branch');
  $('#sb').onclick=back;
+ const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
+ app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
 };
 V.branch=id=>{
@@ -863,8 +869,8 @@ V.branch=id=>{
  <h3>Provincias que atiende</h3>
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por ella.</p>
- <div class="actions"><button id="bk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
- $('#bk').onclick=()=>{sucPin=null;back()};
+ <div class="actions"><button id="sbk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
+ $('#sbk').onclick=()=>{sucPin=null;back()};
  const send=(pn,tel,name)=>{const link=portal().sucLink||'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
  if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name);
  const save_=async reset=>{
@@ -1546,7 +1552,8 @@ function portalData(c){
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
-const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,cuentas:accountLines().map(a=>({metodo:a.m,info:a.info}))});
+const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
+const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info}))});
 const portalItem=c=>{const x={id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -2232,12 +2239,13 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
+const APP_VER='v28';
+async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
  app.innerHTML=`<h2>Ajustes</h2>
- <button class="gold wide" id="goacc">Cuentas de pago</button>
- <button class="wide" id="gosuc">Sucursales</button>
+ <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button class="wide" id="gosuc">Sucursales</button></div>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
  <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
  <label for="lg">Logo</label><input id="lg" type="file" accept="image/*">
@@ -2254,6 +2262,8 @@ V.settings=()=>{
  <div class="actions"><button class="pri wide" id="ok">Guardar ajustes</button></div>
  <h3>App de clientes</h3><div id="port"></div>
  <h3>Seguridad</h3><div id="sec"></div>
+ <h3>Versión</h3>
+ <p>Versión ${APP_VER}. Si subiste una versión nueva y no la ves, toca el botón.</p><div class="actions"><button class="wide" id="upd">Buscar actualización</button></div>
  <h3>Copia de seguridad</h3>
  <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
  <div class="actions"><button id="exp">Compartir copia</button><button id="dl">Guardar copia</button></div>
@@ -2269,6 +2279,7 @@ V.settings=()=>{
   const old=s.logo;s.logo=cv.toDataURL('image/png');
   if(save()){$('#hlogo').src=s.logo;toast('Logo guardado.')}else s.logo=old;
  };
+ $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
  $('#exp').onclick=async()=>{if(await makeBackup())securityBox()};
  $('#dl').onclick=()=>{download(new Blob([JSON.stringify(db)],{type:'application/json'}),backupName()+'.json');write(BACKUP_KEY,today());toast('Copia guardada en Descargas.')};
  securityBox();
