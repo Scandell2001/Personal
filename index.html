@@ -423,7 +423,7 @@ function render(){
  $('#bk').hidden=view[0]==='menu';
  $('#hname').textContent=db.s.name;
  $('#hlogo').src=db.s.logo||'icon-192.png';
- const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'settings',branch:'settings',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'settings',settings:'settings'}[view[0]];
+ const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'settings',branch:'settings',notices:'settings',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'settings',settings:'settings'}[view[0]];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===tab));
  V[view[0]](view[1]);
 }
@@ -647,6 +647,7 @@ V.edit=id=>{
   ${it.link&&safeUrl(it.link)?`<small><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">Ver enlace del cliente</a></small>`:''}
   <div class="row" style="margin-top:8px;align-items:center">
    <select data-i="store" aria-label="Tienda">${['',...STORES,'Otra'].map(st=>`<option value="${st}" ${st===(it.store||'')?'selected':''}>${st||'Tienda'}</option>`).join('')}</select>
+   ${it.store==='Otra'?`<input data-i="storeName" aria-label="Nombre de la tienda" maxlength="30" placeholder="Nombre de la tienda (opcional)" value="${esc(it.storeName||'')}">`:''}
    <label class="chk" ${STORES.includes(it.store)?'':'hidden'}><input type="checkbox" data-i="local" ${it.local?'checked':''}>${it.store==='Amazon'?'Cobra envío':'Envío local'}</label>
   </div>
   <div class="row" style="margin-top:8px">
@@ -687,7 +688,7 @@ V.edit=id=>{
  app.querySelectorAll('[data-i]').forEach(e=>e.oninput=()=>{
   const k=e.dataset.i,it=d.items[e.closest('.line').dataset.n];
   it[k]=e.type==='checkbox'?e.checked:e.value;
-  if(k==='store'){if(!STORES.includes(it.store))it.local=false;return render()}
+  if(k==='store'){if(!STORES.includes(it.store))it.local=false;if(it.store!=='Otra')delete it.storeName;return render()}
   fees();sum();
  });
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{d.items.splice(+b.dataset.rm,1);if(!d.items.length)d.items.push({desc:'',qty:'1',price:''});render()});
@@ -772,7 +773,8 @@ V.request=id=>{
  const r=reqs.find(x=>x.id===id);
  if(!r)return swap('requests');
  const c=reqClient(r),a=r.articulos||[];
- const groups=[...new Set(a.map(x=>x.tienda||'Otra'))].map(st=>[st,a.filter(x=>(x.tienda||'Otra')===st)]);
+ const rs=x=>x.tienda==='Otra'&&x.otra?x.otra:(x.tienda||'Otra');
+ const groups=[...new Set(a.map(rs))].map(st=>[st,a.filter(x=>rs(x)===st)]);
  app.innerHTML=`<h2>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}</h2>
  <p class="muted">${fdate(r.fecha.slice(0,10))} · ${a.length} artículo${a.length===1?'':'s'}</p>
  ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
@@ -791,7 +793,7 @@ V.request=id=>{
   if(!cl&&r.deSucursal){await syncBranchClients(true);cl=reqClient(r)}
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
-   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),link:x.enlace||''})),
+   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||''})),
    discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id};
   go('edit');
  };
@@ -830,6 +832,37 @@ async function loadSucs(){
  try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;write(SUCK,JSON.stringify(sucs));sucErr=''}
  catch(e){sucErr=(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)+' Se muestra la última lista guardada.'}
 }
+V.notices=async()=>{
+ app.innerHTML='<h2>Avisos a las sucursales</h2><p class="empty">Cargando…</p>';
+ await loadSucs();
+ let list=[],err='';
+ const call=async b=>{try{const d=await reqCall('/api/dueno/avisos',b);list=d.avisos;err=''}catch(e){err=e.message}};
+ await call({accion:'listar'});
+ if(view[0]!=='notices')return;
+ const draw=()=>{
+  const nm=id=>id?((sucs.find(x=>x.id===id)||{}).nombre||'Una sucursal'):'Todas las sucursales';
+  app.innerHTML=`<h2>Avisos a las sucursales</h2>
+  <p>Escribe un mensaje y llegará a la pestaña Avisos de la app de la sucursal. Cuando resuelvas un pedido que reenviaron, ellas reciben un aviso automático.</p>
+  ${err?`<p class="note">${esc(err)}</p>`:''}
+  <label for="avd">Para</label><select id="avd"><option value="">Todas las sucursales</option>${sucs.map(x=>`<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('')}</select>
+  <label for="avt">Título</label><input id="avt" maxlength="80" placeholder="Ej.: Cambio de tarifas">
+  <label for="avm">Mensaje</label><textarea id="avm" rows="4" maxlength="1000" placeholder="Escribe el aviso"></textarea>
+  <div class="actions" style="margin-top:12px"><button class="gold wide" id="avs">Enviar aviso</button><button id="avk">Volver</button></div>
+  <h3>Enviados</h3>
+  ${list.map(a=>`<div class="card"><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(String(a.fecha).slice(0,10))}</small><p style="white-space:pre-wrap;margin:6px 0 8px">${esc(a.texto)}</p><button data-d="${esc(a.id)}">Borrar</button></div>`).join('')||'<p class="empty">Todavía no has enviado avisos.</p>'}`;
+  $('#avk').onclick=back;
+  $('#avs').onclick=async()=>{
+   const t=$('#avt').value.trim(),m=$('#avm').value.trim();
+   if(!t||!m)return toast('Escribe el título y el mensaje.');
+   $('#avs').disabled=true;
+   await call({accion:'crear',suc:$('#avd').value,titulo:t,texto:m});
+   if(err)toast(err);else toast('Aviso enviado.');
+   draw();
+  };
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await call({accion:'borrar',id:b.dataset.d});draw()});
+ };
+ draw();
+};
 V.branches=async()=>{
  app.innerHTML='<h2>Sucursales</h2><p class="empty">Cargando…</p>';
  await loadSucs();
@@ -840,7 +873,8 @@ V.branches=async()=>{
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
  ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}</small></div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
- <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sb">Volver</button></div>
+ <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sav">Enviar un aviso</button></div>
+ <div class="actions"><button id="sb">Volver</button></div>
  <h3>Provincias para los clientes</h3>
  <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
  <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></details>
@@ -849,6 +883,7 @@ V.branches=async()=>{
  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p>`;
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
  $('#sn').onclick=()=>go('branch');
+ $('#sav').onclick=()=>go('notices');
  $('#sb').onclick=back;
  const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
  app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
@@ -864,13 +899,26 @@ V.branch=id=>{
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
  <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
  <label for="bl">Lema o frase corta (opcional)</label><input id="bl" maxlength="80" value="${esc(m.lema||'')}">
- <label for="bc">Color de su app</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
+ <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
+ <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
  <label for="be">Enlace de la app de clientes que usará</label><input id="be" inputmode="url" autocapitalize="none" value="${esc(m.enlace||p.link||'')}">
  <h3>Provincias que atiende</h3>
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por ella.</p>
  <div class="actions"><button id="sbk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
  $('#sbk').onclick=()=>{sucPin=null;back()};
+ let curLogo=m.logo||'';
+ $('#blg').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const u=URL.createObjectURL(f),img=await loadImg(u);URL.revokeObjectURL(u);
+  if(!img)return toast('No se pudo leer esa imagen.');
+  const k=Math.min(1,256/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  curLogo=cv.toDataURL('image/png');if(curLogo.length>70000)curLogo=cv.toDataURL('image/jpeg',.85);
+  if(curLogo.length>70000){curLogo=m.logo||'';return toast('Esa imagen es muy pesada. Prueba con una más sencilla.')}
+  $('#blp').src=curLogo;$('#blp').style.display='';$('#blx').hidden=false;
+ };
+ $('#blx').onclick=()=>{curLogo='';$('#blp').style.display='none';$('#blx').hidden=true;$('#blg').value=''};
  const send=(pn,tel,name)=>{const link=portal().sucLink||'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
  if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name);
  const save_=async reset=>{
@@ -878,7 +926,7 @@ V.branch=id=>{
   if(!nombre)return toast('Escribe el nombre de la sucursal.');
   if(telefono.replace(/\D/g,'').length<8)return toast('Escribe el teléfono completo de la responsable.');
   const body={id:x?x.id:uid(),nombre,telefono,provincias:[...app.querySelectorAll('#bpv input:checked')].map(i=>i.value),
-   marca:{color:$('#bc').value,lema:$('#bl').value.trim(),enlace:webAddress($('#be').value)},tarifas:x?x.tarifas:{}};
+   marca:{color:$('#bc').value,lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:x?x.tarifas:{}};
   const np=!x||reset?newPin().pin:'';
   if(np)body.pin=np;
   $('#bs').disabled=true;
@@ -901,11 +949,33 @@ V.branch=id=>{
   };
  }
 };
-function accountLines(){return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info).map(a=>m_note(a))}
+/* marca de la sucursal que atiende al cliente: nombre, teléfono, color y logo */
+const brImgs={};
+const branchOf=c=>{const b=c&&c.branch&&sucs.find(x=>x.id===c.branch.id);return b||null};
+function brandOf(c){
+ const b=branchOf(c),m=b&&b.marca||{};
+ if(!b)return {name:db.s.name,phone:db.s.phone,dark:'#9a7a22',head:['#37343f','#141318'],edge:'rgba(230,200,117,.55)',accent:'#e6c875',contact:null};
+ const col=/^#[0-9a-f]{6}$/i.test(m.color)?m.color:'#d6336c',sh=(h,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(h.substr(i,2),16)*k).toString(16).padStart(2,'0')).join('');
+ return {name:b.nombre,phone:b.telefono,dark:sh(col,.78),head:[sh(col,1),sh(col,.55)],edge:col+'99',accent:'#fff',contact:{name:b.nombre,phone:b.telefono}};
+}
+async function brandLogo(c){
+ const b=branchOf(c);
+ if(!b)return loadImg(db.s.logo);
+ const m=b.marca||{};
+ if(m.logo&&!brImgs[b.id+m.logo.length])brImgs[b.id+m.logo.length]=await loadImg(m.logo);
+ return (m.logo&&brImgs[b.id+m.logo.length])||null;
+}
+function accountLines(c){
+ const ct=brandOf(c).contact;
+ return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info).map(a=>{
+  a=m_note(a);
+  return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
+ });
+}
 function m_note(a){const n=(db.s.transferNote||'').trim();return a.m.startsWith('Transferencia')&&n&&!a.info.includes(n)?{...a,info:a.info+'\n'+n}:a}
 
 function drawInvoice(inv,logo,S=1){
- const W=1080,M=36,L=76,R=W-76,t=calc(inv),c=cli(inv),st=status(inv),ship=isShip(inv);
+ const W=1080,M=36,L=76,R=W-76,t=calc(inv),c=cli(inv),st=status(inv),ship=isShip(inv),B=brandOf(c);
  const cv=document.createElement('canvas');cv.width=W*S;
  const x=cv.getContext('2d');let H=1;
  const F=(size,w=400,serif)=>`${w} ${size}px ${serif?'Georgia,serif':'system-ui,Roboto,sans-serif'}`;
@@ -949,13 +1019,13 @@ function drawInvoice(inv,logo,S=1){
   x.fillStyle=grad(0,0,0,H,'#ffffff','#f4f1ea');x.fillRect(0,0,W,H);
   glow(W,330,620,.38);glow(0,H*.66,640,.28);glow(W,H,520,.22);
 
-  panel(M,200,grad(M,M,W-M,M+200,'#37343f','#141318'),'rgba(230,200,117,.55)',36);
+  panel(M,200,grad(M,M,W-M,M+200,B.head[0],B.head[1]),B.edge,36);
   let tx=L;
   if(logo){const s=Math.min(116/logo.width,116/logo.height),w=logo.width*s,h=logo.height*s;box(L,M+42,128,128,28);x.fillStyle='#fff';x.fill();x.drawImage(logo,L+(128-w)/2,M+42+(128-h)/2,w,h);tx=L+154}
-  let size=48;x.font=F(size,700,true);while(x.measureText(db.s.name).width>R-tx-330&&size>24){size-=2;x.font=F(size,700,true)}
-  text(db.s.name,tx,M+(db.s.phone?100:118),size,700,'#fff','left',true);
-  if(db.s.phone)text(db.s.phone,tx,M+146,26,400,'#d6d3dc');
-  text(ship?'FACTURA DE ENVÍO':'FACTURA DE PEDIDO',R,M+70,24,700,'#e6c875','right');
+  let size=48;x.font=F(size,700,true);while(x.measureText(B.name).width>R-tx-330&&size>24){size-=2;x.font=F(size,700,true)}
+  text(B.name,tx,M+(B.phone?100:118),size,700,'#fff','left',true);
+  if(B.phone)text(B.phone,tx,M+146,26,400,'#e9e6ee');
+  text(ship?'FACTURA DE ENVÍO':'FACTURA DE PEDIDO',R,M+70,24,700,B.accent,'right');
   text(inv.number,R,M+126,46,700,'#fff','right');
   text(fdate(inv.date),R,M+166,24,400,'#d6d3dc','right');
   y=M+200+28;
@@ -993,10 +1063,9 @@ function drawInvoice(inv,logo,S=1){
     y+=28;
    }else{
     head(['ARTÍCULO','CANT.','PRECIO','IMPORTE'],top);
-    const groups=[...new Set(inv.items.map(i=>i.store||''))],many=groups.length>1;
-    const items=groups.flatMap(g=>inv.items.filter(i=>(i.store||'')===g));
+    const items=byStoreOrder(inv.items),many=new Set(items.map(storeLbl)).size>1;
     items.forEach((it,n)=>{
-     if(many&&(n===0||(items[n-1].store||'')!==(it.store||''))){y+=36;text((it.store||'Otros').toUpperCase(),L,y,21,700,'#9a7a22');y+=8}
+     if(many&&(n===0||storeLbl(items[n-1])!==storeLbl(it))){y+=36;text((storeLbl(it)||'Otros').toUpperCase(),L,y,21,700,B.dark);y+=8}
      const first=y+48;
      text(String(num(it.qty)),690,first,28,400,'#16151a','right');
      text((cents(it.price)/100).toFixed(2),850,first,28,400,'#16151a','right');
@@ -1038,7 +1107,7 @@ function drawInvoice(inv,logo,S=1){
   if(db.s.rateNote&&t.due&&!inv.cancelled){y+=34;text(db.s.rateNote,W/2,y,22,400,'#8b8990','center')}
   y+=34;
 
-  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines():[];
+  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c):[];
   if(acc.length)card('accounts',top=>{
    y=top+16;block('Formas de pago',L,R-L,30,'#7d6420',700);
    for(const a of acc){y+=14;block(a.m,L,R-L,27,'#16151a',700);block(a.info,L,R-L,27,'#55535a')}
@@ -1116,7 +1185,7 @@ function drawSummary(c,logo,S=1){
   text(cupText(d.cup),R,top+122,28,400,'#d6d3dc','right');
   y=top+176;
   if(hasFund(c.id)){card('credit',()=>block('Tu fondo: '+fundText(fundBal(c.id)),28,'#216b3a',700))}
-  const acc=d.due?accountLines():[];
+  const acc=d.due?accountLines(c):[];
   if(acc.length)card('acc',()=>{block('Formas de pago',30,'#7d6420',700);for(const a of acc){y+=10;block(a.m,26,'#16151a',700);block(a.info,26,'#55535a')}},'rgba(255,249,230,.95)');
   y+=40;let ts=34;x.font=font(ts,700,true);while(x.measureText(thanks(c.name)).width>R-L&&ts>20)x.font=font(--ts,700,true);
   text(thanks(c.name),W/2,y,ts,700,'#8a6a12','center',true);
@@ -1228,7 +1297,7 @@ function asText(inv){
   lines.push(`*Envío:* ${SHIP[inv.method]}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`);
   const n=o?days(o.date,o.order&&o.order.arrived):null;
   if(n!==null&&n>=0)lines.push(`*Demora:* ${dayText(n)}`);
- }else lines.push('*Artículos:*',...byStoreOrder(inv.items).map(i=>`• ${num(i.qty)} x ${i.desc}${i.store?' ('+i.store+')':''}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);
+ }else lines.push('*Artículos:*',...byStoreOrder(inv.items).map(i=>`• ${num(i.qty)} x ${i.desc}${storeLbl(i)?' ('+storeLbl(i)+')':''}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);
  for(const f of t.fees)lines.push(`*${f.label}:* ${usd(f.cents)} (${f.detail})`);
  if(t.disc)lines.push(`*Descuento:* -${usd(t.disc)}`);
  if(t.ship)lines.push(`*${isShip(inv)?'Delivery':'Envío local'}:* ${feeText(inv)}`);
@@ -1245,7 +1314,7 @@ const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.
 V.inv=async id=>{
  const inv=db.invoices.find(i=>i.id===id);
  if(!inv)return swap('home');
-  const logo=await loadImg(db.s.logo);
+  const logo=await brandLogo(cli(inv));
  if(view[0]!=='inv'||view[1]!==id)return;
  const t=calc(inv),c=cli(inv),st=status(inv);
  const ord=orderOf(inv);
@@ -1501,11 +1570,12 @@ const digest=t=>{let a=5381,b=52711;for(let i=0;i<t.length;i++){const c=t.charCo
 function randomText(n,abc){const out=[],max=256-256%abc.length;while(out.length<n)for(const x of crypto.getRandomValues(new Uint8Array(n)))if(x<max&&out.length<n)out.push(abc[x%abc.length]);return out.join('')}
 function newPin(){let p;do p=randomText(6,'0123456789');while(/^(\d)\1{5}$/.test(p)||'01234567890'.includes(p)||'09876543210'.includes(p));return {pin:p,ver:Date.now()}}
 /* lista de lo que sale del teléfono: solo lo que ya aparece en sus facturas */
-const byStoreOrder=items=>[...new Set(items.map(i=>i.store||''))].flatMap(g=>items.filter(i=>(i.store||'')===g));
+const storeLbl=i=>i.store==='Otra'&&i.storeName?i.storeName:(i.store||'');
+const byStoreOrder=items=>[...new Set(items.map(storeLbl))].flatMap(g=>items.filter(i=>storeLbl(i)===g));
 function portalInvoice(i){
  const t=calc(i),rate=num(i.rate),ship=isShip(i);
  const lines=ship?[{texto:SHIP[i.method]||'Envío',detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,importe:usd(t.sub)}]
-  :byStoreOrder(i.items).map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:x.store||'',importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
+  :byStoreOrder(i.items).map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:storeLbl(x),importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
  const rows=[['Subtotal',usd(t.sub)]];
  if(t.disc)rows.push(['Descuento','-'+usd(t.disc)]);
  if(!ship)rows.push(['Taxes',usd(t.tax)]);
@@ -1692,7 +1762,7 @@ V.client=id=>{
  const p=id?purchases(id):null;
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
  ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.</p>`:''}
- ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'última: '+fdate(p.last):'todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'debe '+usd(p.due):'sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
+ ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
  <label for="n">Nombre</label><input id="n" value="${esc(c.name)}" ${c.branch?'readonly':''}>
  <label for="nk">Apodo (opcional)</label><input id="nk" value="${esc(c.nick)}">
  <label><input type="checkbox" id="nu" ${c.useNick?'checked':''}>Usar el apodo en facturas nuevas, mensajes y su app</label>
@@ -2120,8 +2190,8 @@ V.profit=()=>{
  <div class="actions"><button class="gold" id="bs">Compras en tienda</button><button class="gold" id="ag">Pagos a la agencia</button></div>
  <label for="per">Período</label><select id="per">${options.map(m=>`<option value="${esc(m)}" ${m===period?'selected':''}>${esc(monthName(m))}</option>`).join('')}<option value="all" ${period==='all'?'selected':''}>Todo</option></select>
  <div class="totals" style="margin-top:10px">
-  <div class="tot main"><span>Ganancia neta real</span><b>${signed(r.net)}</b><small>facturas cobradas, menos gastos</small></div>
-  <div class="tot"><span>Estimada por cobrar</span><b>${signed(r.est)}</b><small>aún no es tuya</small></div>
+  <div class="tot main"><span>Ganancia neta real</span><b>${signed(r.net)}</b><small>Facturas cobradas, menos gastos</small></div>
+  <div class="tot"><span>Estimada por cobrar</span><b>${signed(r.est)}</b><small>Aún no es tuya</small></div>
  </div>
  ${r.missing?`<p class="note">${r.missing} factura(s) de pedido sin el costo de la tienda. No cuentan hasta que lo escribas o registres la compra.</p>`:''}
  <h3>Cómo se calcula</h3>
@@ -2239,7 +2309,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v28';
+const APP_VER='v30';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
@@ -2330,6 +2400,21 @@ setInterval(sync,60000);
 syncSoon(1500);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+
+/* Primera letra en mayúscula en los textos de la pantalla */
+(()=>{
+ const SKIP=/^\s*([a-z]\d|lb\b|kg\b|cm\b|usd\b|cup\b|https?:|www\.)/,TAGS='h2,h3,h4,h5,small,span,b,strong,label,button,summary,li,p,em,i';
+ const cap=root=>{
+  const list=root.matches&&root.matches(TAGS)?[root,...root.querySelectorAll(TAGS)]:[...(root.querySelectorAll?root.querySelectorAll(TAGS):[])];
+  for(const e of list){
+   let n=e.firstChild;while(n&&n.nodeType===3&&!n.nodeValue.trim())n=n.nextSibling;
+   if(!n||n.nodeType!==3)continue;
+   const t=n.nodeValue;if(SKIP.test(t)||/^\s*\S*@/.test(t))continue;
+   n.nodeValue=t.replace(/^(\s*)([a-záéíóúñ])/,(m,a,b)=>a+b.toUpperCase());
+  }
+ };
+ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)cap(n)}).observe(document.body,{childList:true,subtree:true});
+})();
 </script>
 </body>
 </html>
