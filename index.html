@@ -872,7 +872,7 @@ V.branches=async()=>{
  <p>Personas de confianza que atienden a los clientes de su provincia desde su propia app. Los pedidos de las provincias sin sucursal te llegan directo a ti.</p>
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
- ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}</small></div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
+ ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small></div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sav">Enviar un aviso</button></div>
  <div class="actions"><button id="sb">Volver</button></div>
  <h3>Provincias para los clientes</h3>
@@ -2309,7 +2309,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v30';
+const APP_VER='v31';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
