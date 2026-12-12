@@ -873,7 +873,7 @@ V.branches=async()=>{
  <p>Personas de confianza que atienden a los clientes de su provincia desde su propia app. Los pedidos de las provincias sin sucursal te llegan directo a ti.</p>
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
- ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small></div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
+ ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small>${x.envios&&x.envios.n?`<small>Envíos: ${x.envios.n} · ${Math.round((x.envios.air+x.envios.sea)*100)/100} lb · te debe ${usd(x.envios.debe)} · ella gana ${usd(x.envios.ganancia)}</small>`:''}</div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sav">Enviar un aviso</button></div>
  <div class="actions"><button id="sb">Volver</button></div>
  <h3>Provincias para los clientes</h3>
@@ -903,6 +903,12 @@ V.branch=id=>{
  <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
  <label for="be">Enlace de la app de clientes que usará</label><input id="be" inputmode="url" autocapitalize="none" value="${esc(m.enlace||p.link||'')}">
+ <h3>Tarifas por libra de esta sucursal</h3>
+ <p class="muted">"Cobra al cliente" es lo que Lianne le cobra a su cliente. "Te debe" es lo que ella te debe a ti por cada libra. Lo que queda es su ganancia.</p>
+ <div class="two"><div><label for="ta1">Aéreo: cobra al cliente (USD)</label><input id="ta1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.air||{}).cliente)||600)/100}"></div>
+ <div><label for="ta2">Aéreo: te debe (USD)</label><input id="ta2" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.air||{}).deuda)??400)/100}"></div>
+ <div><label for="tm1">Marítimo: cobra al cliente (USD)</label><input id="tm1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).cliente)||350)/100}"></div>
+ <div><label for="tm2">Marítimo: te debe (USD)</label><input id="tm2" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).deuda)??250)/100}"></div></div>
  <h3>Provincias que atiende</h3>
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por ella.</p>
@@ -922,12 +928,14 @@ V.branch=id=>{
  $('#blx').onclick=()=>{curLogo='';$('#blp').style.display='none';$('#blx').hidden=true;$('#blg').value=''};
  const send=(pn,tel,name)=>{const link=portal().sucLink||'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
  if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name);
+ const tarifasForm=()=>{const c=v=>Math.round(num($(v).value)*100);return {air:{cliente:c('#ta1'),deuda:c('#ta2')},sea:{cliente:c('#tm1'),deuda:c('#tm2')}}};
  const save_=async reset=>{
   const nombre=$('#bn').value.trim(),telefono=$('#bp').value.trim();
   if(!nombre)return toast('Escribe el nombre de la sucursal.');
   if(telefono.replace(/\D/g,'').length<8)return toast('Escribe el teléfono completo de la responsable.');
+  {const t=tarifasForm();if(t.air.cliente<=0||t.sea.cliente<=0||t.air.deuda>t.air.cliente||t.sea.deuda>t.sea.cliente)return toast('Revisa las tarifas: lo que te debe no puede pasar de lo que cobra al cliente.')}
   const body={id:x?x.id:uid(),nombre,telefono,provincias:[...app.querySelectorAll('#bpv input:checked')].map(i=>i.value),
-   marca:{color:$('#bc').value,lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:x?x.tarifas:{}};
+   marca:{color:$('#bc').value,lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:tarifasForm()};
   const np=!x||reset?newPin().pin:'';
   if(np)body.pin=np;
   $('#bs').disabled=true;
@@ -2310,7 +2318,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v33';
+const APP_VER='v34';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
