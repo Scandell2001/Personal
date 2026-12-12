@@ -70,6 +70,10 @@ button.item:active{transform:scale(.98);box-shadow:0 1px 4px rgba(40,32,10,.12)}
 .chip{display:inline-block;font-size:12px;font-weight:600;border-radius:20px;padding:2px 10px;background:rgba(255,255,255,.75);border:1px solid currentColor}
 .Pagada{color:var(--ok);background:rgba(33,107,58,.10)}.Pendiente{color:#7a5a00;background:var(--gold-soft)}.Parcial{color:#1d4f91;background:rgba(29,79,145,.09)}.Vencida{color:var(--bad);background:rgba(163,45,34,.09)}.Cancelada{color:#716f76;text-decoration:line-through}
 .line{padding:13px;margin-bottom:10px}
+.rqlist{background:rgba(255,255,255,.7);border:1px solid rgba(22,21,26,.07);border-radius:16px;padding:2px 12px}
+.rq{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(22,21,26,.07)}.rq:first-child{border-top:0}
+.rq>b{min-width:30px;color:var(--gold)}.rq>div{flex:1;min-width:0;overflow-wrap:anywhere}.rq a{display:block;font-size:13px;color:#8a6a1c}.rq strong{display:block}.rq .sp{display:block;color:var(--muted);font-size:14px}
+.rq img{width:54px;height:54px;object-fit:cover;border-radius:10px;flex:none;cursor:zoom-in}.rq img.big{width:100%;height:auto;max-height:300px;object-fit:contain}
 .eq{display:block;margin:5px 2px 0;color:#7d6420;font-weight:600;font-variant-numeric:tabular-nums}
 .line label.chk{margin:0;flex:0 0 auto;color:var(--ink)}
 #lock{position:fixed;inset:0;z-index:30;overflow:auto;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px;background:linear-gradient(160deg,#37343f,#100f13);color:#fff;text-align:center}
@@ -757,11 +761,10 @@ V.requests=async()=>{
  if(view[0]!=='requests')return;
  const p=portal();
  app.innerHTML=`<h2>Solicitudes de pedido</h2>
- ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
- ${reqErr?`<p class="note">${esc(reqErr)} Se muestran las últimas que llegaron.</p>`:''}
- ${reqs.map(r=>{const c=reqClient(r),a=r.articulos||[];return `<button class="item" data-r="${esc(r.id)}"><div>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${fdate(r.fecha.slice(0,10))}, ${a.length} artículo${a.length===1?'':'s'}</small>${reqFrom(r)?`<small>${r.sucursal?'Reenviada por ':'Desde '}${esc(reqFrom(r))}</small>`:''}<small>${esc(a.slice(0,2).map(x=>x.detalle||shortLink(x.enlace)).join(', '))}</small></div><div class="r">›</div></button>`}).join('')||'<p class="empty">No hay solicitudes esperando.</p>'}
- <div class="actions"><button class="wide" id="rld">Buscar solicitudes nuevas</button></div>
- <p class="note">Cuando apruebas una solicitud, se abre una factura de pedido con sus artículos para que le pongas los precios. Nada se compra hasta que tú lo decidas.</p>`;
+ ${!p.server||!p.key?'<p class="note">Configura "App de clientes" en Ajustes.</p>':''}
+ ${reqErr?`<p class="note">${esc(reqErr)}</p>`:''}
+ ${reqs.map(r=>{const c=reqClient(r),a=r.articulos||[];return `<button class="item" data-r="${esc(r.id)}"><div>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${fdate(r.fecha.slice(0,10))}, ${a.length} artículo${a.length===1?'':'s'}</small>${reqFrom(r)?`<small>${r.sucursal?'Reenviada por ':'Desde '}${esc(reqFrom(r))}</small>`:''}<small>${esc(a.slice(0,2).map(x=>x.nombre||x.detalle||shortLink(x.enlace)).join(', '))}</small></div><div class="r">›</div></button>`}).join('')||'<p class="empty">No hay solicitudes esperando.</p>'}
+ <div class="actions"><button class="wide" id="rld">Actualizar</button></div>`;
  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>go('request',b.dataset.r));
  $('#rld').onclick=()=>render();
 };
@@ -769,20 +772,17 @@ V.request=id=>{
  const r=reqs.find(x=>x.id===id);
  if(!r)return swap('requests');
  const c=reqClient(r),a=r.articulos||[];
- app.innerHTML=`<h2>Solicitud de ${esc(reqName(r))}</h2>
- <p>${fdate(r.fecha.slice(0,10))}${c&&c.vip?' (cliente VIP)':''}</p>
- ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`:<br>${esc(r.notaSuc)}`:'.'}</p>`:r.provincia?`<p>Provincia: ${esc(r.provincia)}</p>`:''}
- ${a.map((x,i)=>`<div class="line"><b>Artículo ${i+1}: ${num(x.cantidad)} x ${esc(x.tienda||'tienda')}</b>
-  ${x.enlace?`<p>${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a> <button class="link" data-more="${i}" style="all:unset;color:var(--gold);cursor:pointer;text-decoration:underline">Ver más</button><span id="full${i}" hidden style="display:block;overflow-wrap:anywhere;font-size:12px"></span>`:esc(x.enlace)}</p>`:''}
-  ${x.detalle?`<p>${esc(x.detalle)}</p>`:''}
-  ${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo ${i+1}" style="max-width:100%;max-height:220px;border-radius:12px">`:''}</div>`).join('')}
- ${r.nota?`<h3>Nota del cliente</h3><p>${esc(r.nota)}</p>`:''}
- <div class="actions"><button class="gold wide" id="rap">Aprobar y crear la factura de pedido</button><button class="wide" id="rno">Rechazar</button><button id="rbk">Volver</button></div>
+ const groups=[...new Set(a.map(x=>x.tienda||'Otra'))].map(st=>[st,a.filter(x=>(x.tienda||'Otra')===st)]);
+ app.innerHTML=`<h2>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}</h2>
+ <p class="muted">${fdate(r.fecha.slice(0,10))} · ${a.length} artículo${a.length===1?'':'s'}</p>
+ ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
+ ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
+ ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
+ <div class="actions"><button class="gold" id="rap">Aprobar</button><button id="rno">Rechazar</button></div>
  <div id="rjb"></div>`;
- app.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{const f=$('#full'+b.dataset.more);f.textContent=a[+b.dataset.more].enlace;f.hidden=!f.hidden;b.textContent=f.hidden?'Ver más':'Ver menos'});
- $('#rbk').onclick=back;
+ app.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>im.classList.toggle('big'));
  $('#rno').onclick=()=>{
-  $('#rjb').innerHTML='<div class="line"><label for="rmt">Motivo para el cliente (opcional)</label><input id="rmt" maxlength="200" placeholder="Ej: ese artículo no se puede enviar"><div class="actions"><button class="del wide" id="rny">Rechazar solicitud</button></div></div>';
+  $('#rjb').innerHTML='<div class="line"><label for="rmt">Motivo (opcional)</label><input id="rmt" maxlength="200" placeholder="Ej: no se puede enviar"><div class="actions"><button class="del wide" id="rny">Confirmar rechazo</button></div></div>';
   $('#rmt').focus();
   $('#rny').onclick=async()=>{await resolveReq(r.id,'rechazada',$('#rmt').value.trim());swap('requests')};
  };
@@ -791,7 +791,7 @@ V.request=id=>{
   if(!cl&&r.deSucursal){await syncBranchClients(true);cl=reqClient(r)}
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
-   items:a.map(x=>({desc:x.detalle||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),link:x.enlace||''})),
+   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),link:x.enlace||''})),
    discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id};
   go('edit');
  };
@@ -987,13 +987,16 @@ function drawInvoice(inv,logo,S=1){
     y+=28;
    }else{
     head(['ARTÍCULO','CANT.','PRECIO','IMPORTE'],top);
-    inv.items.forEach((it,n)=>{
+    const groups=[...new Set(inv.items.map(i=>i.store||''))],many=groups.length>1;
+    const items=groups.flatMap(g=>inv.items.filter(i=>(i.store||'')===g));
+    items.forEach((it,n)=>{
+     if(many&&(n===0||(items[n-1].store||'')!==(it.store||''))){y+=36;text((it.store||'Otros').toUpperCase(),L,y,21,700,'#9a7a22');y+=8}
      const first=y+48;
      text(String(num(it.qty)),690,first,28,400,'#16151a','right');
      text((cents(it.price)/100).toFixed(2),850,first,28,400,'#16151a','right');
      text((Math.round(num(it.qty)*cents(it.price))/100).toFixed(2),R,first,28,700,'#16151a','right');
      y+=6;block(it.desc,L,520,28,'#16151a',400,42);
-     y+=22;if(n<inv.items.length-1)rule();
+     y+=22;if(n<items.length-1)rule();
     });
     y+=10;
    }
@@ -1219,7 +1222,7 @@ function asText(inv){
   lines.push(`*Envío:* ${SHIP[inv.method]}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`);
   const n=o?days(o.date,o.order&&o.order.arrived):null;
   if(n!==null&&n>=0)lines.push(`*Demora:* ${dayText(n)}`);
- }else lines.push('*Artículos:*',...inv.items.map(i=>`• ${num(i.qty)} x ${i.desc}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);
+ }else lines.push('*Artículos:*',...byStoreOrder(inv.items).map(i=>`• ${num(i.qty)} x ${i.desc}${i.store?' ('+i.store+')':''}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);
  for(const f of t.fees)lines.push(`*${f.label}:* ${usd(f.cents)} (${f.detail})`);
  if(t.disc)lines.push(`*Descuento:* -${usd(t.disc)}`);
  if(t.ship)lines.push(`*${isShip(inv)?'Delivery':'Envío local'}:* ${feeText(inv)}`);
@@ -1492,10 +1495,11 @@ const digest=t=>{let a=5381,b=52711;for(let i=0;i<t.length;i++){const c=t.charCo
 function randomText(n,abc){const out=[],max=256-256%abc.length;while(out.length<n)for(const x of crypto.getRandomValues(new Uint8Array(n)))if(x<max&&out.length<n)out.push(abc[x%abc.length]);return out.join('')}
 function newPin(){let p;do p=randomText(6,'0123456789');while(/^(\d)\1{5}$/.test(p)||'01234567890'.includes(p)||'09876543210'.includes(p));return {pin:p,ver:Date.now()}}
 /* lista de lo que sale del teléfono: solo lo que ya aparece en sus facturas */
+const byStoreOrder=items=>[...new Set(items.map(i=>i.store||''))].flatMap(g=>items.filter(i=>(i.store||'')===g));
 function portalInvoice(i){
  const t=calc(i),rate=num(i.rate),ship=isShip(i);
  const lines=ship?[{texto:SHIP[i.method]||'Envío',detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,importe:usd(t.sub)}]
-  :i.items.map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:x.store||'',importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
+  :byStoreOrder(i.items).map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:x.store||'',importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
  const rows=[['Subtotal',usd(t.sub)]];
  if(t.disc)rows.push(['Descuento','-'+usd(t.disc)]);
  if(!ship)rows.push(['Taxes',usd(t.tax)]);
