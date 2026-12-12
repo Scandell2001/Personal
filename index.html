@@ -161,7 +161,7 @@ const WALLETS=['Efectivo USD','Zelle','PayPal','Efectivo CUP','Tarjeta CUP'];
 const USD_WALLETS=['Zelle','PayPal','Efectivo USD'];
 const walletOf=m=>m.startsWith('Transferencia')?'Tarjeta CUP':m;
 const inCup=w=>w.includes('CUP');
-const ORDER=['Pedido tomado','Comprado en tienda','En la agencia (Miami)','En camino a Cuba','Recibido en Cuba','Listo para entregar','Entregado'];
+const ORDER=['Pedido tomado','Comprado en tienda','En camino a la agencia','En la agencia (Miami)','En camino a Cuba','Recibido en Cuba','Listo para entregar','Entregado'];
 const OLD_ORDER={'Recibido':'Pedido tomado','Comprado':'Comprado en tienda','En Islago (Miami)':'En la agencia (Miami)'};
 const SHIP={air:'Aéreo Estándar',sea:'Marítimo'};
 const GIFTS=['Recarga móvil','Artículo personalizado','Dulces','Otro regalo','Otro gasto'];
@@ -444,8 +444,8 @@ function pending(){
  }
  return {
   buy:orders.filter(o=>stepOf(o)===0&&!shipOf(o)&&!(o.order||{}).arrived),
-  invoice:orders.filter(o=>!shipOf(o)&&stepOf(o)>=4&&stepOf(o)<6),
-  deliver:orders.filter(o=>shipOf(o)&&stepOf(o)<6),
+  invoice:orders.filter(o=>!shipOf(o)&&stepOf(o)>=5&&stepOf(o)<7),
+  deliver:orders.filter(o=>shipOf(o)&&stepOf(o)<7),
   debts:[...debts.values()]
  };
 }
@@ -469,10 +469,10 @@ V.todo=()=>{
  on('[data-inv]',d=>go('inv',d.inv));
  on('[data-bought]',d=>{setStep(find(d.bought),1);save();render()});
  on('[data-mk]',d=>newShip(d.mk));
- on('[data-done]',d=>{setStep(find(d.done),6);save();render()});
+ on('[data-done]',d=>{setStep(find(d.done),7);save();render()});
  on('[data-rem]',d=>{const l=p.debts[+d.rem];openWa(cli(l[l.length-1]).phone,reminder(l))});
 };
-const ICONS={requests:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',cash:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>',todo:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5"/></svg>',home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>',clients:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>',accounts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',new:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
+const ICONS={branches:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-5h13L20 10"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg>',requests:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',cash:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>',todo:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5"/></svg>',home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>',clients:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>',accounts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',new:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
 V.menu=()=>{
  const owed=db.invoices.filter(i=>!i.cancelled).reduce((a,i)=>a+calc(i).due,0);
@@ -487,6 +487,7 @@ V.menu=()=>{
  ${tile('cash','Caja','Tu dinero, cambios y retiros')}
  ${tile('profit','Ganancias','Cuánto gana tu negocio')}
  ${tile('clients','Clientes',`${n(db.clients.length,'cliente','clientes')} y sus compras`)}
+ ${tile('branches','Sucursales','Tus sucursales, clientes y tasas')}
  ${tile('settings','Ajustes','Cuentas de pago, tarifas y copia')}
  </div>`;
  if(remind){
@@ -615,7 +616,7 @@ V.shipedit=({orderId,id})=>{
   if(order){
    const o=order.order||(order.order={status:ORDER[0],tracking:'',note:''});
    o.arrived=d.arrived;
-   if(d.arrived&&ORDER.indexOf(o.status)<4)o.status=ORDER[4];
+   if(d.arrived&&ORDER.indexOf(o.status)<5)o.status=ORDER[5];
   }
   db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
@@ -1128,7 +1129,7 @@ function drawInvoice(inv,logo,S=1){
 /* resumen para el cliente: sus pedidos y lo que debe; sin costos */
 function summaryData(id){
  const p=purchases(id);
- const open=o=>stepOf(o)<6||calc(o).due||(shipOf(o)&&calc(shipOf(o)).due);
+ const open=o=>stepOf(o)<7||calc(o).due||(shipOf(o)&&calc(shipOf(o)).due);
  let done=0;
  const orders=p.list.filter(o=>open(o)||done++<3);
  const owing=p.all.filter(i=>calc(i).due);
@@ -1496,10 +1497,10 @@ V.inv=async id=>{
  if($('#goo'))$('#goo').onclick=()=>go('inv',ord.id);
  if($('#gos'))$('#gos').onclick=()=>go('inv',sh.id);
  if($('#mks'))$('#mks').onclick=()=>newShip(ord.id);
- if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<4)o.status=ORDER[4];save();render()};
+ if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<5)o.status=ORDER[5];save();render()};
  if($('#ar'))$('#ar').onchange=e=>{o.arrived=e.target.value;save();render()};
  if(ord){
- $('#os').onchange=e=>{o.status=e.target.value;if(ORDER.indexOf(o.status)<4&&o.arrived){delete o.arrived;save();return render()}save()};
+ $('#os').onchange=e=>{o.status=e.target.value;if(ORDER.indexOf(o.status)<5&&o.arrived){delete o.arrived;save();return render()}save()};
  $('#ot').oninput=e=>{o.tracking=e.target.value;save()};
  $('#on').oninput=e=>{o.note=e.target.value;save()};
  $('#owa').onclick=async()=>{
@@ -1607,7 +1608,7 @@ function portalData(c){
  const mine=db.invoices.filter(i=>i.clientId===c.id);
  const newest=(a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number);
  const orders=mine.filter(i=>!isShip(i)).sort(newest);
- const open=o=>!o.cancelled&&(stepOf(o)<6||calc(o).due||(shipOf(o)&&calc(shipOf(o)).due));
+ const open=o=>!o.cancelled&&(stepOf(o)<7||calc(o).due||(shipOf(o)&&calc(shipOf(o)).due));
  let closed=0;
  const list=orders.filter(o=>open(o)||closed++<20).map(o=>{
   const e=shipOf(o),tr=o.order||{},n=days(o.date,tr.arrived);
@@ -1866,7 +1867,7 @@ function ledger(){
    if(!db.buys.some(b=>b.orderIds.includes(i.id)))add(i.costAccount||'Zelle',-num(i.costStore),paidOn(i),'Tienda '+i.number,cli(i).name,{k:'cost',o:i});
   }else if(i.delivery){
    const o=orderOf(i);
-   if(o&&stepOf(o)===6)add('Efectivo CUP',-(i.deliveryCostCup!==undefined?cupNum(i.deliveryCostCup):num(i.deliveryCost)*num(i.rate)),i.date,'Mensajero '+i.number,cli(i).name,{k:'courier',o:i});
+   if(o&&stepOf(o)===7)add('Efectivo CUP',-(i.deliveryCostCup!==undefined?cupNum(i.deliveryCostCup):num(i.deliveryCost)*num(i.rate)),i.date,'Mensajero '+i.number,cli(i).name,{k:'courier',o:i});
   }
  }
  for(const b of db.buys)add(b.account||'Zelle',-b.usdCents/100,b.date,'Compra en '+b.store,b.note,{k:'buy',o:b});
@@ -2309,7 +2310,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v31';
+const APP_VER='v32';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
