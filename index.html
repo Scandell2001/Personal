@@ -1625,7 +1625,7 @@ function portalData(c){
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
 const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info}))});
-const portalItem=c=>{const x={id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
+const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
 async function sync(){
@@ -1634,7 +1634,7 @@ async function sync(){
  if(syncing){syncAgain=true;return}
  syncing=true;
  try{
-  const active=db.clients.filter(c=>c.portal);
+  const active=db.clients.filter(c=>c.portal||(c.branch&&db.invoices.some(i=>i.clientId===c.id)));
   const remove=Object.keys(start.sent).filter(id=>!active.some(c=>c.id===id));
   const store=portalStore(),storeHash=digest(JSON.stringify(store));
   const changed=active.map(c=>({c,...portalItem(c)})).filter(y=>start.sent[y.c.id]!==y.hash);
@@ -1642,7 +1642,7 @@ async function sync(){
    const errors={};
    for(let n=0;n<changed.length||n===0;n+=5){
     const part=changed.slice(n,n+5),abort=new AbortController(),timer=setTimeout(()=>abort.abort(),30000);
-    const body={clientes:part.map(y=>({...y.x,pin:y.c.portal.pin}))};
+    const body={clientes:part.map(y=>({...y.x,pin:y.c.portal?y.c.portal.pin:undefined}))};
     if(n===0){body.quitar=remove;if(start.store!==storeHash)body.tienda=store}
     let d;
     try{
@@ -1656,7 +1656,7 @@ async function sync(){
     for(const y of part){
      const bad=d.errores.find(e=>e.id===y.c.id);
      if(bad)errors[y.c.id]=bad.error;
-     else if(d.sinPin.includes(y.c.id)){y.c.portal=newPin();errors[y.c.id]='tiene un PIN nuevo; envíaselo';syncAgain=true}
+     else if(d.sinPin.includes(y.c.id)&&!y.c.branch){y.c.portal=newPin();errors[y.c.id]='tiene un PIN nuevo; envíaselo';syncAgain=true}
      else now.sent[y.c.id]=y.hash;
     }
     /* si el cliente ya puso su PIN, el inicial deja de guardarse */
@@ -2310,7 +2310,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v32';
+const APP_VER='v33';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
