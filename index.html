@@ -399,7 +399,7 @@ function securityBox(){
 }
 /* días desde la última copia; null si nunca se hizo */
 const backupAge=()=>read(BACKUP_KEY)?days(read(BACKUP_KEY),today()):null;
-let filter='Todas',kind='todas',query='',view=['menu'];
+let filter='Todas',kind='todas',query='',origin='todas',view=['menu'];
 /* cada pantalla es una entrada del historial, para que funcione el Atrás del móvil */
 let depth=0;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
@@ -498,7 +498,11 @@ V.menu=()=>{
 };
 
 V.home=()=>{
- const pool=db.invoices.filter(i=>kind==='todas'||i.kind===kind);
+ const brOf=i=>{const c=cli(i);return c&&c.branch?c.branch.id:''};
+ const brNames=new Map();for(const i of db.invoices){const c=cli(i);if(c&&c.branch)brNames.set(c.branch.id,c.branch.name||'Sucursal')}
+ for(const x of sucs)brNames.set(x.id,x.nombre);
+ if(origin!=='todas'&&origin!=='propias'&&!brNames.has(origin))origin='todas';
+ const pool=db.invoices.filter(i=>(kind==='todas'||i.kind===kind)&&(origin==='todas'||(origin==='propias'?!brOf(i):brOf(i)===origin)));
  const live=pool.filter(i=>!i.cancelled);
  const collected=live.reduce((a,i)=>a+calc(i).paid,0);
  const owed=live.reduce((a,i)=>a+calc(i).due,0);
@@ -508,6 +512,7 @@ V.home=()=>{
  app.innerHTML=`
  <button class="gold wide" id="new">+ Nueva factura</button>
  <h3>Resumen</h3>
+ ${brNames.size?`<label for="org">Ver facturas de</label><select id="org"><option value="todas" ${origin==='todas'?'selected':''}>Todas</option><option value="propias" ${origin==='propias'?'selected':''}>${esc(db.s.name||'Mías')} (mis clientes directos)</option>${[...brNames].map(([id,n])=>`<option value="${esc(id)}" ${origin===id?'selected':''}>${esc(n)}</option>`).join('')}</select>`:''}
  <div class="seg">${[['todas','Todas'],['pedido','Pedido'],['envio','Envío']].map(([k,l])=>`<button data-kind="${k}" class="${k===kind?'on':''}">${l}</button>`).join('')}</div>
  <div class="totals">
   ${box('Cobrado','main','Cobrado',usd(collected),'incluye pagos parciales')}
@@ -542,6 +547,7 @@ V.home=()=>{
  });
  $('#new').onclick=()=>go('new');
  app.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
+ if($('#org'))$('#org').onchange=e=>{origin=e.target.value;render()};
 };
 
 V.new=()=>{
@@ -2318,7 +2324,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v34';
+const APP_VER='v35';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
