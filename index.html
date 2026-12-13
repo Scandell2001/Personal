@@ -103,6 +103,7 @@ h3[id]{scroll-margin-top:90px}
 .cf.on{background:linear-gradient(180deg,#3a3842,#17161b);color:#fff;border-color:rgba(255,255,255,.16)}
 .cf.on i{background:var(--gold-hi);color:#1c1605}
 /* selector, gráfico y tabla */
+.acts{display:flex;gap:6px;flex:none}.acts button{width:auto;padding:8px 12px;font-size:13px}
 .sumc{margin-bottom:14px}.sumc h3{margin:0 0 8px}.sp{display:flex;gap:4px;padding:5px;border-radius:17px;background:rgba(22,21,26,.06);box-shadow:inset 0 1px 3px rgba(40,32,10,.1);margin-bottom:10px}.sp button{flex:1;min-width:0;padding:8px 2px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}.sp button.on{background:linear-gradient(180deg,#3a3842,#17161b);color:#fff}
 .rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{border:1px solid var(--line,#e5e0d2);border-radius:14px;padding:11px 13px;min-width:0;background:rgba(255,255,255,.6)}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.rs small{display:block;font-size:12px;color:var(--muted)}.rs div.hi{border-color:var(--gold,#c9a23c)}
 .seg{display:flex;gap:4px;margin-bottom:12px;padding:5px;border-radius:17px;background:rgba(22,21,26,.06);box-shadow:inset 0 1px 3px rgba(40,32,10,.1)}
@@ -1021,7 +1022,7 @@ V.branches=async()=>{
  app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
 };
-let brSt={};
+let brSt={},lstOpen=false;
 V.branch=id=>{
  const x=id?sucs.find(k=>k.id===id):null;
  if(id&&!x)return swap('branches');
@@ -1079,13 +1080,17 @@ V.branch=id=>{
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
   ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando ella registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
   ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
-  <h4 style="margin:16px 0 2px">Envíos y cobros registrados</h4>
-  <p class="muted">Si algo se registró por error o fue una prueba, anúlalo aquí y el saldo se corrige.</p>
-  ${(d.envios||[]).slice(0,12).map(e=>`<div class="row" style="align-items:center;gap:8px"><span style="min-width:0;overflow-wrap:anywhere;${e.anulado?'text-decoration:line-through;opacity:.6':''}">Envío ${esc(e.numero||'')} · ${esc(e.nombre||'cliente')}<small>${Math.round(e.libras*100)/100} lb ${e.metodo==='sea'?'marítimo':'aéreo'} · ${usd(e.usd)} · ${esc(String(e.fecha).slice(0,10))}</small></span><button data-ae="${esc(e.id)}" data-an="${e.anulado?0:1}">${e.anulado?'Restaurar':'Anular'}</button></div>`).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
-  ${d.cobros.slice(0,12).map(c=>`<div class="row" style="align-items:center;gap:8px"><span style="min-width:0;overflow-wrap:anywhere;${c.anulado?'text-decoration:line-through;opacity:.6':''}">Cobro ${esc(c.pedido||'')} · ${esc(c.nombre||'cliente')}<small>${usd(c.usd)} · ${esc(c.metodo)}${c.aplicado?' · ya aplicado a tu factura':''}</small></span><button data-ac="${esc(c.id)}" data-an="${c.anulado?0:1}">${c.anulado?'Restaurar':'Anular'}</button></div>`).join('')}
+  <details data-lst${lstOpen?' open':''} style="margin-top:14px"><summary><b>Envíos y cobros registrados</b>${(d.envios||[]).length+d.cobros.length?` (${(d.envios||[]).length+d.cobros.length})`:''}</summary>
+  <p class="muted">Si algo se registró por error o fue una prueba, anúlalo y el saldo se corrige. Lo anulado se puede restaurar o eliminar para siempre.</p>
+  ${(d.envios||[]).slice(0,12).map(e=>`<div class="row" style="align-items:center;gap:8px"><span style="min-width:0;overflow-wrap:anywhere;${e.anulado?'text-decoration:line-through;opacity:.6':''}">Envío ${esc(e.numero||'')} · ${esc(e.nombre||'cliente')}<small>${Math.round(e.libras*100)/100} lb ${e.metodo==='sea'?'marítimo':'aéreo'} · ${usd(e.usd)} · ${esc(String(e.fecha).slice(0,10))}</small></span><span class="acts"><button data-ae="${esc(e.id)}" data-an="${e.anulado?0:1}">${e.anulado?'Restaurar':'Anular'}</button>${e.anulado?`<button class="del" data-de="${esc(e.id)}">Eliminar</button>`:''}</span></div>`).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
+  ${d.cobros.slice(0,12).map(c=>`<div class="row" style="align-items:center;gap:8px"><span style="min-width:0;overflow-wrap:anywhere;${c.anulado?'text-decoration:line-through;opacity:.6':''}">Cobro ${esc(c.pedido||'')} · ${esc(c.nombre||'cliente')}<small>${usd(c.usd)} · ${esc(c.metodo)}${c.aplicado?' · ya aplicado a tu factura':''}</small></span><span class="acts"><button data-ac="${esc(c.id)}" data-an="${c.anulado?0:1}">${c.anulado?'Restaurar':'Anular'}</button>${c.anulado?`<button class="del" data-dc="${esc(c.id)}">Eliminar</button>`:''}</span></div>`).join('')}
+  </details>
   ${d.prueba?`<div class="line" style="background:#f1eefc;border-radius:12px;padding:12px;margin-top:14px"><b>Sucursal de prueba</b><p class="muted">Lo que se haga aquí no entra a tu Caja ni a tus ganancias. Puedes dejarla en cero cuando quieras. Sus clientes y su acceso se conservan.</p><button class="del wide" id="bclr">Borrar todo lo de prueba</button></div>`:''}
   <p class="muted">Solo se aceptan remesas por Zelle, PayPal o una transferencia CUP acordada.</p>`;
   const two=(b,txt,fn)=>{if(!b.dataset.s){b.dataset.s=1;const o=b.textContent;b.textContent=txt;setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent=o}},3000);return}fn()};
+  const dl=app.querySelector('details[data-lst]');if(dl)dl.ontoggle=()=>{lstOpen=dl.open};
+  app.querySelectorAll('[data-de]').forEach(b=>b.onclick=()=>two(b,'¿Seguro? Toca otra vez',async()=>{try{await reqCall('/api/dueno/envio/eliminar',{id:b.dataset.de});toast('Envío eliminado para siempre.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}}));
+  app.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>two(b,'¿Seguro? Toca otra vez',async()=>{try{await reqCall('/api/dueno/cobro/eliminar',{id:b.dataset.dc});toast('Cobro eliminado para siempre.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}}));
   app.querySelectorAll('[data-ae]').forEach(b=>b.onclick=()=>{const an=b.dataset.an==='1',go_=async()=>{try{await reqCall('/api/dueno/envio/anular',{id:b.dataset.ae,anular:an});toast(an?'Envío anulado: el saldo bajó.':'Envío restaurado.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}};an?two(b,'¿Seguro? Toca otra vez',go_):go_()});
   app.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{const an=b.dataset.an==='1',id=b.dataset.ac,go_=async()=>{try{
    const r=await reqCall('/api/dueno/cobro/anular',{id,anular:an});let quit=false;
@@ -2516,7 +2521,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v46';
+const APP_VER='v47';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
