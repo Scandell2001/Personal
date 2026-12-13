@@ -733,6 +733,33 @@ const REQQ='scandell-reqq';
 let reqs=[],reqErr='',reqAt='';
 const shortLink=u=>{const t=String(u||'').replace(/^https?:\/\//i,'');return t.length>34?t.slice(0,34)+'…':t};
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:'';
+/* remesa confirmada: el dinero entra a la Caja y los cobros de pedidos que cubre se aplican solos a tus facturas (sin duplicar en la Caja) */
+async function aplicarRemesas(suc,d){
+ db.sucRem=db.sucRem||[];db.sucCred=db.sucCred||{};
+ let nr=0,nc=0,dirty=false;
+ const rems=(d.remesas||[]).filter(r=>r.estado==='confirmada'&&!db.sucRem.includes(r.id)).reverse();
+ for(const r of rems){
+  const cup=r.metodo==='Transferencia CUP';
+  db.moves.push({id:uid(),type:'ingreso',account:cup?'Tarjeta CUP':r.metodo,amount:cup?Math.round(r.monto*100)/100:r.usd/100,date:today(),note:'Remesa · '+suc.name,remId:r.id});
+  db.sucRem.push(r.id);db.sucCred[suc.id]=(db.sucCred[suc.id]||0)+r.usd;nr++;dirty=true;
+ }
+ const todos=db.invoices.flatMap(i=>(i.payments||[]).map(p=>p.cobroId).filter(Boolean));
+ const pend=(d.cobros||[]).filter(c=>!c.aplicado&&!c.anulado).reverse();
+ const marcar=[];
+ for(const c of pend){
+  if(todos.includes(c.id)){marcar.push(c.id);continue}
+  const inv=db.invoices.find(i=>i.number===c.pedido&&!i.cancelled);
+  if(!inv||(db.sucCred[suc.id]||0)<c.usd)continue;
+  const cents=Math.min(c.usd,calc(inv).due);
+  if(cents<=0){marcar.push(c.id);continue}
+  inv.payments=inv.payments||[];
+  inv.payments.push({id:uid(),usdCents:cents,method:'Zelle',amount:cents/100,cur:'USD',date:today(),noCaja:true,viaSuc:suc.name,cobroId:c.id});
+  db.sucCred[suc.id]-=c.usd;marcar.push(c.id);nc++;dirty=true;
+ }
+ if(dirty)save();
+ for(const id of marcar){try{await reqCall('/api/dueno/cobro-aplicado',{id})}catch(e){}}
+ return {nr,nc};
+}
 async function reqCall(path,body){
  const p=portal();
  const r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})});
@@ -924,6 +951,8 @@ V.branch=id=>{
  const ctaLoad=async()=>{
   const box=$('#cta');if(!box)return;
   let d;try{d=await reqCall('/api/dueno/cuenta-sucursal',{id:x.id})}catch(e){if($('#cta'))$('#cta').innerHTML=`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`;return}
+  let ap={nr:0,nc:0};try{ap=await aplicarRemesas(x,d);if(ap.nc){d=await reqCall('/api/dueno/cuenta-sucursal',{id:x.id})}}catch(e){}
+  if(ap.nr||ap.nc)toast(`Listo: ${ap.nr?ap.nr+' remesa'+(ap.nr>1?'s':'')+' sumada'+(ap.nr>1?'s':'')+' a la Caja':''}${ap.nr&&ap.nc?' y ':''}${ap.nc?ap.nc+' cobro'+(ap.nc>1?'s':'')+' aplicado'+(ap.nc>1?'s':'')+' a tus facturas':''}.`);
   if(!$('#cta'))return;
   const pend=d.remesas.filter(r=>r.estado==='pendiente'),ya=d.remesas.filter(r=>r.estado!=='pendiente').slice(0,6);
   const mt=r=>r.metodo==='Transferencia CUP'?`${Math.round(r.monto).toLocaleString('en-US')} CUP a ${r.tasa} = ${usd(r.usd)}`:usd(r.usd);
@@ -935,7 +964,7 @@ V.branch=id=>{
   <small>Ganancia de ella en envíos: ${usd(d.ganancia)}${d.absorbido?' · cargos por cambio que absorbió: '+usd(d.absorbido):''}</small>
   ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
-  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos por aplicar a tus facturas</h4><p class="muted">El cliente ya figura como pagado en su app. Cuando recibas la remesa, registra el pago en la factura y marca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
+  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
   ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
   <p class="muted">Solo se aceptan remesas por Zelle, PayPal o una transferencia CUP acordada.</p>`;
   app.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{try{await reqCall('/api/dueno/remesa',{id:b.dataset.rc,accion:'confirmar'});toast('Remesa confirmada.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}});
@@ -1371,7 +1400,7 @@ V.inv=async id=>{
  <p>${esc(c.name)}: ${usd(t.total)}${t.paid&&t.due?`, resta ${usd(t.due)}`:''}</p>
  <div id="shs"></div>
  <h3>Cobro</h3>
- ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
+ ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}${p.viaSuc?` · vía ${esc(p.viaSuc)}`:''}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
  ${!inv.cancelled&&t.due?`
   <div id="prows"></div>
   <button class="wide" id="padd">+ Añadir otra forma de pago</button>
@@ -1899,6 +1928,7 @@ function ledger(){
  const add=(account,amount,date,label,detail,src)=>{if(amount&&WALLETS.includes(account)){const key=src.k+':'+src.o.id+':'+account;out.push({account,amount,date,label,detail,src,key,archived:!!db.arch[key]})}};
  for(const i of db.invoices){
   (i.payments||[]).forEach((p,n)=>{
+   if(p.noCaja)return;
    const w=walletOf(p.method);
    add(w,p.got??(inCup(w)?p.amount??p.usdCents/100*num(i.rate):p.usdCents/100),p.date,'Cobro '+i.number,cli(i).name,{k:'pay',o:{id:p.id||(i.id+'.'+n)},inv:i,p});
   });
@@ -2350,7 +2380,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v36';
+const APP_VER='v37';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
