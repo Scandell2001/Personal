@@ -988,6 +988,7 @@ V.branches=async()=>{
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
  ${al.length?`<h3 style="margin-top:6px">Para atender</h3>${al.join('')}`:''}
+ ${sucs.filter(x=>!x.prueba).length?'<div class="sumc" id="sres"></div>':''}
  <h3>Tus sucursales</h3>
  ${sucs.map(cardS).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button class="wide" id="sav">Enviar un aviso</button></div>
@@ -1004,6 +1005,18 @@ V.branches=async()=>{
  app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
  $('#sn').onclick=()=>go('branch');
  $('#sav').onclick=()=>go('notices');
+ const sresLoad=async()=>{
+  const box=$('#sres');if(!box)return;
+  let d;try{d=await reqCall('/api/dueno/resumen-sucursales',{hoy:today(),tz:new Date().getTimezoneOffset()})}catch(e){if($('#sres'))$('#sres').innerHTML='';return}
+  if(!$('#sres'))return;
+  const rows=d.sucursales.map(x=>({n:x.nombre,r:x.resumen[sumP]})),sum=k=>rows.reduce((a,x)=>a+x.r[k],0);
+  const line=(n,r,b)=>`<div class="line" style="${b?'border-top:2px solid var(--line,#ddd)':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(n)}</b><b>${usd(r.facturado)}</b></div><small>${r.envios} envío${r.envios===1?'':'s'} · ${Math.round(r.libras*100)/100} lb · cobrado ${usd(r.cobrado)} · ella gana ${usd(r.ganancia)} · pedidos cobrados ${usd(r.cobrosPedido)}</small></div>`;
+  const tot={envios:sum('envios'),libras:sum('libras'),facturado:sum('facturado'),cobrado:sum('cobrado'),ganancia:sum('ganancia'),cobrosPedido:sum('cobrosPedido')};
+  $('#sres').innerHTML=`<h3>Resumen de las sucursales</h3><div class="sp">${SUMP.map(([k,l])=>`<button data-sp2="${k}" class="${k===sumP?'on':''}">${l}</button>`).join('')}</div>
+   ${rows.map(x=>line(x.n,x.r)).join('')}${rows.length>1?line('Total',tot,1):''}<p class="muted">Facturado = envíos por peso que emitió cada sucursal. No incluye las sucursales de prueba.</p>`;
+  app.querySelectorAll('[data-sp2]').forEach(b=>b.onclick=()=>{sumP=b.dataset.sp2;try{localStorage.setItem('scandell-sump',sumP)}catch(e){}sresLoad()});
+ };
+ sresLoad();
  const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
  app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
@@ -2503,7 +2516,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v45';
+const APP_VER='v46';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
