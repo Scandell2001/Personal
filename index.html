@@ -879,7 +879,7 @@ V.branches=async()=>{
  <p>Personas de confianza que atienden a los clientes de su provincia desde su propia app. Los pedidos de las provincias sin sucursal te llegan directo a ti.</p>
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
- ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small>${x.envios&&x.envios.n?`<small>Envíos: ${x.envios.n} · ${Math.round((x.envios.air+x.envios.sea)*100)/100} lb · te debe ${usd(x.envios.debe)} · ella gana ${usd(x.envios.ganancia)}</small>`:''}</div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
+ ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small>${x.envios&&x.envios.n?`<small>Envíos: ${x.envios.n} · ${Math.round((x.envios.air+x.envios.sea)*100)/100} lb · te debe ${usd(x.envios.debe)} · ella gana ${usd(x.envios.ganancia)}</small>`:''}${x.cuenta&&(x.cuenta.saldo||x.cuenta.remesasPendientes)?`<small>Saldo que debe: ${usd(x.cuenta.saldo)}${x.cuenta.remesasPendientes?' · '+x.cuenta.remesasPendientes+' remesa'+(x.cuenta.remesasPendientes===1?'':'s')+' por confirmar':''}</small>`:''}</div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sav">Enviar un aviso</button></div>
  <div class="actions"><button id="sb">Volver</button></div>
  <h3>Provincias para los clientes</h3>
@@ -909,6 +909,7 @@ V.branch=id=>{
  <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
  <label for="be">Enlace de la app de clientes que usará</label><input id="be" inputmode="url" autocapitalize="none" value="${esc(m.enlace||p.link||'')}">
+ ${x?'<h3>Cuenta con esta sucursal</h3><div id="cta" class="line"><p class="muted">Cargando…</p></div>':''}
  <h3>Tarifas por libra de esta sucursal</h3>
  <p class="muted">"Cobra al cliente" es lo que Lianne le cobra a su cliente. "Te debe" es lo que ella te debe a ti por cada libra. Lo que queda es su ganancia.</p>
  <div class="two"><div><label for="ta1">Aéreo: cobra al cliente (USD)</label><input id="ta1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.air||{}).cliente)||600)/100}"></div>
@@ -920,6 +921,31 @@ V.branch=id=>{
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por ella.</p>
  <div class="actions"><button id="sbk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
  $('#sbk').onclick=()=>{sucPin=null;back()};
+ const ctaLoad=async()=>{
+  const box=$('#cta');if(!box)return;
+  let d;try{d=await reqCall('/api/dueno/cuenta-sucursal',{id:x.id})}catch(e){if($('#cta'))$('#cta').innerHTML=`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`;return}
+  if(!$('#cta'))return;
+  const pend=d.remesas.filter(r=>r.estado==='pendiente'),ya=d.remesas.filter(r=>r.estado!=='pendiente').slice(0,6);
+  const mt=r=>r.metodo==='Transferencia CUP'?`${Math.round(r.monto).toLocaleString('en-US')} CUP a ${r.tasa} = ${usd(r.usd)}`:usd(r.usd);
+  const porAplicar=d.cobros.filter(c=>!c.anulado&&!c.aplicado);
+  $('#cta').innerHTML=`<small>Saldo que debe al dueño</small><b style="font-size:26px;display:block">${usd(d.saldo)}</b>
+  <div class="row"><span>Envíos (${Math.round((d.air+d.sea)*100)/100} lb)</span><span>${usd(d.debe)}</span></div>
+  <div class="row"><span>Pedidos que cobró a sus clientes</span><span>${usd(d.cobrosPedido)}</span></div>
+  <div class="row"><span>Remesas confirmadas</span><span>− ${usd(d.remesasConfirmadas)}</span></div>
+  <small>Ganancia de ella en envíos: ${usd(d.ganancia)}${d.absorbido?' · cargos por cambio que absorbió: '+usd(d.absorbido):''}</small>
+  ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>
+   <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
+  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos por aplicar a tus facturas</h4><p class="muted">El cliente ya figura como pagado en su app. Cuando recibas la remesa, registra el pago en la factura y marca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
+  ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
+  <p class="muted">Solo se aceptan remesas por Zelle, PayPal o una transferencia CUP acordada.</p>`;
+  app.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{try{await reqCall('/api/dueno/remesa',{id:b.dataset.rc,accion:'confirmar'});toast('Remesa confirmada.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}});
+  app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{
+   if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent='No me llegó'}},3000);return}
+   reqCall('/api/dueno/remesa',{id:b.dataset.rr,accion:'rechazar',motivo:'No la recibí.'}).then(async()=>{toast('Remesa rechazada.');await loadSucs();ctaLoad()}).catch(e=>toast(e.message));
+  });
+  app.querySelectorAll('[data-ca]').forEach(b=>b.onclick=async()=>{try{await reqCall('/api/dueno/cobro-aplicado',{id:b.dataset.ca});toast('Listo.');ctaLoad()}catch(e){toast(e.message)}});
+ };
+ if(x)ctaLoad();
  let curLogo=m.logo||'';
  $('#blg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -2324,7 +2350,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v35';
+const APP_VER='v36';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
