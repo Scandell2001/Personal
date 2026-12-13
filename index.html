@@ -461,12 +461,12 @@ function reminder(list){
 const brTag=c=>c&&c.branch?` <span style="display:inline-block;font-size:11px;font-weight:700;background:#fde7f0;color:#a3204f;border-radius:10px;padding:1px 8px;margin-left:4px">${esc(c.branch.name||'Sucursal')}</span>`:'';
 V.todo=()=>{
  const p=pending();
- const rows=(list,action,label,info)=>list.map(o=>`<div class="line"><button class="item" data-inv="${esc(o.id)}"><div>${esc(cli(o).name)}${brTag(cli(o))}<small>${esc(o.number)}, ${fdate(o.date)}</small></div><div class="r">${info(o)}</div></button><button class="wide" data-${action}="${esc(o.id)}">${label}</button></div>`).join('')||'<p class="empty">Nada pendiente.</p>';
+ const rows=(list,action,label,info)=>list.map(o=>`<div class="line"><button class="item" data-inv="${esc(o.id)}"><div>${esc(cli(o).name)}${brTag(client(o.clientId))}<small>${esc(o.number)}, ${fdate(o.date)}</small></div><div class="r">${info(o)}</div></button><button class="wide" data-${action}="${esc(o.id)}">${label}</button></div>`).join('')||'<p class="empty">Nada pendiente.</p>';
  app.innerHTML=`<h2>Pendientes de hoy</h2>
  <h3>Por comprar (${p.buy.length})</h3>${rows(p.buy,'bought','Marcar como comprado',o=>chip(status(o)))}
  <h3>Recibidos sin factura de envío (${p.invoice.length})</h3>${rows(p.invoice,'mk','Crear factura de envío',o=>(o.order||{}).arrived?fdate(o.order.arrived):'')}
  <h3>Por entregar (${p.deliver.length})</h3>${rows(p.deliver,'done','Marcar como entregado',o=>shipOf(o).delivery?'Delivery':'Recoge')}
- <h3>Clientes que deben (${p.debts.length})</h3>${p.debts.map((l,n)=>`<div class="line"><button class="item" data-dinv="${n}"><div>${esc(cli(l[l.length-1]).name)}${brTag(cli(l[l.length-1]))}<small>${esc(l.map(i=>i.number).join(', '))}${l.length>1?' · toca para ver al cliente':''}</small></div><div class="r">${usd(l.reduce((a,i)=>a+calc(i).due,0))}</div></button><button class="wide" data-rem="${n}">Recordar por WhatsApp</button></div>`).join('')||'<p class="empty">Nadie te debe.</p>'}`;
+ <h3>Clientes que deben (${p.debts.length})</h3>${p.debts.map((l,n)=>`<div class="line"><button class="item" data-dinv="${n}"><div>${esc(cli(l[l.length-1]).name)}${brTag(client(l[l.length-1].clientId))}<small>${esc(l.map(i=>i.number).join(', '))}${l.length>1?' · toca para ver al cliente':''}</small></div><div class="r">${usd(l.reduce((a,i)=>a+calc(i).due,0))}</div></button><button class="wide" data-rem="${n}">Recordar por WhatsApp</button></div>`).join('')||'<p class="empty">Nadie te debe.</p>'}`;
  const find=id=>db.invoices.find(i=>i.id===id);
  const on=(sel,fn)=>app.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b.dataset));
  on('[data-inv]',d=>go('inv',d.inv));
@@ -537,7 +537,7 @@ V.home=()=>{
   const q=query.toLowerCase();
   const hit=i=>filter==='Todas'||(filter==='Cobrado'?!i.cancelled&&calc(i).paid>0:filter==='Por cobrar'?!i.cancelled&&calc(i).due>0:status(i)===filter);
   const l=pool.filter(i=>hit(i)&&(cli(i).name+' '+i.number).toLowerCase().includes(q)).slice().reverse();
-  $('#list').innerHTML=l.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')
+  $('#list').innerHTML=l.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')
    ||`<p class="empty">${db.invoices.length?'Ninguna factura coincide.':'Aún no hay facturas. Toca "Nueva factura" para crear la primera.'}</p>`;
   $('#list').querySelectorAll('.item').forEach(b=>b.onclick=()=>go('inv',b.dataset.id));
  };
@@ -560,7 +560,7 @@ V.new=()=>{
  <button class="gold wide" id="np">Factura de Pedido</button>
  <p>Artículos y taxes, al tomar el pedido.</p>
  <h3>Factura de Envío</h3><p>Se cobra por el peso. Elige el pedido que llegó:</p>
- ${open.map(i=>`<button class="item" data-o="${esc(i.id)}"><div>${esc(cli(i).name)}<small>${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}</div></button>`).join('')||'<p class="empty">No hay pedidos pendientes de factura de envío.</p>'}`;
+ ${open.map(i=>`<button class="item" data-o="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}</div></button>`).join('')||'<p class="empty">No hay pedidos pendientes de factura de envío.</p>'}`;
  $('#np').onclick=()=>{draft=null;swap('edit')};
  app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>newShip(b.dataset.o));
 };
@@ -972,9 +972,10 @@ V.branch=id=>{
   ${fila('Ganancia en envíos',usd(d.ganancia))}
   ${d.absorbido?fila('Cargos por cambio que absorbió',usd(d.absorbido)):''}
   ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>
+   <small style="white-space:pre-wrap;overflow-wrap:anywhere">${r.destino?'Enviada a: '+esc(r.destino):'No indicó a qué cuenta la envió.'}</small>
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
-  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
-  ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
+  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando ella registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
+  ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
   <p class="muted">Solo se aceptan remesas por Zelle, PayPal o una transferencia CUP acordada.</p>`;
   app.querySelectorAll('[data-rc]').forEach(b=>b.onclick=async()=>{try{await reqCall('/api/dueno/remesa',{id:b.dataset.rc,accion:'confirmar'});toast('Remesa confirmada.');await loadSucs();ctaLoad()}catch(e){toast(e.message)}});
   app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>{
@@ -1702,7 +1703,7 @@ function portalData(c){
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
-const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info}))});
+const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -2395,7 +2396,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v40';
+const APP_VER='v41';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
