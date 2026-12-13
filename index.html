@@ -29,6 +29,8 @@ header button#hnov{margin-left:auto;position:relative}header button#hnov+#hset{m
 .late{display:inline-block;font-size:11px;font-weight:700;background:#fde8e8;color:#a31f1f;border:1px solid rgba(163,31,31,.25);border-radius:10px;padding:1px 8px;margin-left:4px;white-space:nowrap}.note.bad{background:#fde8e8;border-color:rgba(163,45,34,.3);color:#7a1f16}.cpr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cpr button{padding:7px 11px;font-size:13px}
 header img{width:38px;height:38px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 0 0 1px rgba(230,200,117,.6)}
 header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:420px){header{gap:8px}header b{font-size:clamp(15px,4.7vw,20px)}}
+header.in #hname{display:none}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7d6420;margin:24px 0 10px}
@@ -181,8 +183,8 @@ const KEY='scandell-v1';
 const METHODS=['Efectivo USD','Efectivo CUP','Zelle','PayPal','Transferencia CUP (Transfermóvil)'];
 const WALLETS=['Efectivo USD','Zelle','PayPal','Efectivo CUP','Tarjeta CUP'];
 const USD_WALLETS=['Zelle','PayPal','Efectivo USD'];
-const walletOf=m=>m.startsWith('Transferencia')?'Tarjeta CUP':m;
-const inCup=w=>w.includes('CUP');
+const walletOf=m=>String(m||'').startsWith('Transferencia')?'Tarjeta CUP':m;
+const inCup=w=>String(w||'').includes('CUP');
 const ORDER=['Pedido tomado','Comprado en tienda','En camino a la agencia','En la agencia (Miami)','En camino a Cuba','Recibido en Cuba','Listo para entregar','Entregado'];
 const OLD_ORDER={'Recibido':'Pedido tomado','Comprado':'Comprado en tienda','En Islago (Miami)':'En la agencia (Miami)'};
 const SHIP={air:'Aéreo Estándar',sea:'Marítimo',express:'Aéreo Express'};
@@ -201,6 +203,12 @@ const DEF={name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,de
 const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],moves:[],credits:[],fund:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
 function upgrade(){
+ /* si la copia vino incompleta o dañada, cada lista y cada tabla vuelve a tener su forma */
+ if(!db.s||typeof db.s!=='object'||Array.isArray(db.s))db.s={...DEF};
+ for(const k of ['clients','invoices','expenses','lots','buys','moves','fund','credits'])db[k]=Array.isArray(db[k])?db[k].filter(v=>v&&typeof v==='object'):[];
+ for(const k of ['accounts','arch'])if(!db[k]||typeof db[k]!=='object'||Array.isArray(db[k]))db[k]={};
+ if(db.agencies&&!Array.isArray(db.agencies))db.agencies=null;
+ for(const i of db.invoices){if(!Array.isArray(i.items))i.items=[];i.payments=Array.isArray(i.payments)?i.payments.filter(q=>q&&typeof q==='object'):[]}
  /* el saldo a favor antiguo pasa al Fondo en USD */
  if(db.credits&&db.credits.length){
   db.fund=(db.fund||[]).concat(db.credits.map(c=>({id:c.id,clientId:c.clientId,cur:'USD',amount:c.usdCents/100,kind:c.usdCents>0?'sobrante':c.invoiceId?'uso':'devolucion',payId:c.payId,invoiceId:c.invoiceId,date:c.date})));
@@ -227,9 +235,13 @@ function upgrade(){
  }
 }
 let db=blank();
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d)db={...db,...d,s:{...DEF,...d.s}}}catch(e){}
+let damaged=false;
+try{const raw=localStorage.getItem(KEY);if(raw){try{const d=JSON.parse(raw);if(!d||typeof d!=='object'||Array.isArray(d))throw 0;db={...db,...d,s:{...DEF,...d.s}}}catch(e){damaged=true;try{localStorage.setItem(KEY+'-danado',raw)}catch(e2){}}}}catch(e){}
 upgrade();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));syncSoon();return true}catch(e){toast('No se pudo guardar. Libera espacio o quita el logo.');return false}};
+/* busca un cliente sin recorrer toda la lista en cada factura (con miles de facturas se nota) */
+let cIdx=new Map(),cIdxN=-1,cIdxA=null;
+const findClient=id=>{const a=db.clients;if(cIdxA!==a||cIdxN!==a.length){cIdx=new Map();a.forEach((c,n)=>{if(!cIdx.has(c.id))cIdx.set(c.id,n)});cIdxA=a;cIdxN=a.length}const n=cIdx.get(id),c=n===undefined?undefined:a[n];return c&&c.id===id?c:a.find(x=>x.id===id)};
 
 const $=s=>document.querySelector(s);
 const app=$('#app');
@@ -240,7 +252,7 @@ const cents=v=>Math.round(num(v)*100);
 const usd=c=>(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+' USD';
 const cup=(c,rate)=>Math.round(c/100*num(rate)).toLocaleString('en-US')+' CUP';
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-const fdate=s=>s?s.split('-').reverse().join('/'):'';
+const fdate=s=>{if(!s)return'';s=String(s);if(s.length>10&&/T\d\d:\d\d/.test(s)&&/(Z|[+-]\d\d:?\d\d)$/.test(s)){const d=new Date(s);if(!isNaN(d))return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()}return s.slice(0,10).split('-').reverse().join('/')};
 let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
 
@@ -342,7 +354,7 @@ function storeCost(o){
 }
 /* costos y ganancia: privados, nunca salen en la factura */
 /* facturas de clientes de una sucursal de prueba: no cuentan en Caja, ganancias ni deudas */
-const isTestInv=i=>{const c=db.clients.find(k=>k.id===i.clientId);return !!(c&&c.branch&&(sucs.find(x=>x.id===c.branch.id)||{}).prueba)};
+const isTestInv=i=>{const c=findClient(i.clientId);return !!(c&&c.branch&&(sucs.find(x=>x.id===c.branch.id)||{}).prueba)};
 function money(inv){
  const t=calc(inv);
  const sc=isShip(inv)?null:storeCost(inv);
@@ -397,7 +409,7 @@ function status(inv){
  if(inv.dueDate&&inv.dueDate<today())return 'Vencida';
  return t.paid>0?'Parcial':'Pendiente';
 }
-const client=id=>db.clients.find(c=>c.id===id)||{name:'Cliente eliminado',phone:'',address:'',email:''};
+const client=id=>findClient(id)||{name:'Cliente eliminado',phone:'',address:'',email:''};
 const cli=inv=>{const c=inv.client||client(inv.clientId),nick=c.nick||client(inv.clientId).nick;return inv.useNick&&nick?{...c,name:nick}:c};
 const callName=c=>c.useNick&&c.nick?c.nick:c.name;
 /* primer nombre, sin tratamientos como Sr. o Dra. */
@@ -474,6 +486,22 @@ function securityBox(){
   };
  };
 }
+/* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
+const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
+/* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
+const SERVER_NEED='2026-12-13.2';
+async function checkServer(){
+ const el=$('#srvver'),p=portal();if(!el)return;
+ if(!p.server){el.textContent='';return}
+ try{
+  const r=await fetch(p.server.replace(/\/+$/,'')+'/api/version',{cache:'no-store'});
+  if(!$('#srvver'))return;
+  if(r.status===404){el.textContent='Servidor: versión anterior. Pega el archivo servidor.js nuevo en Cloudflare.';el.style.color='var(--bad)';return}
+  const d=await r.json();
+  if(String(d.version||'')>=SERVER_NEED){el.textContent='Servidor al día ('+d.version+').';el.style.color='var(--ok)'}
+  else{el.textContent='Servidor desactualizado ('+d.version+'). Pega el archivo servidor.js nuevo en Cloudflare.';el.style.color='var(--bad)'}
+ }catch(e){if($('#srvver')){el.textContent='Servidor: sin conexión ahora.';el.style.color='var(--muted)'}}
+}
 /* días desde la última copia; null si nunca se hizo */
 const backupAge=()=>read(BACKUP_KEY)?days(read(BACKUP_KEY),today()):null;
 let invTime='todos';
@@ -500,7 +528,7 @@ function swap(...v){view=v;history.replaceState({v,n:depth},'');show()}
 function back(){depth?history.back():swap('menu')}
 addEventListener('popstate',e=>{const st=e.state||{v:['menu'],n:0};const dir=st.n<depth?-1:1;view=st.v;depth=st.n;show(dir)});
 function render(){
- $('#bk').hidden=view[0]==='menu';
+ $('#bk').hidden=view[0]==='menu';document.querySelector('header').classList.toggle('in',view[0]!=='menu');
  $('#hname').textContent=db.s.name;novBell();
  $('#hlogo').src=myLogo();
  const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',news:'menu',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',ags:'menu',ag:'menu',settings:'menu'}[view[0]];
@@ -631,6 +659,7 @@ V.menu=()=>{
  app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.to)});
 };
 
+let invLim=80;
 V.home=()=>{
  const brOf=i=>{const c=cli(i);return c&&c.branch?c.branch.id:''};
  const brNames=new Map();for(const i of db.invoices){const c=cli(i);if(c&&c.branch)brNames.set(c.branch.id,c.branch.name||'Sucursal')}
@@ -662,25 +691,27 @@ V.home=()=>{
  <div class="seg">${[['todas','Todas'],['pedido','Pedido'],['envio','Envío']].map(([k,l])=>`<button data-kind="${k}" class="${k===kind?'on':''}">${l}</button>`).join('')}</div>
  <h3 id="listh" style="scroll-margin-top:90px">Facturas</h3>
  <div class="row">
-  <input id="q" placeholder="Buscar cliente o número" value="${esc(query)}">
-  <select id="f">${['Todas','Cobrado','Por cobrar','Pendiente','Parcial','Pagada','Vencida','Cancelada'].map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select>
+  <input id="q" placeholder="Cliente o número" aria-label="Buscar por cliente o número" value="${esc(query)}">
+  <select id="f" aria-label="Estado de la factura">${['Todas','Cobrado','Por cobrar','Pendiente','Parcial','Pagada','Vencida','Cancelada'].map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select>
  </div>
  <div class="row"><div><label for="fso">Ordenar por</label><select id="fso">${[['rec','Más recientes'],['ant','Más antiguas'],['may','Mayor monto'],['men','Menor monto'],['deb','Mayor saldo por cobrar'],['cli','Cliente (A-Z)'],['num','Número']].map(([k,l])=>`<option value="${k}" ${invSort===k?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="ftm">Tiempo de envío</label><select id="ftm">${AG_TIME.map(([k,l])=>`<option value="${k}" ${k===invTime?'selected':''}>${l}</option>`).join('')}</select></div></div>
  <div id="list"></div>`;
  const list=()=>{
-  const q=query.toLowerCase();
-  const hit=i=>filter==='Todas'||(filter==='Cobrado'?!i.cancelled&&calc(i).paid>0:filter==='Por cobrar'?!i.cancelled&&calc(i).due>0:status(i)===filter);
-  const srt={rec:(a,b)=>b.date.localeCompare(a.date),ant:(a,b)=>a.date.localeCompare(b.date),may:(a,b)=>calc(b).total-calc(a).total,men:(a,b)=>calc(a).total-calc(b).total,deb:(a,b)=>calc(b).due-calc(a).due,cli:(a,b)=>cli(a).name.localeCompare(cli(b).name,'es',{sensitivity:'base'}),num:(a,b)=>String(a.number).localeCompare(String(b.number),'es',{numeric:true})};
+  const q=query.toLowerCase(),CC=new Map(),cc=i=>{let v=CC.get(i);if(!v){v=calc(i);CC.set(i,v)}return v};
+  const hit=i=>filter==='Todas'||(filter==='Cobrado'?!i.cancelled&&cc(i).paid>0:filter==='Por cobrar'?!i.cancelled&&cc(i).due>0:status(i)===filter);
+  const srt={rec:(a,b)=>String(b.date||'').localeCompare(String(a.date||'')),ant:(a,b)=>String(a.date||'').localeCompare(String(b.date||'')),may:(a,b)=>cc(b).total-cc(a).total,men:(a,b)=>cc(a).total-cc(b).total,deb:(a,b)=>cc(b).due-cc(a).due,cli:(a,b)=>cli(a).name.localeCompare(cli(b).name,'es',{sensitivity:'base'}),num:(a,b)=>String(a.number).localeCompare(String(b.number),'es',{numeric:true})};
   const l=pool.filter(i=>hit(i)&&timeOk(orderOf(i)||{},invTime)&&(cli(i).name+' '+i.number).toLowerCase().includes(q)).slice().reverse().sort(srt[invSort]||srt.rec);
-  $('#list').innerHTML=l.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}${lateTag(orderOf(i)||{})}</div></button>`).join('')
-   ||`<p class="empty">${db.invoices.length?'Ninguna factura coincide.':'Aún no hay facturas. Toca "Nueva factura" para crear la primera.'}</p>`;
+  const vis=l.slice(0,invLim),rows=vis.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(cc(i).total)}<br>${chip(status(i))}${lateTag(orderOf(i)||{})}</div></button>`).join('');
+  $('#list').innerHTML=rows?rows+(l.length>vis.length?`<button class="wide" id="moreinv">Ver ${Math.min(80,l.length-vis.length)} más <small>(${l.length-vis.length} sin mostrar)</small></button>`:'')
+   :`<p class="empty">${db.invoices.length?'Ninguna factura coincide.':'Aún no hay facturas. Toca "Nueva factura" para crear la primera.'}</p>`;
   $('#list').querySelectorAll('.item').forEach(b=>b.onclick=()=>go('inv',b.dataset.id));
+  if($('#moreinv'))$('#moreinv').onclick=()=>{invLim+=80;list()};
  };
  list();
- $('#q').oninput=e=>{query=e.target.value;list()};
- $('#f').onchange=e=>{filter=e.target.value;render()};
- $('#fso').onchange=e=>{invSort=e.target.value;try{localStorage.setItem('scandell-invsort',invSort)}catch(x){}list()};
- $('#ftm').onchange=e=>{invTime=e.target.value;list()};
+ $('#q').oninput=e=>{query=e.target.value;invLim=80;list()};
+ $('#f').onchange=e=>{filter=e.target.value;invLim=80;render()};
+ $('#fso').onchange=e=>{invSort=e.target.value;try{localStorage.setItem('scandell-invsort',invSort)}catch(x){}invLim=80;list()};
+ $('#ftm').onchange=e=>{invTime=e.target.value;invLim=80;list()};
  $('#new').onclick=()=>go('new');
  app.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
  if($('#org'))$('#org').onchange=e=>{origin=e.target.value;render()};
@@ -948,7 +979,7 @@ V.requests=async()=>{
  app.innerHTML=`<h2>Solicitudes de pedido</h2>
  ${!p.server||!p.key?'<p class="note">Configura "App de clientes" en Ajustes.</p>':''}
  ${reqErr?`<p class="note">${esc(reqErr)}</p>`:''}
- ${reqs.map(r=>{const c=reqClient(r),a=r.articulos||[];return `<button class="item" data-r="${esc(r.id)}"><div>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${fdate(r.fecha.slice(0,10))}, ${a.length} artículo${a.length===1?'':'s'}</small>${reqFrom(r)?`<small>${r.sucursal?'Reenviada por ':'Desde '}${esc(reqFrom(r))}</small>`:''}<small>${esc(a.slice(0,2).map(x=>x.nombre||x.detalle||shortLink(x.enlace)).join(', '))}</small></div><div class="r">›</div></button>`}).join('')||'<p class="empty">No hay solicitudes esperando.</p>'}
+ ${reqs.map(r=>{const c=reqClient(r),a=r.articulos||[];return `<button class="item" data-r="${esc(r.id)}"><div>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${fdate(r.fecha)}, ${a.length} artículo${a.length===1?'':'s'}</small>${reqFrom(r)?`<small>${r.sucursal?'Reenviada por ':'Desde '}${esc(reqFrom(r))}</small>`:''}<small>${esc(a.slice(0,2).map(x=>x.nombre||x.detalle||shortLink(x.enlace)).join(', '))}</small></div><div class="r">›</div></button>`}).join('')||'<p class="empty">No hay solicitudes esperando.</p>'}
  <div class="actions"><button class="wide" id="rld">Actualizar</button></div>`;
  app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>go('request',b.dataset.r));
  $('#rld').onclick=()=>render();
@@ -960,7 +991,7 @@ V.request=id=>{
  const rs=x=>x.tienda==='Otra'&&x.otra?x.otra:(x.tienda||'Otra');
  const groups=[...new Set(a.map(rs))].map(st=>[st,a.filter(x=>rs(x)===st)]);
  app.innerHTML=`<h2>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}</h2>
- <p class="muted">${fdate(r.fecha.slice(0,10))} · ${a.length} artículo${a.length===1?'':'s'}</p>
+ <p class="muted">${fdate(r.fecha)} · ${a.length} artículo${a.length===1?'':'s'}</p>
  ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
  ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
  ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
@@ -1092,16 +1123,16 @@ V.notices=async()=>{
   <div class="actions" style="margin-top:12px"><button class="gold wide" id="avs">Enviar aviso</button></div></details>
   <div class="actions"><button id="avk">Volver</button></div>
   <h3>Enviados</h3>
-  <div class="seg" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${FIL.map(([v,t])=>`<button data-f="${v}" class="${avF===v?'on':''}" style="flex:none;padding:7px 12px;font-size:13px">${t}</button>`).join('')}</div>
+  <div class="seg" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${FIL.map(([v,t])=>`<button data-f="${v}" class="${avF===v?'on':''}" style="flex:none;padding:10px 14px;min-height:40px;font-size:13px">${t}</button>`).join('')}</div>
   <label for="avo">Ordenar por</label><select id="avo">${[['recientes','Más recientes'],['antiguos','Más antiguos'],['leidos','Más leídos'],['positivos','Más 👍'],['negativos','Más 👎']].map(([v,t])=>`<option value="${v}" ${avO===v?'selected':''}>${t}</option>`).join('')}</select>
   ${l.map(a=>{const lei=cnt(a,q=>q.leido),si=cnt(a,q=>q.voto==='si'),no=cnt(a,q=>q.voto==='no'),ms=cnt(a,q=>q.mensaje),nu=cnt(a,q=>q.nueva);
    const rows=a.respuestas.filter(pasa);
-   return `<article class="avc"><div class="avh"><div><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(String(a.fecha).slice(0,10))}</small></div>${nu?`<span class="chip Pendiente">${nu} nueva${nu>1?'s':''}</span>`:''}</div>
+   return `<article class="avc"><div class="avh"><div><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(a.fecha)}</small></div>${nu?`<span class="chip Pendiente">${nu} nueva${nu>1?'s':''}</span>`:''}</div>
    <p class="avt">${esc(a.texto)}</p>
    <div class="avs"><div><span>Leído</span><b>${lei}/${a.total}</b></div><div><span>👍</span><b>${si}</b></div><div><span>👎</span><b>${no}</b></div><div><span>Mensajes</span><b>${ms}</b></div></div>
    <details${no||ms||nu?' open':''}><summary>Respuestas</summary>${rows.map(q=>{const k=a.id+'|'+q.suc;return `<div style="padding:9px 0;border-top:1px solid var(--line)${q.nueva?';background:#fff8e1':''}">
     <div class="row" style="align-items:center"><b>${esc(q.nombre)}</b><span>${q.voto==='si'?'👍':q.voto==='no'?'👎':q.leido?'Leído':'Sin leer'}</span></div>
-    ${q.fecha?`<small>${fdate(String(q.fecha).slice(0,10))}${q.canal?' · contactó por '+CAN[q.canal]:''}</small>`:''}
+    ${q.fecha?`<small>${fdate(q.fecha)}${q.canal?' · contactó por '+CAN[q.canal]:''}</small>`:''}
     ${q.mensaje?`<p style="white-space:pre-wrap;margin:4px 0 0">«${esc(q.mensaje)}»</p>`:''}
     ${q.voto==='no'||q.mensaje?`<button data-c="${esc(k)}" style="margin-top:6px">${q.voto==='no'?'Comunicarse con ':'Responder a '}${esc(q.nombre)}</button>`:''}
     ${avOpenC===k?`<div class="actions" style="margin-top:6px"><button data-m="${esc(k)}">Mensaje interno</button><button data-w="${esc(k)}">WhatsApp</button><button data-sms="${esc(k)}">SMS</button><button data-ll="${esc(k)}">Llamada</button>${q.correo?`<button data-co="${esc(k)}">Correo</button>`:''}</div>`:''}</div>`}).join('')||'<p class="muted">Ninguna coincide con el filtro.</p>'}</details>
@@ -1201,7 +1232,7 @@ V.branch=id=>{
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
  <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
  <label for="bco">Correo de la responsable (opcional)</label><input id="bco" type="email" autocapitalize="none" value="${esc(m.correo||'')}">
- <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="bpr" ${x&&x.prueba?'checked':''} style="width:auto;margin-top:4px"><span><b>Sucursal de prueba</b><small style="display:block">Para probar mejoras sin afectar el negocio: sus envíos, cobros y remesas no entran a tu Caja ni a tus ganancias ni a lo que te deben, y sus facturas llevan la marca PRUEBA.</small></span></label>
+ <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="bpr" ${x&&x.prueba?'checked':''} style="width:19px;flex:none;margin-top:2px"><span><b>Sucursal de prueba</b><small style="display:block">Para probar mejoras sin afectar el negocio: sus envíos, cobros y remesas no entran a tu Caja ni a tus ganancias ni a lo que te deben, y sus facturas llevan la marca PRUEBA.</small></span></label>
  <label for="bl">Lema o frase corta (opcional)</label><input id="bl" maxlength="80" value="${esc(m.lema||'')}">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
  <label for="bc">Color de su app y de sus facturas</label><div class="row" style="align-items:center"><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px;flex:none;width:76px"><input id="bhx" aria-label="Código del color" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc((m.color||'#d6336c').toUpperCase())}" style="flex:1;font-family:ui-monospace,monospace;letter-spacing:.06em"></div>
@@ -1243,14 +1274,14 @@ V.branch=id=>{
   <h4 style="margin:16px 0 2px">Lo que ella gana</h4>
   ${fila('Ganancia en envíos',usd(d.ganancia))}
   ${d.absorbido?fila('Cargos por cambio que absorbió',usd(d.absorbido)):''}
-  ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>
+  ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(fdate(r.fecha))}${r.nota?' · '+esc(r.nota):''}</small>
    <small style="white-space:pre-wrap;overflow-wrap:anywhere">${r.destino?'Enviada a: '+esc(r.destino):'No indicó a qué cuenta la envió.'}</small>
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
-  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando ella registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
-  ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(String(r.fecha).slice(0,10))} · ${esc(r.metodo)} · ${esc(r.estado)}${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
+  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando ella registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(fdate(c.fecha))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
+  ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(fdate(r.fecha))} · ${esc(r.metodo)} · ${esc(r.estado)}${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
   <details data-lst${lstOpen?' open':''} style="margin-top:14px"><summary><b>Envíos y cobros registrados</b>${(d.envios||[]).length+d.cobros.length?` (${(d.envios||[]).length+d.cobros.length})`:''}</summary>
   <p class="muted">Si algo se registró por error o fue una prueba, anúlalo y el saldo se corrige. Lo anulado se puede restaurar o eliminar para siempre.</p>
-  ${(d.envios||[]).slice(0,12).map(e=>`<div class="lrow"><span class="lt" style="${e.anulado?'text-decoration:line-through;opacity:.6':''}">Envío ${esc(e.numero||'')} · ${esc(e.nombre||'cliente')}<small>${Math.round(e.libras*100)/100} lb ${e.metodo==='sea'?'marítimo':'aéreo'} · ${usd(e.usd)} · ${esc(String(e.fecha).slice(0,10))}</small></span><span class="acts"><button data-ae="${esc(e.id)}" data-an="${e.anulado?0:1}">${e.anulado?'Restaurar':'Anular'}</button>${e.anulado?`<button class="del" data-de="${esc(e.id)}">Eliminar</button>`:''}</span></div>`).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
+  ${(d.envios||[]).slice(0,12).map(e=>`<div class="lrow"><span class="lt" style="${e.anulado?'text-decoration:line-through;opacity:.6':''}">Envío ${esc(e.numero||'')} · ${esc(e.nombre||'cliente')}<small>${Math.round(e.libras*100)/100} lb ${e.metodo==='sea'?'marítimo':'aéreo'} · ${usd(e.usd)} · ${esc(fdate(e.fecha))}</small></span><span class="acts"><button data-ae="${esc(e.id)}" data-an="${e.anulado?0:1}">${e.anulado?'Restaurar':'Anular'}</button>${e.anulado?`<button class="del" data-de="${esc(e.id)}">Eliminar</button>`:''}</span></div>`).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
   ${d.cobros.slice(0,12).map(c=>`<div class="lrow"><span class="lt" style="${c.anulado?'text-decoration:line-through;opacity:.6':''}">Cobro ${esc(c.pedido||'')} · ${esc(c.nombre||'cliente')}<small>${usd(c.usd)} · ${esc(c.metodo)}${c.aplicado?' · ya aplicado a tu factura':''}</small></span><span class="acts"><button data-ac="${esc(c.id)}" data-an="${c.anulado?0:1}">${c.anulado?'Restaurar':'Anular'}</button>${c.anulado?`<button class="del" data-dc="${esc(c.id)}">Eliminar</button>`:''}</span></div>`).join('')}
   </details>
   ${d.prueba?`<div class="line" style="background:#f1eefc;border-radius:12px;padding:12px;margin-top:14px"><b>Sucursal de prueba</b><p class="muted">Lo que se haga aquí no entra a tu Caja ni a tus ganancias. Puedes dejarla en cero cuando quieras. Sus clientes y su acceso se conservan.</p><button class="del wide" id="bclr">Borrar todo lo de prueba</button></div>`:''}
@@ -1382,13 +1413,13 @@ function drawInvoice(inv,logo,S=1){
   const text=(s,px,py,size=30,w=400,color='#16151a',align='left',serif)=>{x.font=F(size,w,serif);x.fillStyle=color;x.textAlign=align;x.fillText(s,px,py)};
   const wrap=(s,max,size,w=400)=>{
    x.font=F(size,w);const out=[];
-   for(const para of String(s).split('\n')){
+   for(const para of String(s).slice(0,2000).split('\n')){
     let line='';
     for(let word of para.split(/\s+/)){
      const test=line?line+' '+word:word;
      if(x.measureText(test).width<=max){line=test;continue}
      if(line)out.push(line);
-     while(x.measureText(word).width>max){let n=word.length-1;while(n>1&&x.measureText(word.slice(0,n)).width>max)n--;out.push(word.slice(0,n));word=word.slice(n)}
+     while(x.measureText(word).width>max){let lo=1,hi=word.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(x.measureText(word.slice(0,m)).width>max)hi=m-1;else lo=m}out.push(word.slice(0,lo));word=word.slice(lo)}
      line=word;
     }
     out.push(line);
@@ -1542,13 +1573,13 @@ function drawSummary(c,logo,S=1){
   const text=(s,px,py,size=28,w=400,color='#16151a',align='left',serif)=>{x.font=font(size,w,serif);x.fillStyle=color;x.textAlign=align;x.fillText(s,px,py)};
   const block=(s,size=26,color='#16151a',w=400,max=R-L)=>{
    x.font=font(size,w);
-   for(const para of String(s).split('\n')){
+   for(const para of String(s).slice(0,2000).split('\n')){
     let line='';
     const out=()=>{y+=size*1.45;text(line,L,y,size,w,color)};
     for(const ch of para.split(/(\s+)/)){
      x.font=font(size,w);
      if(line&&x.measureText(line+ch).width>max){out();line=ch.trim()}else line+=ch;
-     while(x.measureText(line).width>max){let n=line.length-1;while(n>1&&x.measureText(line.slice(0,n)).width>max)n--;const rest=line.slice(n);line=line.slice(0,n);out();line=rest;x.font=font(size,w)}
+     while(x.measureText(line).width>max){let lo=1,hi=line.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(x.measureText(line.slice(0,m)).width>max)hi=m-1;else lo=m}const n=lo,rest=line.slice(n);line=line.slice(0,n);out();line=rest;x.font=font(size,w)}
     }
     out();
    }
@@ -2476,7 +2507,7 @@ function bindExpenses(clientId){
 /* la Caja: entradas y salidas de cada lugar donde hay dinero, en su moneda */
 function ledger(){
  const out=[],testPay=new Set();
- const add=(account,amount,date,label,detail,src)=>{if(amount&&WALLETS.includes(account)){const key=src.k+':'+src.o.id+':'+account;out.push({account,amount,date,label,detail,src,key,archived:!!db.arch[key]})}};
+ const add=(account,amount,date,label,detail,src)=>{if(amount&&WALLETS.includes(account)){const key=src.k+':'+src.o.id+':'+account;out.push({account,amount,date:String(date||''),label,detail,src,key,archived:!!db.arch[key]})}};
  for(const i of db.invoices){
   if(isTestInv(i)){(i.payments||[]).forEach(p=>{if(p.id)testPay.add(p.id)});continue}
   (i.payments||[]).forEach((p,n)=>{
@@ -2946,7 +2977,7 @@ V.agency=()=>{
 /* ---- Agencias (Ajustes > Agencias): lista y ficha. Todo privado del dueño ---- */
 let agP=(()=>{try{return localStorage.getItem('scandell-agp')||'todo'}catch(e){return 'todo'}})();
 let agD=null,agF={st:'pend',tm:'todos',sv:'todos'};
-const AG_TIME=[['todos','Cualquier tiempo'],['d7','Hasta 7 días'],['d15','8 a 15 días'],['d30','16 a 30 días'],['m30','Más de 30 días'],['late','Retrasados'],['sin','Sin medir']];
+const AG_TIME=[['todos','Cualquiera'],['d7','Hasta 7 días'],['d15','8 a 15 días'],['d30','16 a 30 días'],['m30','Más de 30 días'],['late','Retrasados'],['sin','Sin medir']];
 const timeKey=o=>{const t=agTime(o);return !t?'sin':t.n<=7?'d7':t.n<=15?'d15':t.n<=30?'d30':'m30'};
 const timeOk=(o,k)=>k==='todos'||(k==='late'?!!(agTime(o)&&agTime(o).late):timeKey(o)===k);
 const agOrders=a=>db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!isTestInv(i)&&(i.order||{}).agencyId===a.id);
@@ -3132,7 +3163,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v53';
+const APP_VER='v55';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
@@ -3140,7 +3171,7 @@ V.settings=()=>{
  const op=id=>setOpen.includes(id)?' open':'';
  app.innerHTML=`<h2>Ajustes</h2>
  <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button id="gosuc">Sucursales</button><button id="goag">Agencias</button></div>
- <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
+ <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small><small id="srvver" style="display:block;margin-top:4px;color:var(--muted)"></small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
  <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
  <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
@@ -3165,6 +3196,7 @@ V.settings=()=>{
  <details data-o="seg"${op('seg')}><summary>Seguridad</summary><div id="sec"></div></details>
  <details data-o="cop"${op('cop')}><summary>Copia de seguridad</summary>
  <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
+ <p style="color:var(--muted);font-size:13px" id="space"></p>
  <div class="actions"><button id="exp">Compartir copia</button><button id="dl">Guardar copia</button></div>
  <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
  <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
@@ -3184,6 +3216,8 @@ V.settings=()=>{
  $('#dl').onclick=()=>{download(new Blob([JSON.stringify(db)],{type:'application/json'}),backupName()+'.json');write(BACKUP_KEY,today());toast('Copia guardada en Descargas.')};
  securityBox();
  portalSettings();
+ checkServer();
+ $('#space').textContent='Espacio usado en este teléfono: '+spaceTxt()+'.';
  $('#goacc').onclick=()=>go('accounts');
  $('#gosuc').onclick=()=>go('branches');
  $('#goag').onclick=()=>{agD=null;go('ags')};
@@ -3229,6 +3263,7 @@ if(fixLinks(atNew()))setTimeout(()=>toast('Enlaces de las apps actualizados a lo
 history.replaceState({v:view,n:0},'');
 render();
 lock();
+if(damaged)setTimeout(()=>toast('Tus datos guardados estaban dañados y la app abrió vacía. Dejé una copia aparte para intentar recuperarlos.'),1200);
 addEventListener('online',()=>syncSoon(500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncSoon(500);loadReqs()}});
 setTimeout(loadReqs,1200);setTimeout(()=>{novScan();loadSucs().then(novScan)},2500);setInterval(()=>{novScan()},60000);
@@ -3239,6 +3274,9 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 
 /* Primera letra en mayúscula en los textos de la pantalla */
 (()=>{
+ const LIM='input:not([maxlength]):not([type=number]):not([type=date]):not([type=file]):not([type=color]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=password]),textarea:not([maxlength])';
+ const lim=root=>{const l=root.matches&&root.matches(LIM)?[root,...root.querySelectorAll(LIM)]:[...(root.querySelectorAll?root.querySelectorAll(LIM):[])];for(const e of l)e.maxLength=e.tagName==='TEXTAREA'?2000:1000};
+ lim(document.body);
  const SKIP=/^\s*([a-z]\d|lb\b|kg\b|cm\b|usd\b|cup\b|https?:|www\.)/,TAGS='h2,h3,h4,h5,small,span,b,strong,label,button,summary,li,p,em,i';
  const cap=root=>{
   const list=root.matches&&root.matches(TAGS)?[root,...root.querySelectorAll(TAGS)]:[...(root.querySelectorAll?root.querySelectorAll(TAGS):[])];
@@ -3249,7 +3287,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
    n.nodeValue=t.replace(/^(\s*)([a-záéíóúñ])/,(m,a,b)=>a+b.toUpperCase());
   }
  };
- new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)cap(n)}).observe(document.body,{childList:true,subtree:true});
+ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){cap(n);lim(n)}}).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
 </body>
