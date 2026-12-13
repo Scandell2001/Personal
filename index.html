@@ -22,7 +22,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
  linear-gradient(180deg,#fff,#f5f3ee)}
 header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#222026,#111014);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:12px;border-radius:0 0 22px 22px;box-shadow:0 10px 28px -14px rgba(0,0,0,.55),inset 0 -1px rgba(230,200,117,.55)}
 details{background:#fff;border:1px solid var(--line);border-radius:16px;margin:10px 0;padding:0 14px}details>summary{list-style:none;cursor:pointer;font:700 15px system-ui;padding:14px 0;display:flex;justify-content:space-between;align-items:center}details>summary::-webkit-details-marker{display:none}details>summary::after{content:'▾';font-size:14px;color:#8a8590;transition:transform .15s}details[open]>summary::after{transform:rotate(180deg)}details[open]{padding-bottom:12px}
-header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 18px system-ui;box-shadow:none;display:grid;place-items:center}header button.hup.ask{width:auto;padding:0 13px;font-size:13px;background:#b8912f;border-color:#e6c875}
+header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 18px system-ui;box-shadow:none;display:grid;place-items:center}header button#hup{margin-left:6px}header button.hup.ask{width:auto;padding:0 13px;font-size:13px;background:#b8912f;border-color:#e6c875}
 header img{width:38px;height:38px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 0 0 1px rgba(230,200,117,.6)}
 header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
@@ -143,7 +143,7 @@ nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);b
 </style>
 </head>
 <body>
-<header><button id="bk" aria-label="Atrás" hidden>←</button><img id="hlogo" alt="" src="icon-192.png"><b id="hname">Scandell's Store</b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
+<header><button id="bk" aria-label="Atrás" hidden>←</button><img id="hlogo" alt="" src="icon-192.png"><b id="hname">Scandell's Store</b><button class="hup" id="hset" aria-label="Ajustes" title="Ajustes">⚙</button><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
 <nav>
 <button data-go="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Inicio</button>
@@ -151,7 +151,7 @@ nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);b
 <button data-go="cash"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>Caja</button>
 <button data-go="profit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>Ganancias</button>
 <button data-go="clients"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>Clientes</button>
-<button data-go="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>Ajustes</button>
+<button data-go="branches"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.500-5h13L20 9"/><path d="M4 9a2.700 2.700 0 005.300 0 2.700 2.700 0 005.400 0A2.700 2.700 0 0020 9"/><path d="M5.500 12v8h13v-8"/><path d="M10 20v-4h4v4"/></svg>Sucursales</button>
 </nav>
 <div id="toast" role="status" hidden></div>
 <div id="lock" role="dialog" aria-modal="true" aria-label="Aplicación bloqueada" hidden></div>
@@ -425,7 +425,7 @@ function render(){
  $('#bk').hidden=view[0]==='menu';
  $('#hname').textContent=db.s.name;
  $('#hlogo').src=db.s.logo||'icon-192.png';
- const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'settings',branch:'settings',notices:'settings',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'settings',settings:'settings'}[view[0]];
+ const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',settings:'menu'}[view[0]];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===tab));
  V[view[0]](view[1]);
 }
@@ -862,7 +862,7 @@ async function syncBranchClients(force){
 /* sucursales: la lista vive en el servidor; aquí solo se guarda una copia para verla sin internet */
 const SUCK='scandell-suc';
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
-let sucs=[],sucErr='',sucPin=null;
+let sucs=[],sucErr='',sucPin=null,brOpen=[];
 try{sucs=JSON.parse(read(SUCK)||'[]')}catch(e){}
 async function loadSucs(){
  const p=portal();
@@ -906,51 +906,74 @@ V.branches=async()=>{
  await loadSucs();
  if(view[0]!=='branches')return;
  const p=portal();
+ const rp=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0);
+ const rq=reqs.filter(r=>r.sucursal).length;
+ const al=[];
+ if(rp)al.push(`<button class="item" data-al="pay"><div><b>${rp} remesa${rp>1?'s':''} por confirmar</b><small>Entra a la sucursal para decir si te llegó</small></div><div class="r">›</div></button>`);
+ if(rq)al.push(`<button class="item" data-al="req"><div><b>${rq} solicitud${rq>1?'es':''} de sucursales</b><small>Esperan tu respuesta</small></div><div class="r">›</div></button>`);
+ const cardS=x=>{const c=x.cuenta||{},col=((x.marca||{}).color)||'#d6336c';return `<button class="item" data-s="${esc(x.id)}" style="display:block;width:100%;border-left:5px solid ${esc(col)}">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(x.nombre)}</b>${c.remesasPendientes?`<span class="chip Pendiente">${c.remesasPendientes} por confirmar</span>`:''}</div>
+  <small>${esc(x.provincias.join(', ')||'Sin provincias')} · ${esc(x.telefono)}</small>
+  ${x.tasa?`<small>1 USD = ${esc(String(x.tasa))} CUP</small>`:''}${x.envios&&x.envios.n?`<small>Envíos: te debe ${usd(x.envios.debe)} · ella gana ${usd(x.envios.ganancia)}</small>`:''}
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:left">
+   <div><small>Te debe</small><b>${usd(c.saldo||0)}</b></div>
+   <div><small>Clientes</small><b>${x.nClientes||0}</b></div>
+   <div><small>Ella gana</small><b>${usd((x.envios&&x.envios.ganancia)||0)}</b></div></div></button>`};
  app.innerHTML=`<h2>Sucursales</h2>
- <p>Personas de confianza que atienden a los clientes de su provincia desde su propia app. Los pedidos de las provincias sin sucursal te llegan directo a ti.</p>
  ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
  ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
- ${sucs.map(x=>`<button class="item" data-s="${esc(x.id)}"><div>${esc(x.nombre)}<small>${esc(x.provincias.join(', ')||'Sin provincias')}</small><small>${esc(x.telefono)} · ${x.nClientes||0} cliente${x.nClientes===1?'':'s'}${x.tasa?' · 1 USD = '+x.tasa+' CUP':''}</small>${x.envios&&x.envios.n?`<small>Envíos: ${x.envios.n} · ${Math.round((x.envios.air+x.envios.sea)*100)/100} lb · te debe ${usd(x.envios.debe)} · ella gana ${usd(x.envios.ganancia)}</small>`:''}${x.cuenta&&(x.cuenta.saldo||x.cuenta.remesasPendientes)?`<small>Saldo que debe: ${usd(x.cuenta.saldo)}${x.cuenta.remesasPendientes?' · '+x.cuenta.remesasPendientes+' remesa'+(x.cuenta.remesasPendientes===1?'':'s')+' por confirmar':''}</small>`:''}</div><div class="r">›</div></button>`).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
- <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button id="sav">Enviar un aviso</button></div>
- <div class="actions"><button id="sb">Volver</button></div>
- <h3>Provincias para los clientes</h3>
- <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
- <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></details>
- <details class="line"><summary>Próximamente (${provCfg().pronto.length})</summary><div id="pq">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().pronto.includes(v)?'checked':''}> ${esc(v)}</label>`).join('')}</div></details>
- <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://" value="${esc(p.sucLink||'')}">
- <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p>`;
+ ${al.length?`<h3 style="margin-top:6px">Para atender</h3>${al.join('')}`:''}
+ <h3>Tus sucursales</h3>
+ ${sucs.map(cardS).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
+ <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button class="wide" id="sav">Enviar un aviso</button></div>
+ <p class="muted">Los avisos llegan a la pestaña Avisos de cada sucursal. Pronto verás aquí quién los leyó y qué opinó cada una.</p>
+ <details data-b="pv"${brOpen.includes('pv')?' open':''}><summary>Provincias con servicio</summary>
+  <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
+  <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details>
+  <details class="line"><summary>Próximamente (${provCfg().pronto.length})</summary><div id="pq">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().pronto.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details></details>
+ <details data-b="ap"${brOpen.includes('ap')?' open':''}><summary>App de las sucursales</summary>
+  <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://" value="${esc(p.sucLink||'')}">
+  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p></details>`;
+ app.querySelectorAll('details[data-b]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.b;brOpen=brOpen.filter(x=>x!==k);if(d.open)brOpen.push(k)});
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
+ app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
  $('#sn').onclick=()=>go('branch');
  $('#sav').onclick=()=>go('notices');
- $('#sb').onclick=back;
  const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
  app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
 };
+let brSt={};
 V.branch=id=>{
  const x=id?sucs.find(k=>k.id===id):null;
  if(id&&!x)return swap('branches');
  const m=(x&&x.marca)||{},p=portal();
+ const bd=(k,t,body)=>`<details data-bb="${k}"${(k in brSt?brSt[k]:(x?k==='bc':true))?' open':''}><summary>${t}</summary>${body}</details>`;
  const pin=sucPin&&sucPin.id===(id||'')?sucPin:null;
  app.innerHTML=`<h2>${x?esc(x.nombre):'Nueva sucursal'}</h2>
  ${pin?`<div class="line"><b>PIN de la responsable (se muestra solo ahora)</b><p style="font:700 30px ui-monospace,monospace;letter-spacing:.2em;text-align:center;user-select:all">${esc(pin.pin)}</p><div class="actions"><button class="gold wide" id="spw">Enviarle su acceso por WhatsApp</button></div></div>`:''}
+ ${x?bd('bc','Cuenta con esta sucursal','<div id="cta" class="line"><p class="muted">Cargando…</p></div>'):''}
+ ${bd('bd','Datos y marca',`
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
  <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
  <label for="bl">Lema o frase corta (opcional)</label><input id="bl" maxlength="80" value="${esc(m.lema||'')}">
  <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
  <label for="be">Enlace de la app de clientes que usará</label><input id="be" inputmode="url" autocapitalize="none" value="${esc(m.enlace||p.link||'')}">
- ${x?'<h3>Cuenta con esta sucursal</h3><div id="cta" class="line"><p class="muted">Cargando…</p></div>':''}
- <h3>Tarifas por libra de esta sucursal</h3>
+`)}
+ ${bd('bt','Tarifas por libra',`
  <p class="muted">"Cobra al cliente" es lo que Lianne le cobra a su cliente. "Te debe" es lo que ella te debe a ti por cada libra. Lo que queda es su ganancia.</p>
  <div class="two"><div><label for="ta1">Aéreo: cobra al cliente (USD)</label><input id="ta1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.air||{}).cliente)||600)/100}"></div>
  <div><label for="ta2">Aéreo: te debe (USD)</label><input id="ta2" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.air||{}).deuda)??400)/100}"></div>
  <div><label for="tm1">Marítimo: cobra al cliente (USD)</label><input id="tm1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).cliente)||350)/100}"></div>
  <div><label for="tm2">Marítimo: te debe (USD)</label><input id="tm2" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).deuda)??250)/100}"></div></div>
- <h3>Provincias que atiende</h3>
+`)}
+ ${bd('bp','Provincias que atiende',`
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por ella.</p>
+`)}
  <div class="actions"><button id="sbk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
+ app.querySelectorAll('details[data-bb]').forEach(d=>d.ontoggle=()=>{brSt[d.dataset.bb]=d.open});
  $('#sbk').onclick=()=>{sucPin=null;back()};
  const ctaLoad=async()=>{
   const box=$('#cta');if(!box)return;
@@ -2396,7 +2419,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v41';
+const APP_VER='v42';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
@@ -2482,6 +2505,7 @@ addEventListener('touchend',e=>{
 },{passive:true});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.go)});
 $('#bk').onclick=back;
+$('#hset').onclick=()=>{draft=null;go('settings')};
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 
 history.replaceState({v:view,n:0},'');
