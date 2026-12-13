@@ -103,6 +103,8 @@ h3[id]{scroll-margin-top:90px}
 .cf.on{background:linear-gradient(180deg,#3a3842,#17161b);color:#fff;border-color:rgba(255,255,255,.16)}
 .cf.on i{background:var(--gold-hi);color:#1c1605}
 /* selector, gráfico y tabla */
+.sumc{margin-bottom:14px}.sumc h3{margin:0 0 8px}.sp{display:flex;gap:4px;padding:5px;border-radius:17px;background:rgba(22,21,26,.06);box-shadow:inset 0 1px 3px rgba(40,32,10,.1);margin-bottom:10px}.sp button{flex:1;min-width:0;padding:8px 2px;font-size:13px;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}.sp button.on{background:linear-gradient(180deg,#3a3842,#17161b);color:#fff}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rs div{border:1px solid var(--line,#e5e0d2);border-radius:14px;padding:11px 13px;min-width:0;background:rgba(255,255,255,.6)}.rs span{display:block;font-size:12px;color:var(--muted)}.rs b{display:block;font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.rs small{display:block;font-size:12px;color:var(--muted)}.rs div.hi{border-color:var(--gold,#c9a23c)}
 .seg{display:flex;gap:4px;margin-bottom:12px;padding:5px;border-radius:17px;background:rgba(22,21,26,.06);box-shadow:inset 0 1px 3px rgba(40,32,10,.1)}
 .seg button{flex:1;padding:9px 4px;background:transparent;border-color:transparent;box-shadow:none;color:var(--muted)}
 .seg button.on{background:linear-gradient(180deg,#3a3842,#17161b);color:#fff;box-shadow:0 4px 10px -4px rgba(0,0,0,.5)}
@@ -480,12 +482,35 @@ V.todo=()=>{
 };
 const ICONS={branches:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-5h13L20 10"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg>',requests:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',cash:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>',todo:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5"/></svg>',home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>',clients:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>',accounts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',new:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
+let sumP=(()=>{try{return localStorage.getItem('scandell-sump')||'dia'}catch(e){return 'dia'}})();
+const SUMP=[['dia','Hoy'],['semana','7 días'],['mes','Mes'],['anio','Año'],['todo','Todo']];
+function periodFn(k){
+ const t=today(),d=new Date(t+'T12:00:00');d.setDate(d.getDate()-6);
+ const ini=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ return {dia:x=>x===t,semana:x=>x>=ini&&x<=t,mes:x=>x.slice(0,7)===t.slice(0,7),anio:x=>x.slice(0,4)===t.slice(0,4),todo:()=>true}[k];
+}
+/* resumen del negocio por periodo (sin las facturas de sucursales de prueba) */
+function summaryOf(k){
+ const m=periodFn(k),live=db.invoices.filter(i=>!i.cancelled&&!isTestInv(i));
+ const r={facturado:0,cobrado:0,libras:0,pedidos:0,envios:0,clientes:new Set()};
+ for(const i of live){
+  if(m(i.date)){r.facturado+=calc(i).total;r.clientes.add(i.clientId);if(isShip(i)){r.envios++;r.libras+=num(i.weight)}else r.pedidos++}
+  for(const p of i.payments||[])if(m(p.date||i.date))r.cobrado+=p.usdCents||0;
+ }
+ r.ganancia=stats(m).net;r.nclientes=r.clientes.size;
+ return r;
+}
+function summaryCard(){
+ const r=summaryOf(sumP),t=(a,b,c,x)=>`<div${x?' class="hi"':''}><span>${a}</span><b>${b}</b><small>${c||'&nbsp;'}</small></div>`;
+ return `<div class="sumc"><h3>Resumen del negocio</h3><div class="sp">${SUMP.map(([k,l])=>`<button data-sp="${k}" class="${k===sumP?'on':''}">${l}</button>`).join('')}</div>
+ <div class="rs">${t('Facturado',usd(r.facturado),r.pedidos+' pedido'+(r.pedidos===1?'':'s')+' · '+r.envios+' envío'+(r.envios===1?'':'s'))}${t('Cobrado',usd(r.cobrado),'pagos recibidos')}${t('Ganancia',usd(r.ganancia),'ya cobrada, sin costos',1)}${t('Libras',String(Math.round(r.libras*100)/100),'enviadas')}${t('Clientes',String(r.nclientes),'con movimiento')}</div></div>`;
+}
 V.menu=()=>{
  const owed=db.invoices.filter(i=>!i.cancelled&&!isTestInv(i)).reduce((a,i)=>a+calc(i).due,0);
  const n=(x,one,many)=>`${x} ${x===1?one:many}`;
  const tile=(go_,title,sub,cls='')=>`<button class="${cls}" data-to="${go_}"><i>${ICONS[go_]}</i><div><b>${title}</b><span>${sub}</span></div></button>`;
  const age=backupAge(),remind=(db.invoices.length||db.clients.length)&&(age===null||age>=7);
- app.innerHTML=`<div class="menu">
+ app.innerHTML=`${summaryCard()}<div class="menu">
  ${tile('new','Nueva factura','De pedido o de envío','gold')}
  ${tile('todo','Pendientes de hoy',(p=>`${p.buy.length} por comprar, ${p.invoice.length+p.deliver.length} por entregar, ${p.debts.length} deben`)(pending()))}
  ${tile('requests',reqs.length?`Solicitudes (${reqs.length})`:'Solicitudes',reqs.length?`${reqs.length} esperando tu respuesta`:'Pedidos que piden tus clientes',reqs.length?'gold':'')}
@@ -501,6 +526,7 @@ V.menu=()=>{
   $('#bnow').onclick=async()=>{if(await makeBackup())render()};
  }
  app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.to)});
+ app.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{sumP=b.dataset.sp;try{localStorage.setItem('scandell-sump',sumP)}catch(e){}render()});
 };
 
 V.home=()=>{
@@ -2477,7 +2503,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v44';
+const APP_VER='v45';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
