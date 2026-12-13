@@ -458,14 +458,15 @@ function reminder(list){
   ...list.map(i=>`• Factura de ${kindName(i)} ${i.number}: ${usd(calc(i).due)} / ${cupText(dueCup(i))}`),'',
   `*Total:* ${usd(total)} / ${cupText(inCup)}`,'',thanks(c.name)].join('\n');
 }
+const brTag=c=>c&&c.branch?` <span style="display:inline-block;font-size:11px;font-weight:700;background:#fde7f0;color:#a3204f;border-radius:10px;padding:1px 8px;margin-left:4px">${esc(c.branch.name||'Sucursal')}</span>`:'';
 V.todo=()=>{
  const p=pending();
- const rows=(list,action,label,info)=>list.map(o=>`<div class="line"><button class="item" data-inv="${esc(o.id)}"><div>${esc(cli(o).name)}<small>${esc(o.number)}, ${fdate(o.date)}</small></div><div class="r">${info(o)}</div></button><button class="wide" data-${action}="${esc(o.id)}">${label}</button></div>`).join('')||'<p class="empty">Nada pendiente.</p>';
+ const rows=(list,action,label,info)=>list.map(o=>`<div class="line"><button class="item" data-inv="${esc(o.id)}"><div>${esc(cli(o).name)}${brTag(cli(o))}<small>${esc(o.number)}, ${fdate(o.date)}</small></div><div class="r">${info(o)}</div></button><button class="wide" data-${action}="${esc(o.id)}">${label}</button></div>`).join('')||'<p class="empty">Nada pendiente.</p>';
  app.innerHTML=`<h2>Pendientes de hoy</h2>
  <h3>Por comprar (${p.buy.length})</h3>${rows(p.buy,'bought','Marcar como comprado',o=>chip(status(o)))}
  <h3>Recibidos sin factura de envío (${p.invoice.length})</h3>${rows(p.invoice,'mk','Crear factura de envío',o=>(o.order||{}).arrived?fdate(o.order.arrived):'')}
  <h3>Por entregar (${p.deliver.length})</h3>${rows(p.deliver,'done','Marcar como entregado',o=>shipOf(o).delivery?'Delivery':'Recoge')}
- <h3>Clientes que deben (${p.debts.length})</h3>${p.debts.map((l,n)=>`<div class="line"><button class="item" data-dinv="${n}"><div>${esc(cli(l[l.length-1]).name)}<small>${esc(l.map(i=>i.number).join(', '))}${l.length>1?' · toca para ver al cliente':''}</small></div><div class="r">${usd(l.reduce((a,i)=>a+calc(i).due,0))}</div></button><button class="wide" data-rem="${n}">Recordar por WhatsApp</button></div>`).join('')||'<p class="empty">Nadie te debe.</p>'}`;
+ <h3>Clientes que deben (${p.debts.length})</h3>${p.debts.map((l,n)=>`<div class="line"><button class="item" data-dinv="${n}"><div>${esc(cli(l[l.length-1]).name)}${brTag(cli(l[l.length-1]))}<small>${esc(l.map(i=>i.number).join(', '))}${l.length>1?' · toca para ver al cliente':''}</small></div><div class="r">${usd(l.reduce((a,i)=>a+calc(i).due,0))}</div></button><button class="wide" data-rem="${n}">Recordar por WhatsApp</button></div>`).join('')||'<p class="empty">Nadie te debe.</p>'}`;
  const find=id=>db.invoices.find(i=>i.id===id);
  const on=(sel,fn)=>app.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b.dataset));
  on('[data-inv]',d=>go('inv',d.inv));
@@ -960,11 +961,16 @@ V.branch=id=>{
   const pend=d.remesas.filter(r=>r.estado==='pendiente'),ya=d.remesas.filter(r=>r.estado!=='pendiente').slice(0,6);
   const mt=r=>r.metodo==='Transferencia CUP'?`${Math.round(r.monto).toLocaleString('en-US')} CUP a ${r.tasa} = ${usd(r.usd)}`:usd(r.usd);
   const porAplicar=d.cobros.filter(c=>!c.anulado&&!c.aplicado);
-  $('#cta').innerHTML=`<small>Saldo que debe al dueño</small><b style="font-size:26px;display:block">${usd(d.saldo)}</b>
-  <div class="row"><span>Envíos (${Math.round((d.air+d.sea)*100)/100} lb)</span><span>${usd(d.debe)}</span></div>
-  <div class="row"><span>Pedidos que cobró a sus clientes</span><span>${usd(d.cobrosPedido)}</span></div>
-  <div class="row"><span>Remesas confirmadas</span><span>− ${usd(d.remesasConfirmadas)}</span></div>
-  <small>Ganancia de ella en envíos: ${usd(d.ganancia)}${d.absorbido?' · cargos por cambio que absorbió: '+usd(d.absorbido):''}</small>
+  const fila=(t,v,cls='')=>`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line)"><span style="color:var(--muted)">${t}</span><b class="${cls}" style="font-variant-numeric:tabular-nums;white-space:nowrap">${v}</b></div>`;
+  $('#cta').innerHTML=`<div style="background:linear-gradient(145deg,#222026,#111014);color:#fff;border-radius:14px;padding:16px;text-align:center"><span style="display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#e6c875">Saldo que debe al dueño</span><b style="display:block;font:700 32px Georgia,serif;margin-top:4px">${usd(d.saldo)}</b>${d.remesasPendientes?`<span style="display:block;font-size:13px;color:#ddd;margin-top:4px">${usd(d.remesasPendientes)} en remesas por confirmar</span>`:''}</div>
+  <h4 style="margin:16px 0 2px">De dónde sale</h4>
+  ${fila('Envíos ('+Math.round((d.air+d.sea)*100)/100+' lb)','+ '+usd(d.debe))}
+  ${fila('Pedidos que cobró a sus clientes','+ '+usd(d.cobrosPedido))}
+  ${fila('Remesas confirmadas','− '+usd(d.remesasConfirmadas))}
+  ${fila('Saldo','= '+usd(d.saldo))}
+  <h4 style="margin:16px 0 2px">Lo que ella gana</h4>
+  ${fila('Ganancia en envíos',usd(d.ganancia))}
+  ${d.absorbido?fila('Cargos por cambio que absorbió',usd(d.absorbido)):''}
   ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(String(r.fecha).slice(0,10))}${r.nota?' · '+esc(r.nota):''}</small>
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
   ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(String(c.fecha).slice(0,10))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
@@ -1797,7 +1803,7 @@ function portalSettings(){
 }
 function fundBox(id){
  const b=fundBal(id),hist=db.fund.filter(f=>f.clientId===id).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,12);
- return `<h3 id="sec-fondo">Fondo</h3><div class="totals"><div class="tot main"><span>Fondo en USD</span><b>${usd(Math.round(b.USD*100))}</b></div><div class="tot main"><span>Fondo en CUP</span><b>${cupText(b.CUP)}</b></div></div>
+ return `<div class="totals"><div class="tot main"><span>Fondo en USD</span><b>${usd(Math.round(b.USD*100))}</b></div><div class="tot main"><span>Fondo en CUP</span><b>${cupText(b.CUP)}</b></div></div>
  <div class="line" style="margin-top:12px"><b>Recibir dinero para su fondo</b><div class="row"><div><label for="fdw">Entra en</label><select id="fdw">${walletOptions('Efectivo USD')}</select></div><div><label for="fda" id="fdl">Monto (USD)</label><input id="fda" inputmode="decimal"></div></div><div class="actions"><button class="pri wide" id="fdok">Guardar depósito</button></div></div>
  ${b.USD>0||b.CUP>0?`<div class="line"><b>Devolver o retirar del fondo</b><div class="row"><div><label for="frc">Moneda</label><select id="frc">${b.USD>0?'<option>USD</option>':''}${b.CUP>0?'<option>CUP</option>':''}</select></div><div><label for="fra">Monto (vacío = todo)</label><input id="fra" inputmode="decimal"></div></div><label for="frw">Sale de</label><select id="frw"></select><div class="actions"><button class="wide" id="frok">Devolver</button></div></div>`:''}
  ${hist.map(f=>`<div class="item"><div>${FUND_KIND[f.kind]||'Movimiento'}<small>${fdate(f.date)}${f.note?' '+esc(f.note):''}</small></div><div class="r">${f.amount>0?'+':'-'}${fundAmt(f.cur,f.amount)}</div></div>`).join('')}`;
@@ -1829,6 +1835,8 @@ function bindFund(id,c){
  }
 }
 let backTo=['clients'];
+let cliOpen=['sec-hist'];
+const dt=(id,title,body,open)=>`<details id="${id}" data-c="${id}"${open||cliOpen.includes(id)?' open':''}><summary>${title}</summary>${body}</details>`;
 V.client=id=>{
  if(id&&!db.clients.some(x=>x.id===id))return swap('clients');
  const c=db.clients.find(c=>c.id===id)||{name:'',phone:'',address:'',email:''};
@@ -1836,6 +1844,8 @@ V.client=id=>{
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
  ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.</p>`:''}
  ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
+ ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
+ ${dt('sec-datos','Datos del cliente',`
  <label for="n">Nombre</label><input id="n" value="${esc(c.name)}" ${c.branch?'readonly':''}>
  <label for="nk">Apodo (opcional)</label><input id="nk" value="${esc(c.nick)}">
  <label><input type="checkbox" id="nu" ${c.useNick?'checked':''}>Usar el apodo en facturas nuevas, mensajes y su app</label>
@@ -1844,15 +1854,15 @@ V.client=id=>{
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
  <div id="vipbox"><div class="row"><div><label for="va">Aéreo VIP (USD/lb)</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo VIP (USD/lb)</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
+`,!id)}
  <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id&&!c.branch?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
- ${p?fundBox(id):''}
- ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
- ${p?'<h3>App de clientes</h3><div id="acc"></div>':''}
+ ${p?dt('sec-fondo','Fondo',fundBox(id)):''}
+ ${p?dt('sec-app','App de clientes','<div id="acc"></div>'):''}
  ${p&&p.n?'<div class="actions"><button class="gold wide" id="sumc">Resumen para el cliente</button></div>':''}
- ${p?`<h3 id="sec-regalos">Regalos y premios</h3>
+ ${p?dt('sec-regalos','Regalos y premios',`
  ${p.gifts.map(x=>`<div class="item"><div>${esc(x.type)}<small>${fdate(x.date)} ${esc(x.desc)}${x.show?' · el cliente lo ve':''}</small></div><div class="r">${usd(x.usdCents)} ${x.type==='Otro gasto'?'':`<button data-tgx="${esc(x.id)}" style="font-size:12px;padding:6px 9px">${x.show?'Ocultar':'Mostrar'}</button> `}<button class="del" data-rmx="${esc(x.id)}" aria-label="Quitar regalo">✕</button></div></div>`).join('')||'<p class="empty">Todavía ninguno.</p>'}
- ${expenseForm()}`:''}
- ${p&&p.n?`<h3 id="sec-hist">Historial de compras</h3>${p.list.map(i=>`<button class="item" data-inv="${esc(i.id)}"><div>${esc(i.number)}<small>${fdate(i.date)}${shipOf(i)?', envío '+esc(shipOf(i).number):''}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')}`:''}`;
+ ${expenseForm()}`):''}
+ ${p&&p.n?dt('sec-hist','Historial de compras',`${p.list.map(i=>`<button class="item" data-inv="${esc(i.id)}"><div>${esc(i.number)}<small>${fdate(i.date)}${shipOf(i)?', envío '+esc(shipOf(i).number):''}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')}`):''}`;
  app.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>go('inv',b.dataset.inv));
  if(id){bindExpenses(id);accessBox(c)}
  if($('#kcall')){
@@ -1864,7 +1874,8 @@ V.client=id=>{
  }
  if($('#sumc'))$('#sumc').onclick=()=>go('summary',id);
  if(p)bindFund(id,c);
- app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const t=$('#'+b.dataset.to);if(t)t.scrollIntoView({behavior:'smooth'})});
+ app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{const t=$('#'+b.dataset.to);if(t){if(t.tagName==='DETAILS')t.open=true;t.scrollIntoView({behavior:'smooth'})}});
+ app.querySelectorAll('details[data-c]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.c;cliOpen=cliOpen.filter(x=>x!==k);if(d.open)cliOpen.push(k)});
  $('#vipbox').hidden=!c.vip;
  $('#vip').onchange=e=>$('#vipbox').hidden=!e.target.checked;
  $('#back').onclick=back;
@@ -2384,7 +2395,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v39';
+const APP_VER='v40';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
