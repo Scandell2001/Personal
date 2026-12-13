@@ -489,7 +489,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-13.2';
+const SERVER_NEED='2026-12-13.3';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -1058,6 +1058,7 @@ function novScan(){
  const first=!read(NOVK);
  const want=[];
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
+ for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
  let ch=false;const ids=new Set(want.map(w=>w.id)),n0=novs.length;
@@ -1168,6 +1169,8 @@ V.branches=async()=>{
  const rp=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0);
  const rq=reqs.filter(r=>r.sucursal).length;
  const al=[];
+ const pp=sucs.reduce((a,x)=>a+((x.peticiones||[]).length),0);
+ if(pp)al.push(`<button class="item" data-al="pet"><div><b>${pp} petición${pp>1?'es':''} de anulación</b><small>Una sucursal quiere que anules una factura de pedido</small></div><div class="r">›</div></button>`);
  if(rp)al.push(`<button class="item" data-al="pay"><div><b>${rp} remesa${rp>1?'s':''} por confirmar</b><small>Entra a la sucursal para decir si te llegó</small></div><div class="r">›</div></button>`);
  if(avNuevos)al.push(`<button class="item" data-al="av"><div><b>${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos</b><small>Lecturas, votos y mensajes de las sucursales</small></div><div class="r">›</div></button>`);
  if(rq)al.push(`<button class="item" data-al="req"><div><b>${rq} solicitud${rq>1?'es':''} de sucursales</b><small>Esperan tu respuesta</small></div><div class="r">›</div></button>`);
@@ -1197,7 +1200,7 @@ V.branches=async()=>{
   <div class="actions"><button class="wide" id="lns">Avisar del enlace nuevo a las sucursales</button></div><div id="lnsl"></div></details>`;
  app.querySelectorAll('details[data-b]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.b;brOpen=brOpen.filter(x=>x!==k);if(d.open)brOpen.push(k)});
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
- app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
+ app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=b.dataset.al==='pet'?sucs.find(k=>(k.peticiones||[]).length):sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
  $('#sn').onclick=()=>go('branch');
  $('#sav').onclick=()=>go('notices');
  /* resumen de las sucursales: vive en la barra fija de esta pestaña */
@@ -1227,6 +1230,7 @@ V.branch=id=>{
  const pin=sucPin&&sucPin.id===(id||'')?sucPin:null;
  app.innerHTML=`<h2>${x?esc(x.nombre):'Nueva sucursal'}</h2>
  ${pin?`<div class="line"><b>PIN de la responsable (se muestra solo ahora)</b><p style="font:700 30px ui-monospace,monospace;letter-spacing:.2em;text-align:center;user-select:all">${esc(pin.pin)}</p><div class="actions"><button class="gold wide" id="spw">Enviarle su acceso por WhatsApp</button></div></div>`:''}
+ ${x&&(x.peticiones||[]).length?`<div class="line" id="pets"><b>Peticiones de anulación</b><small style="display:block;margin:4px 0 8px">Busca la factura en Facturas por su número, anúlala o elimínala allí y marca la petición. Eliminarla en tu app no cambia el saldo de la sucursal.</small>${x.peticiones.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><b>Factura ${esc(p.numero)}${p.cliente?' · '+esc(p.cliente):''}</b><small style="display:block">${esc(fdate(p.fecha))} · "${esc(p.motivo)}"</small><input data-pr="${esc(p.id)}" maxlength="200" placeholder="Respuesta para ella (opcional)" aria-label="Respuesta"><div class="actions"><button class="gold" data-pd="${esc(p.id)}">Ya la anulé</button><button data-px="${esc(p.id)}">Rechazar</button></div></div>`).join('')}</div>`:''}
  ${x?bd('bc','Cuenta con esta sucursal','<div id="cta" class="line"><p class="muted">Cargando…</p></div>'):''}
  ${bd('bd','Datos y marca',`
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
@@ -1366,6 +1370,7 @@ V.branch=id=>{
   }catch(e){$('#bs').disabled=false;$('#bmsg').innerHTML=`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`}
  };
  $('#bs').onclick=()=>save_(false);
+ app.querySelectorAll('[data-pd],[data-px]').forEach(b=>b.onclick=async()=>{const id=b.dataset.pd||b.dataset.px,r=app.querySelector(`[data-pr="${id}"]`);b.disabled=true;try{await reqCall('/api/dueno/peticion',{id,estado:b.dataset.pd?'hecha':'rechazada',respuesta:r?r.value:''});toast('Respuesta enviada a la sucursal.');await loadSucs();go('branch',x.id)}catch(e){b.disabled=false;toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}});
  if(x){
   $('#bnp').onclick=()=>{
    if(!$('#bnp').dataset.s){$('#bnp').dataset.s=1;$('#bnp').textContent='¿Seguro? El PIN anterior dejará de servir';setTimeout(()=>{if($('#bnp')){delete $('#bnp').dataset.s;$('#bnp').textContent='Generar PIN nuevo'}},3500);return}
@@ -3163,7 +3168,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v55';
+const APP_VER='v56';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
