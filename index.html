@@ -26,6 +26,7 @@ header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;b
 header button#hnov{margin-left:auto;position:relative}header button#hnov+#hset{margin-left:6px}#hnov svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 8%}#hnov em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:linear-gradient(180deg,#f1d98a,#c9a23f);color:#1a1608;font:800 11px/18px system-ui;text-align:center;font-style:normal;box-shadow:0 0 0 2px #17161b}#hnov.ring{border-color:#e6c875;background:rgba(230,200,117,.22);color:#f1d98a}#hnov.ring svg{animation:campana 2.4s ease-in-out infinite}#hnov.ring em{animation:latido 1.6s ease-in-out infinite}@keyframes campana{0%,60%,100%{transform:rotate(0)}6%{transform:rotate(16deg)}12%{transform:rotate(-14deg)}18%{transform:rotate(10deg)}24%{transform:rotate(-8deg)}30%{transform:rotate(4deg)}36%{transform:rotate(0)}}@keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}@media (prefers-reduced-motion:reduce){#hnov.ring svg,#hnov.ring em{animation:none}}
 .nv{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}.nv.un{border-color:#c9a23f;box-shadow:0 0 0 1px rgba(201,162,63,.35),0 8px 18px -12px rgba(120,90,10,.5)}.nv .nvm{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:0;background:transparent;border:0;box-shadow:none}.nv .nvm i{font-style:normal;font-size:22px;flex:none}.nv .nvm div{min-width:0;flex:1}.nv .nvm b{display:block}.nv .nvm small{display:block;color:var(--muted)}.nv .nva{display:flex;flex-wrap:wrap;gap:6px}.nv .nva button{flex:1 1 90px;padding:8px 6px;font-size:13px}.nv.un .nvm b::before{content:"● ";color:#c9a23f}
 [data-sgo],[data-cg],[data-cc],[data-bs]{cursor:pointer}.lk small::after,.lkr b::after{content:' ›';color:#b08a2c}.lkr{cursor:pointer}
+.late{display:inline-block;font-size:11px;font-weight:700;background:#fde8e8;color:#a31f1f;border:1px solid rgba(163,31,31,.25);border-radius:10px;padding:1px 8px;margin-left:4px;white-space:nowrap}.note.bad{background:#fde8e8;border-color:rgba(163,45,34,.3);color:#7a1f16}.cpr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cpr button{padding:7px 11px;font-size:13px}
 header img{width:38px;height:38px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 0 0 1px rgba(230,200,117,.6)}
 header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
@@ -184,11 +185,18 @@ const walletOf=m=>m.startsWith('Transferencia')?'Tarjeta CUP':m;
 const inCup=w=>w.includes('CUP');
 const ORDER=['Pedido tomado','Comprado en tienda','En camino a la agencia','En la agencia (Miami)','En camino a Cuba','Recibido en Cuba','Listo para entregar','Entregado'];
 const OLD_ORDER={'Recibido':'Pedido tomado','Comprado':'Comprado en tienda','En Islago (Miami)':'En la agencia (Miami)'};
-const SHIP={air:'Aéreo Estándar',sea:'Marítimo'};
+const SHIP={air:'Aéreo Estándar',sea:'Marítimo',express:'Aéreo Express'};
+/* servicios de envío: Express y Carga (aéreos) y Marítimo. "air" es Carga; en las facturas antiguas se llamaba Aéreo Estándar */
+const SVC=['express','air','sea'];
+const SVC_NAME={express:'Aéreo Express',air:'Aéreo Carga',sea:'Marítimo'};
+const VIPK={express:'vipExpress',air:'vipAir',sea:'vipSea'};
+const shipLabel=i=>i.svcName||SHIP[i.method]||'Envío';
 const GIFTS=['Recarga móvil','Artículo personalizado','Dulces','Otro regalo','Otro gasto'];
 const STORES=['Amazon','Shein','Temu'];
+const LOGO_DEF='logo.png';
+const myLogo=()=>(db&&db.s&&db.s.logo)||LOGO_DEF;
 const STORE_DEF={feeAmazon:'6.99',feeShein:'2.99',feeTemu:'2.99',minAmazon:'',minShein:'29',minTemu:'20'};
-const RATES={air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipAir:'',vipSea:''};
+const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:''};
 const DEF={name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10 %.',...RATES,...STORE_DEF};
 const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],moves:[],credits:[],fund:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
@@ -205,6 +213,17 @@ function upgrade(){
   i.kind=i.kind||'pedido';
   if(i.kind==='pedido'&&i.taxManual===undefined)i.taxManual=true;
   if(i.order&&OLD_ORDER[i.order.status])i.order.status=OLD_ORDER[i.order.status];
+ }
+ /* agencias: arranca con "Mi agencia" (la de siempre) y le asigna lo que ya tenías registrado (pagos, envíos y pedidos en camino).
+    Sus datos (nombre, dirección, costos) se escriben o se importan desde Ajustes > Agencias: no van en el código porque es público */
+ if(!db.agencies){
+  const id='ag'+Date.now().toString(36);
+  db.agencies=[{id,name:'Mi agencia',phone:'',email:'',recipient:'',address:'',address2:'',city:'',state:'',zip:'',note:'',off:false,
+   svc:{express:{cost:'',min:'',max:''},air:{cost:db.s.airCost||'',min:'',max:''},sea:{cost:db.s.seaCost||'',min:'',max:''}}}];
+  for(const l of db.lots||[])l.agencyId=id;
+  const way={};
+  for(const i of db.invoices)if(i.kind==='envio'){i.agencyId=id;if(i.orderId)way[i.orderId]=i.method}
+  for(const i of db.invoices)if(i.kind!=='envio'&&i.order&&(ORDER.indexOf(i.order.status)>=2||i.order.arrived)){i.order.agencyId=id;if(way[i.id])i.order.service=way[i.id]}
  }
 }
 let db=blank();
@@ -340,6 +359,37 @@ const days=(a,b)=>a&&b?Math.round((Date.parse(b)-Date.parse(a))/864e5):null;
 const dayText=n=>n===null||n<0?'':`${n} día${n===1?'':'s'}`;
 const kindName=i=>isShip(i)?'Envío':'Pedido';
 const signed=c=>(c<0?'-':'')+usd(Math.abs(c));
+/* ---- Agencias: datos PRIVADOS del dueño. Nunca salen en facturas, textos de WhatsApp, app de clientes, sucursales ni servidor ---- */
+const agList=()=>db.agencies||[];
+const agById=id=>agList().find(a=>a.id===id);
+const agActive=()=>agList().filter(a=>!a.off);
+const agDefault=()=>agActive()[0]||agList()[0]||null;
+const agSvc=(a,k)=>(a&&a.svc&&a.svc[k])||{};
+const agOffers=(a,k)=>num(agSvc(a,k).cost)>0;
+/* tiempo prometido en días corridos; el promedio sale del punto medio entre mínimo y máximo */
+function agWin(a,k){const v=agSvc(a,k),lo=num(v.min),hi=num(v.max)||lo;if(!hi)return null;const mn=Math.min(lo||hi,hi);return {min:mn,max:hi,avg:Math.round((mn+hi)*5)/10}}
+const agCostFor=(id,k)=>{const a=agById(id);return a?(agOffers(a,k)?String(agSvc(a,k).cost):''):String(db.s[k+'Cost']||'')};
+const agOfShip=i=>{const o=orderOf(i);return (o&&o.order&&o.order.agencyId)||i.agencyId||''};
+/* congela el tiempo prometido cuando llega el pedido, para que cambiar los días de la agencia no altere el historial */
+function freezeProm(o){const t=o.order;if(!t||t.pMax)return;const w=agWin(agById(t.agencyId),t.service);if(w){t.pMin=w.min;t.pMax=w.max}}
+/* tiempo en la agencia: desde que el pedido llega a la agencia hasta "Recibido en Cuba" (o hasta hoy si sigue en camino) */
+function agTime(o){
+ const t=o.order||{};if(!t.inAgency)return null;
+ const n=days(t.inAgency,t.arrived||today());
+ if(n===null||n<0)return null;
+ const w=agWin(agById(t.agencyId),t.service),open=!t.arrived,fz=!open&&t.pMax;
+ const max=fz?t.pMax:w?w.max:0,min=fz?t.pMin:w?w.min:0;
+ return {n,open,min,max,late:max&&n>max?n-max:0,since:t.inAgency};
+}
+const lateTag=o=>{const t=agTime(o);return t&&t.late?`<span class="late">+${t.late} día${t.late===1?'':'s'}</span>`:''};
+/* texto del tiempo de un pedido, solo para el dueño */
+function agTimeText(o){
+ const t=agTime(o),x=o.order||{},a=agById(x.agencyId);
+ if(!t)return x.arrived&&a&&agWin(a,x.service)?'Pon la fecha en que llegó a la agencia para medir el tiempo de este pedido.':'';
+ const win=t.max?(t.min&&t.min!==t.max?`${t.min} a ${t.max}`:`${t.max}`):'';
+ if(t.open)return `Lleva ${dayText(t.n)} en la agencia${win?` (prometido: ${win} días)`:''}.${t.late?` Va ${dayText(t.late)} sobre el máximo.`:''}`;
+ return `Tardó ${dayText(t.n)} desde la agencia${win?` (prometido: ${win} días)`:''}.${t.late?` Se pasó ${dayText(t.late)}.`:t.max?' Llegó a tiempo.':''}`;
+}
 function status(inv){
  if(inv.cancelled)return 'Cancelada';
  const t=calc(inv);
@@ -372,7 +422,7 @@ function setLocked(on){
 function lock(recover=false){
  if(!pinData())return;
  setLocked(true);
- $('#lock').innerHTML=`<img alt="" src="${esc(db.s.logo||'icon-192.png')}"><b style="font:700 22px Georgia,serif">${esc(db.s.name)}</b>
+ $('#lock').innerHTML=`<img alt="" src="${esc(myLogo())}"><b style="font:700 22px Georgia,serif">${esc(db.s.name)}</b>
  <form id="lf"><label for="li" style="color:#d6d3dc">${recover?'Código de recuperación':'Escribe tu PIN'}</label>
  <input id="li" type="${recover?'text':'password'}" ${recover?'autocapitalize="characters"':'inputmode="numeric" maxlength="6"'} autocomplete="off">
  <button class="gold">${recover?'Recuperar y quitar el PIN':'Entrar'}</button></form><p id="lm" role="alert"></p>
@@ -426,6 +476,7 @@ function securityBox(){
 }
 /* días desde la última copia; null si nunca se hizo */
 const backupAge=()=>read(BACKUP_KEY)?days(read(BACKUP_KEY),today()):null;
+let invTime='todos';
 let invSort=(()=>{try{return localStorage.getItem('scandell-invsort')||'rec'}catch(e){return 'rec'}})();
 let filter='Todas',kind='todas',query='',origin='todas',view=['menu'];
 /* cada pantalla es una entrada del historial, para que funcione el Atrás del móvil */
@@ -451,8 +502,8 @@ addEventListener('popstate',e=>{const st=e.state||{v:['menu'],n:0};const dir=st.
 function render(){
  $('#bk').hidden=view[0]==='menu';
  $('#hname').textContent=db.s.name;novBell();
- $('#hlogo').src=db.s.logo||'icon-192.png';
- const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',news:'menu',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',settings:'menu'}[view[0]];
+ $('#hlogo').src=myLogo();
+ const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',news:'menu',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',ags:'menu',ag:'menu',settings:'menu'}[view[0]];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===tab));
  sumCur=null;
  V[view[0]](view[1]);
@@ -614,14 +665,14 @@ V.home=()=>{
   <input id="q" placeholder="Buscar cliente o número" value="${esc(query)}">
   <select id="f">${['Todas','Cobrado','Por cobrar','Pendiente','Parcial','Pagada','Vencida','Cancelada'].map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select>
  </div>
- <label for="fso">Ordenar por</label><select id="fso">${[['rec','Más recientes'],['ant','Más antiguas'],['may','Mayor monto'],['men','Menor monto'],['deb','Mayor saldo por cobrar'],['cli','Cliente (A-Z)'],['num','Número']].map(([k,l])=>`<option value="${k}" ${invSort===k?'selected':''}>${l}</option>`).join('')}</select>
+ <div class="row"><div><label for="fso">Ordenar por</label><select id="fso">${[['rec','Más recientes'],['ant','Más antiguas'],['may','Mayor monto'],['men','Menor monto'],['deb','Mayor saldo por cobrar'],['cli','Cliente (A-Z)'],['num','Número']].map(([k,l])=>`<option value="${k}" ${invSort===k?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="ftm">Tiempo de envío</label><select id="ftm">${AG_TIME.map(([k,l])=>`<option value="${k}" ${k===invTime?'selected':''}>${l}</option>`).join('')}</select></div></div>
  <div id="list"></div>`;
  const list=()=>{
   const q=query.toLowerCase();
   const hit=i=>filter==='Todas'||(filter==='Cobrado'?!i.cancelled&&calc(i).paid>0:filter==='Por cobrar'?!i.cancelled&&calc(i).due>0:status(i)===filter);
   const srt={rec:(a,b)=>b.date.localeCompare(a.date),ant:(a,b)=>a.date.localeCompare(b.date),may:(a,b)=>calc(b).total-calc(a).total,men:(a,b)=>calc(a).total-calc(b).total,deb:(a,b)=>calc(b).due-calc(a).due,cli:(a,b)=>cli(a).name.localeCompare(cli(b).name,'es',{sensitivity:'base'}),num:(a,b)=>String(a.number).localeCompare(String(b.number),'es',{numeric:true})};
-  const l=pool.filter(i=>hit(i)&&(cli(i).name+' '+i.number).toLowerCase().includes(q)).slice().reverse().sort(srt[invSort]||srt.rec);
-  $('#list').innerHTML=l.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')
+  const l=pool.filter(i=>hit(i)&&timeOk(orderOf(i)||{},invTime)&&(cli(i).name+' '+i.number).toLowerCase().includes(q)).slice().reverse().sort(srt[invSort]||srt.rec);
+  $('#list').innerHTML=l.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}${lateTag(orderOf(i)||{})}</div></button>`).join('')
    ||`<p class="empty">${db.invoices.length?'Ninguna factura coincide.':'Aún no hay facturas. Toca "Nueva factura" para crear la primera.'}</p>`;
   $('#list').querySelectorAll('.item').forEach(b=>b.onclick=()=>go('inv',b.dataset.id));
  };
@@ -629,6 +680,7 @@ V.home=()=>{
  $('#q').oninput=e=>{query=e.target.value;list()};
  $('#f').onchange=e=>{filter=e.target.value;render()};
  $('#fso').onchange=e=>{invSort=e.target.value;try{localStorage.setItem('scandell-invsort',invSort)}catch(x){}list()};
+ $('#ftm').onchange=e=>{invTime=e.target.value;list()};
  $('#new').onclick=()=>go('new');
  app.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
  if($('#org'))$('#org').onchange=e=>{origin=e.target.value;render()};
@@ -651,10 +703,12 @@ V.shipedit=({orderId,id})=>{
  const order=db.invoices.find(i=>i.id===(old?old.orderId:orderId));
  if(!order&&!old)return swap('home');
  const c=order?(db.clients.find(x=>x.id===order.clientId)||cli(order)):cli(old);
- const price=m=>c.vip?(has(c[m+'Price'])?c[m+'Price']:has(db.s[m==='air'?'vipAir':'vipSea'])?db.s[m==='air'?'vipAir':'vipSea']:db.s[m]):db.s[m];
+ const price=m=>c.vip?(has(c[m+'Price'])?c[m+'Price']:has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]):db.s[m];
+ const oo=(order&&order.order)||{};
+ const svc0=SVC.includes(oo.service)?oo.service:'air',ag0=(agById(oo.agencyId)||agDefault()||{}).id||'';
  const key='ship:'+(id||orderId);
  if(!draft||draft._for!==key){
-  draft=old?JSON.parse(JSON.stringify(old)):{kind:'envio',orderId,clientId:order.clientId,date:today(),dueDate:'',method:'air',weight:'',priceLb:price('air'),costLb:db.s.airCost,delivery:false,deliveryFeeCup:db.s.deliveryCup,deliveryCostCup:'',discount:'',rate:db.s.rate,note:'',showAccounts:true,items:[],payments:[]};
+  draft=old?JSON.parse(JSON.stringify(old)):{kind:'envio',orderId,clientId:order.clientId,date:today(),dueDate:'',method:svc0,svcName:SVC_NAME[svc0],agencyId:ag0,weight:'',priceLb:price(svc0),costLb:agCostFor(ag0,svc0),delivery:false,deliveryFeeCup:db.s.deliveryCup,deliveryCostCup:'',discount:'',rate:db.s.rate,note:'',showAccounts:true,items:[],payments:[]};
   draft._for=key;
   /* convierte a CUP el Delivery de facturas antiguas */
   for(const k of ['deliveryFee','deliveryCost'])if(draft[k+'Cup']===undefined){draft[k+'Cup']=num(draft[k])?String(Math.round(num(draft[k])*num(draft.rate))):'';delete draft[k]}
@@ -667,7 +721,8 @@ V.shipedit=({orderId,id})=>{
  ${c&&c.nick?`<label><input type="checkbox" id="un" ${(d.useNick??c.useNick)?'checked':''}>Usar su apodo (${esc(c.nick)}) en la factura</label>`:''}
  <div class="row">${f('date','Fecha','date')}${f('arrived','Recibido el','date')}</div>
  <p class="note" id="delay"></p>
- <label for="mt">Tipo de envío</label><select id="mt">${Object.entries(SHIP).map(([k,l])=>`<option value="${k}" ${k===d.method?'selected':''}>${l}</option>`).join('')}</select>
+ <div class="row"><div><label for="mt">Servicio</label><select id="mt">${SVC.map(k=>`<option value="${k}" ${k===d.method?'selected':''}>${SVC_NAME[k]}</option>`).join('')}</select></div><div><label for="mag">Agencia</label><select id="mag">${agList().filter(a=>!a.off||a.id===d.agencyId).map(a=>`<option value="${esc(a.id)}" ${a.id===d.agencyId?'selected':''}>${esc(a.name)}</option>`).join('')||'<option value="">Sin agencias</option>'}</select></div></div>
+ <p class="note" id="agnote" hidden></p>
  ${f('weight','Peso del paquete (lb)')}
  <div class="row">${f('priceLb','Cobras por lb (USD)')}${f('costLb','Agencia cobra por lb')}</div>
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
@@ -682,13 +737,15 @@ V.shipedit=({orderId,id})=>{
   const t=calc(d),m=money(d),n=days(order&&order.date,d.arrived);
   $('#delay').textContent=n===null?'Sin fecha de recibido.':n<0?'La fecha de recibido es anterior al pedido.':`El pedido demoró ${dayText(n)}.`;
   $('#dvbox').hidden=!d.delivery;
+  const ga=agById(d.agencyId),gn=$('#agnote');gn.hidden=!(ga&&!agOffers(ga,d.method));gn.textContent=`${ga?ga.name:'La agencia'} no tiene tarifa para ${SVC_NAME[d.method]}. Escribe lo que te cobra por libra o ponla en Ajustes > Agencias.`;
   const eq=v=>cupNum(v)&&num(d.rate)?'≈ '+usd(toUsd(v,d.rate)):'';
   $('#eqf').textContent=eq(d.deliveryFeeCup);$('#eqc').textContent=eq(d.deliveryCostCup);
   $('#sum').innerHTML=`<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cupText(totalCup(d))}</span></div>`:''}<div><span>Tu ganancia (solo tú la ves)</span><span>${signed(m.profit)}</span></div>`;
  };
  sum();
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
- $('#mt').onchange=e=>{d.method=e.target.value;d.priceLb=price(d.method);d.costLb=db.s[d.method+'Cost'];render()};
+ $('#mt').onchange=e=>{d.method=e.target.value;d.svcName=SVC_NAME[d.method];d.priceLb=price(d.method);d.costLb=agCostFor(d.agencyId,d.method);render()};
+ if($('#mag'))$('#mag').onchange=e=>{d.agencyId=e.target.value;d.costLb=agCostFor(d.agencyId,d.method);render()};
  $('#dv').onchange=e=>{d.delivery=e.target.checked;sum()};
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
@@ -707,6 +764,9 @@ V.shipedit=({orderId,id})=>{
    const o=order.order||(order.order={status:ORDER[0],tracking:'',note:''});
    o.arrived=d.arrived;
    if(d.arrived&&ORDER.indexOf(o.status)<5)o.status=ORDER[5];
+   if(d.agencyId)o.agencyId=d.agencyId;
+   o.service=d.method;
+   if(d.arrived){delete o.pMin;delete o.pMax;freezeProm(order)}
   }
   db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
@@ -953,7 +1013,7 @@ try{sucs=JSON.parse(read(SUCK)||'[]')}catch(e){}
 async function loadSucs(){
  const p=portal();
  if(!p.server||!p.key){sucErr='';return}
- try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;write(SUCK,JSON.stringify(sucs));sucErr='';novScan()}
+ try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;write(SUCK,JSON.stringify(sucs));sucErr='';novScan();fixSucs()}
  catch(e){sucErr=(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)+' Se muestra la última lista guardada.'}
 }
 /* ---- Novedades del dueño (campana del encabezado) ---- */
@@ -977,9 +1037,10 @@ function novScan(){
  if(nc.length>5)add({id:'cli:lote:'+Date.now(),t:'cli',titulo:nc.length+' clientes nuevos de sucursales',det:'Ya están en tu lista de Clientes',go:['clients']});
  else for(const c of nc)add({id:'cli:'+c.id,t:'cli',titulo:'Cliente nuevo: '+c.name,det:'De '+(c.branch.name||'una sucursal'),go:['client',c.id]});
  for(const i of db.invoices){if(i.cancelled||isTestInv(i)||status(i)!=='Vencida')continue;const id='ven:'+i.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ven',titulo:'Factura vencida '+i.number,det:client(i.clientId).name+' · debe '+usd(calc(i).due),go:['inv',i.id]})}
+ for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰'};
+const NOVI={req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1100,8 +1161,9 @@ V.branches=async()=>{
   <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details>
   <details class="line"><summary>Próximamente (${provCfg().pronto.length})</summary><div id="pq">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().pronto.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details></details>
  <details data-b="ap"${brOpen.includes('ap')?' open':''}><summary>App de las sucursales</summary>
-  <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://" value="${esc(p.sucLink||'')}">
-  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p></details>`;
+  <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://scandell2001.github.io/Sucursales/" value="${esc(p.sucLink||'')}">
+  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p>
+  <div class="actions"><button class="wide" id="lns">Avisar del enlace nuevo a las sucursales</button></div><div id="lnsl"></div></details>`;
  app.querySelectorAll('details[data-b]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.b;brOpen=brOpen.filter(x=>x!==k);if(d.open)brOpen.push(k)});
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
  app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
@@ -1123,6 +1185,7 @@ V.branches=async()=>{
  const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
  app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
+ $('#lns').onclick=()=>{const q=portal(),link=webAddress($('#sl').value)||q.sucLink;if(!link)return toast('Primero escribe el enlace de la app de las sucursales.');setPortal({sucLink:link});linkList($('#lnsl'),sucs.map(x=>({id:x.id,name:x.nombre,phone:x.telefono,text:linkMsgSuc(x,link,q.link)})),'suc|'+link)};
 };
 let brSt={},lstOpen=false;
 V.branch=id=>{
@@ -1140,9 +1203,12 @@ V.branch=id=>{
  <label for="bco">Correo de la responsable (opcional)</label><input id="bco" type="email" autocapitalize="none" value="${esc(m.correo||'')}">
  <label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="bpr" ${x&&x.prueba?'checked':''} style="width:auto;margin-top:4px"><span><b>Sucursal de prueba</b><small style="display:block">Para probar mejoras sin afectar el negocio: sus envíos, cobros y remesas no entran a tu Caja ni a tus ganancias ni a lo que te deben, y sus facturas llevan la marca PRUEBA.</small></span></label>
  <label for="bl">Lema o frase corta (opcional)</label><input id="bl" maxlength="80" value="${esc(m.lema||'')}">
- <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
+ <label for="bc">Color de su app y de sus facturas</label><div class="row" style="align-items:center"><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px;flex:none;width:76px"><input id="bhx" aria-label="Código del color" maxlength="7" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc((m.color||'#d6336c').toUpperCase())}" style="flex:1;font-family:ui-monospace,monospace;letter-spacing:.06em"></div>
+ <div class="actions"><button class="wide" type="button" id="bcg" ${m.logo?'':'hidden'}>Tomar el color del logo</button></div>
+ <label>Icono de la app instalada</label><div class="row" style="align-items:center"><img id="bip" alt="" style="width:64px;height:64px;border-radius:16px;border:1px solid #ddd;background:#eee"><small class="muted" style="flex:1">Se crea solo con su logo y su color. Así lo verán sus clientes en su teléfono.</small></div>
  <label for="be">Enlace de la app de clientes que usará</label><input id="be" inputmode="url" autocapitalize="none" value="${esc(m.enlace||p.link||'')}">
+ ${x?`<label for="bcl">Enlace para sus clientes (con su código)</label><div class="row" style="align-items:center"><input id="bcl" readonly value="${esc(sucClientLink(x,m.enlace||p.link||''))}"><button id="bcc" style="flex:none;width:auto">Copiar</button></div><p class="muted">Con este enlace sus clientes instalan la app con el nombre y el icono de la sucursal.</p>`:''}
 `)}
  ${bd('bt','Tarifas por libra',`
  <p class="muted">"Cobra al cliente" es lo que Lianne le cobra a su cliente. "Te debe" es lo que ella te debe a ti por cada libra. Lo que queda es su ganancia.</p>
@@ -1209,18 +1275,44 @@ V.branch=id=>{
   app.querySelectorAll('[data-ca]').forEach(b=>b.onclick=async()=>{try{await reqCall('/api/dueno/cobro-aplicado',{id:b.dataset.ca});toast('Listo.');ctaLoad()}catch(e){toast(e.message)}});
  };
  if(x)ctaLoad();
- let curLogo=m.logo||'';
+ let curLogo=m.logo||'',curRound=!!m.redondo,curBig='';
  $('#blg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const u=URL.createObjectURL(f),img=await loadImg(u);URL.revokeObjectURL(u);
   if(!img)return toast('No se pudo leer esa imagen.');
-  const k=Math.min(1,256/Math.max(img.width,img.height)),cv=document.createElement('canvas');
-  cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-  curLogo=cv.toDataURL('image/png');if(curLogo.length>70000)curLogo=cv.toDataURL('image/jpeg',.85);
-  if(curLogo.length>70000){curLogo=m.logo||'';return toast('Esa imagen es muy pesada. Prueba con una más sencilla.')}
-  $('#blp').src=curLogo;$('#blp').style.display='';$('#blx').hidden=false;
+  let src=img,round=false;
+  try{const c=cleanLogo(img);if(c){src=c.cv;round=c.redondo}}catch(er){}
+  let out='';
+  for(const mx of [256,208,160,128]){
+   const k=Math.min(1,mx/Math.max(src.width,src.height)),cv=document.createElement('canvas');
+   cv.width=Math.max(1,Math.round(src.width*k));cv.height=Math.max(1,Math.round(src.height*k));cv.getContext('2d').drawImage(src,0,0,cv.width,cv.height);
+   out=cv.toDataURL('image/png');
+   if(out.length>70000){const w2=document.createElement('canvas');w2.width=cv.width;w2.height=cv.height;const q=w2.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,cv.width,cv.height);q.drawImage(cv,0,0);out=w2.toDataURL('image/jpeg',.85)}
+   if(out.length<=70000)break;out='';
+  }
+  if(!out)return toast('Esa imagen es muy pesada. Prueba con una más sencilla.');
+  curLogo=out;curRound=round;curBig=round?src.toDataURL('image/png'):'';
+  $('#blp').src=curLogo;$('#blp').style.display='';$('#blx').hidden=false;$('#bcg').hidden=false;iconPreview();
+  toast(round?'Logo listo: le quité el fondo. Toca «Tomar el color del logo» si quieres su color.':'Logo listo. Toca «Tomar el color del logo» si quieres su color.');
  };
- $('#blx').onclick=()=>{curLogo='';$('#blp').style.display='none';$('#blx').hidden=true;$('#blg').value=''};
+ $('#blx').onclick=()=>{curLogo='';curRound=false;curBig='';$('#blp').style.display='none';$('#blx').hidden=true;$('#bcg').hidden=true;$('#blg').value='';iconPreview()};
+ let ipT;
+ const iconPreview=()=>{clearTimeout(ipT);ipT=setTimeout(async()=>{const u=await makeIcon($('#bn').value,$('#bc').value,curBig||curLogo,curRound);if($('#bip'))$('#bip').src=u},120)};
+ ['#bn','#bc'].forEach(k=>$(k).addEventListener('input',iconPreview));
+ const hexNorm=v=>{v=String(v||'').trim();if(v[0]!=='#')v='#'+v;return /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():''};
+ $('#bc').addEventListener('input',()=>{$('#bhx').value=$('#bc').value.toUpperCase()});
+ $('#bhx').addEventListener('input',()=>{const h=hexNorm($('#bhx').value);if(h){$('#bc').value=h;iconPreview()}});
+ $('#bcg').onclick=async()=>{
+  const img=await loadImg(curBig||curLogo),c=img?colorFromLogo(img):'';
+  if(!c)return toast('Este logo casi no tiene color. Elígelo tú con el selector.');
+  $('#bc').value=c;$('#bhx').value=c.toUpperCase();iconPreview();toast('Color tomado del logo. Toca Guardar para aplicarlo.');
+ };
+ iconPreview();
+ if(x){
+  const cl=()=>{$('#bcl').value=sucClientLink(x,webAddress($('#be').value))};
+  $('#be').addEventListener('input',cl);
+  $('#bcc').onclick=()=>{cl();copyTxt($('#bcl').value,'Enlace copiado.')};
+ }
  const send=(pn,tel,name)=>{const link=portal().sucLink||'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
  if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name);
  const tarifasForm=()=>{const c=v=>Math.round(num($(v).value)*100);return {air:{cliente:c('#ta1'),deuda:c('#ta2')},sea:{cliente:c('#tm1'),deuda:c('#tm2')}}};
@@ -1230,11 +1322,12 @@ V.branch=id=>{
   if(telefono.replace(/\D/g,'').length<8)return toast('Escribe el teléfono completo de la responsable.');
   {const t=tarifasForm();if(t.air.cliente<=0||t.sea.cliente<=0||t.air.deuda>t.air.cliente||t.sea.deuda>t.sea.cliente)return toast('Revisa las tarifas: lo que te debe no puede pasar de lo que cobra al cliente.')}
   const body={id:x?x.id:uid(),nombre,telefono,provincias:[...app.querySelectorAll('#bpv input:checked')].map(i=>i.value),
-   marca:{color:$('#bc').value,correo:$('#bco').value.trim(),lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:tarifasForm(),prueba:$('#bpr').checked};
+   marca:{color:$('#bc').value,correo:$('#bco').value.trim(),lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo,redondo:curRound&&!!curLogo},tarifas:tarifasForm(),prueba:$('#bpr').checked};
   const np=!x||reset?newPin().pin:'';
   if(np)body.pin=np;
   $('#bs').disabled=true;
   try{
+   if(!x||!x.iconoN||curLogo!==(m.logo||'')||curRound!==!!m.redondo||$('#bc').value!==(m.color||'#d6336c')||nombre!==x.nombre)body.icono=await makeIcon(nombre,$('#bc').value,curBig||curLogo,curRound);
    await reqCall('/api/dueno/sucursal',body);
    await loadSucs();
    if(np){sucPin={id:body.id,pin:np,tel:telefono,name:nombre};toast(x?'PIN nuevo generado.':'Sucursal creada.');swap('branch',body.id)}
@@ -1264,7 +1357,7 @@ function brandOf(c){
 }
 async function brandLogo(c){
  const b=branchOf(c);
- if(!b)return loadImg(db.s.logo);
+ if(!b)return loadImg(myLogo());
  const m=b.marca||{};
  if(m.logo&&!brImgs[b.id+m.logo.length])brImgs[b.id+m.logo.length]=await loadImg(m.logo);
  return (m.logo&&brImgs[b.id+m.logo.length])||null;
@@ -1351,7 +1444,7 @@ function drawInvoice(inv,logo,S=1){
   card('items',top=>{
    if(ship){
     head(['ENVÍO','PESO','POR LB','IMPORTE'],top);y+=48;
-    text(SHIP[inv.method]||'',L,y,30,700);text(num(inv.weight)+' lb',690,y,28,400,'#16151a','right');text((cents(inv.priceLb)/100).toFixed(2),850,y,28,400,'#16151a','right');text((t.sub/100).toFixed(2),R,y,28,700,'#16151a','right');
+    text(shipLabel(inv),L,y,30,700);text(num(inv.weight)+' lb',690,y,28,400,'#16151a','right');text((cents(inv.priceLb)/100).toFixed(2),850,y,28,400,'#16151a','right');text((t.sub/100).toFixed(2),R,y,28,700,'#16151a','right');
     y+=26;
     const o=orderOf(inv);
     if(o){
@@ -1503,7 +1596,7 @@ V.summary=async id=>{
  const c=db.clients.find(x=>x.id===id);
  if(!c)return swap('clients');
  app.innerHTML='<p class="empty">Preparando el resumen…</p>';
- const logoImg=await loadImg(db.s.logo);
+ const logoImg=await loadImg(myLogo());
  const cv=drawSummary(c,logoImg);
  const prev=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
  if(view[0]!=='summary'||view[1]!==id)return;
@@ -1598,7 +1691,7 @@ function asText(inv){
  const t=calc(inv),c=cli(inv),o=orderOf(inv);
  const lines=[`*${db.s.name}*`,`Factura de ${kindName(inv)} ${inv.number}, ${fdate(inv.date)}`,'',`*Nombre:* ${c.name}`];
  if(isShip(inv)){
-  lines.push(`*Envío:* ${SHIP[inv.method]}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`);
+  lines.push(`*Envío:* ${shipLabel(inv)}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`);
   const n=o?days(o.date,o.order&&o.order.arrived):null;
   if(n!==null&&n>=0)lines.push(`*Demora:* ${dayText(n)}`);
  }else lines.push('*Artículos:*',...byStoreOrder(inv.items).map(i=>`• ${num(i.qty)} x ${i.desc}${storeLbl(i)?' ('+storeLbl(i)+')':''}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);
@@ -1614,6 +1707,119 @@ function asText(inv){
 function openWa(phone,text){window.open(`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}`,'_blank','noopener')}
 
 const loadImg=src=>new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src});
+/* Logo que sube el dueño: si viene sobre un fondo liso (negro, blanco…) lo recorta; si es redondo (una moneda, un sello) deja
+   las esquinas blancas y lo marca como redondo, para que el icono de la app lo muestre completo. Devuelve null si no hay nada que limpiar. */
+function cleanLogo(img){
+ const A=Math.min(1,512/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*A)),h=Math.max(8,Math.round(img.height*A));
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+ const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,w,h);
+ const d=g.getImageData(0,0,w,h).data,b=Math.max(3,Math.round(Math.min(w,h)*.03)),mu=[];
+ for(const [x0,y0] of [[0,0],[w-b,0],[0,h-b],[w-b,h-b]]){
+  let r=0,gg=0,bb=0,a=0;
+  for(let y=y0;y<y0+b;y++)for(let x=x0;x<x0+b;x++){const i=(y*w+x)*4;r+=d[i];gg+=d[i+1];bb+=d[i+2];a+=d[i+3]}
+  const n=b*b,m=[r/n,gg/n,bb/n,a/n];let dev=0;
+  for(let y=y0;y<y0+b;y++)for(let x=x0;x<x0+b;x++){const i=(y*w+x)*4;dev=Math.max(dev,Math.abs(d[i]-m[0]),Math.abs(d[i+1]-m[1]),Math.abs(d[i+2]-m[2]))}
+  if(dev>40)return null;
+  mu.push(m);
+ }
+ const bg=[0,1,2,3].map(k=>mu.reduce((t,m)=>t+m[k],0)/4);
+ if(mu.some(m=>Math.max(Math.abs(m[0]-bg[0]),Math.abs(m[1]-bg[1]),Math.abs(m[2]-bg[2]))>24))return null;
+ const tr=bg[3]<40;
+ const isBg=i=>tr?d[i+3]<40:(d[i+3]<40||Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]))<40);
+ const out=new Uint8Array(w*h),st=[];
+ const push=(x,y)=>{const k=y*w+x;if(!out[k]&&isBg(k*4)){out[k]=1;st.push(k)}};
+ for(let x=0;x<w;x++){push(x,0);push(x,h-1)}
+ for(let y=0;y<h;y++){push(0,y);push(w-1,y)}
+ while(st.length){const k=st.pop(),x=k%w,y=(k/w)|0;if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1)}
+ const rc=new Uint32Array(h),cc=new Uint32Array(w);let area=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!out[y*w+x]){rc[y]++;cc[x]++;area++}
+ if(area<w*h*.03)return null;
+ let y0=0,y1=h-1,x0=0,x1=w-1;
+ while(y0<h&&rc[y0]<2)y0++;while(y1>0&&rc[y1]<2)y1--;while(x0<w&&cc[x0]<2)x0++;while(x1>0&&cc[x1]<2)x1--;
+ const bw=x1-x0+1,bh=y1-y0+1;if(bw<8||bh<8)return null;
+ /* ¿redondo? el borde del recuadro está ocupado en círculo y sus cuatro esquinas están vacías */
+ const cx=(x0+x1)/2,cy=(y0+y1)/2,rr=Math.min(bw,bh)/2;let round=false;
+ if(Math.abs(bw-bh)<=Math.max(bw,bh)*.06){
+  let on=0,off=0;
+  for(let t=0;t<72;t++){const an=t*Math.PI/36,x=Math.round(cx+Math.cos(an)*rr*.95),y=Math.round(cy+Math.sin(an)*rr*.95);if(x>=0&&y>=0&&x<w&&y<h&&!out[y*w+x])on++}
+  for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const x=Math.round(cx+sx*rr*.86),y=Math.round(cy+sy*rr*.86);if(x<0||y<0||x>=w||y>=h||out[y*w+x])off++}
+  round=on>=66&&off===4;
+ }
+ const white=bg[0]>235&&bg[1]>235&&bg[2]>235;
+ if(!round&&!tr&&!white)return null;
+ const sx=x0/A,sy=y0/A,sw=bw/A,sh=bh/A;
+ if(round){
+  const S=Math.round(Math.min(512,Math.max(sw,sh))),o=document.createElement('canvas');o.width=o.height=S;
+  const q=o.getContext('2d');if(!tr){q.fillStyle='#fff';q.fillRect(0,0,S,S)}
+  q.save();q.beginPath();q.arc(S/2,S/2,S/2-.5,0,Math.PI*2);q.clip();q.drawImage(img,sx,sy,sw,sh,0,0,S,S);q.restore();
+  return {cv:o,redondo:true};
+ }
+ /* fondo blanco o transparente: solo se recorta el espacio sobrante */
+ const mg=Math.round(Math.max(sw,sh)*.03),k=Math.min(1,512/(Math.max(sw,sh)+2*mg)),W=Math.max(1,Math.round((sw+2*mg)*k)),H=Math.max(1,Math.round((sh+2*mg)*k));
+ const o=document.createElement('canvas');o.width=W;o.height=H;const q=o.getContext('2d');
+ if(!tr){q.fillStyle='#fff';q.fillRect(0,0,W,H)}
+ q.drawImage(img,sx,sy,sw,sh,mg*k,mg*k,sw*k,sh*k);
+ return {cv:o,redondo:false};
+}
+
+/* color de marca tomado de un logo: el tono dominante de su centro, un poco más intenso y lo bastante oscuro para que el texto blanco se lea */
+function colorFromLogo(img){
+ const N=96,cv=document.createElement('canvas');cv.width=cv.height=N;
+ const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,N,N);
+ const px=g.getImageData(0,0,N,N).data;
+ const hsl=(r,gg,bb)=>{r/=255;gg/=255;bb/=255;const mx=Math.max(r,gg,bb),mn=Math.min(r,gg,bb),l=(mx+mn)/2,c=mx-mn;if(!c)return[0,0,l];
+  const s=c/(1-Math.abs(2*l-1));let hh=mx===r?((gg-bb)/c)%6:mx===gg?(bb-r)/c+2:(r-gg)/c+4;hh=(hh*60+360)%360;return[hh,s,l]};
+ const lum=(r,gg,bb)=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(r)+.7152*f(gg)+.0722*f(bb)};
+ const fromHsl=(hh,s,l)=>{const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((hh/60)%2-1)),m=l-c/2;
+  const [r,gg,bb]=hh<60?[c,x,0]:hh<120?[x,c,0]:hh<180?[0,c,x]:hh<240?[0,x,c]:hh<300?[x,0,c]:[c,0,x];return[r+m,gg+m,bb+m].map(v=>Math.round(v*255))};
+ const hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join('');
+ const pick=R=>{const o=[];let tot=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+   if(Math.hypot(x-(N-1)/2,y-(N-1)/2)/N>=R)continue;tot++;
+   const i=(y*N+x)*4;if(px[i+3]<200)continue;const [hh,s,l]=hsl(px[i],px[i+1],px[i+2]);if(s>=.2&&l>.12&&l<.97)o.push([hh,s,l])}
+  return {o,tot}};
+ let r=pick(.33);if(r.o.length<r.tot*.08)r=pick(.5);
+ if(r.o.length<Math.max(20,r.tot*.05))return '';
+ const bins=new Array(72).fill(0);r.o.forEach(p=>bins[Math.floor(p[0]/5)%72]++);
+ let pk=0,best=-1;for(let i=0;i<72;i++){const t=bins[(i+71)%72]+2*bins[i]+bins[(i+1)%72];if(t>best){best=t;pk=i}}
+ let hc=pk*5+2.5;
+ for(let it=0;it<6;it++){let sd=0,n=0;for(const p of r.o){const dd=((p[0]-hc+540)%360)-180;if(Math.abs(dd)<=12.5){sd+=dd;n++}}if(!n)break;hc=(hc+sd/n+360)%360}
+ const win=r.o.filter(p=>Math.abs(((p[0]-hc+540)%360)-180)<=12.5);
+ const med=k=>{const a=win.map(p=>p[k]).sort((u,v)=>u-v);return a[a.length>>1]};
+ const sm=med(1),lm=med(2);
+ const H=(hc-5+360)%360,S=Math.min(.85,Math.max(.5,sm<.5?sm*1.2:sm));
+ let lo=.2,hi=.9;
+ for(let it=0;it<24;it++){const mid=(lo+hi)/2,c=fromHsl(H,S,mid);if(1.05/(lum(c[0],c[1],c[2])+.05)>=3.8)lo=mid;else hi=mid}
+ return hex(fromHsl(H,S,Math.max(.32,Math.min(lm,lo))));
+}
+
+/* icono de la app instalada de una sucursal: cuadrado de 512 px con su color y, en el centro (zona segura de Android),
+   su logo (si es redondo, una moneda o un sello, se muestra completo; si no, sobre una placa clara); sin logo, la inicial de su nombre */
+async function makeIcon(name,color,logo,round){
+ const col=/^#[0-9a-f]{6}$/i.test(color||'')?color:'#d6336c',L=(String(name||'S').trim().charAt(0)||'S').toUpperCase();
+ const draw=async(withLogo,S)=>{
+  const cv=document.createElement('canvas');cv.width=cv.height=S;
+  const g=cv.getContext('2d');g.fillStyle=col;g.fillRect(0,0,S,S);
+  const img=withLogo&&/^data:image\//.test(logo||'')?await loadImg(logo):null;
+  if(img&&round){
+   const D=Math.round(S*.76),o=(S-D)/2;
+   g.save();g.beginPath();g.arc(S/2,S/2,D/2,0,Math.PI*2);g.clip();g.drawImage(img,o,o,D,D);g.restore();
+  }else if(img){
+   const box=Math.round(S*.62),x0=Math.round((S-box)/2),r=Math.round(S*.12);
+   g.fillStyle='#fff';g.beginPath();g.moveTo(x0+r,x0);g.arcTo(x0+box,x0,x0+box,x0+box,r);g.arcTo(x0+box,x0+box,x0,x0+box,r);g.arcTo(x0,x0+box,x0,x0,r);g.arcTo(x0,x0,x0+box,x0,r);g.closePath();g.fill();
+   const pad=Math.round(box*.07),k=Math.min((box-2*pad)/img.width,(box-2*pad)/img.height),w=img.width*k,h=img.height*k;
+   g.drawImage(img,(S-w)/2,(S-h)/2,w,h);
+  }else{
+   const c=[1,3,5].map(i=>parseInt(col.substr(i,2),16));
+   g.fillStyle=(.299*c[0]+.587*c[1]+.114*c[2])/255<.6?'#fff':'#1c1605';
+   g.font=`700 ${Math.round(S*.586)}px Georgia,serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(L,S/2,S/2+Math.round(S*.031));
+  }
+  return cv.toDataURL('image/png');
+ };
+ /* el servidor no acepta iconos muy pesados: si el logo es muy detallado se baja el tamaño y, en último caso, se usa la inicial */
+ for(const S of [512,384,256]){const out=await draw(true,S);if(out.length<=430000)return out}
+ return draw(false,512);
+}
 
 V.inv=async id=>{
  const inv=db.invoices.find(i=>i.id===id);
@@ -1649,6 +1855,9 @@ V.inv=async id=>{
  ${ord?`<h3>Seguimiento del pedido</h3>
  ${o.arrived?`<label for="ar">Recibido en Cuba el</label><input id="ar" type="date" value="${esc(o.arrived)}"><p>Demoró ${dayText(days(ord.date,o.arrived))||'(revisa la fecha)'}.</p>`:'<div class="actions"><button class="pri wide" id="got">Marcar como recibido hoy</button></div>'}
  <label for="os">¿Dónde está?</label><select id="os">${ORDER.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
+ <div class="row"><div><label for="oag">Agencia</label><select id="oag">${agOpts(o.agencyId)}</select></div><div><label for="osv">Servicio</label><select id="osv">${svcOpts(o.agencyId,o.service)}</select></div></div>
+ ${stepOf(ord)>=3||o.inAgency?`<label for="oin">Llegó a la agencia el</label><input id="oin" type="date" value="${esc(o.inAgency||'')}">`:''}
+ <p class="note${agTime(ord)&&agTime(ord).late?' bad':''}" id="otm"${agTimeText(ord)?'':' hidden'}>${esc(agTimeText(ord))}</p>
  <label for="ot">Número de rastreo (opcional)</label><input id="ot" value="${esc(o.tracking)}">
  <label for="on">Detalle para el cliente (opcional)</label><input id="on" value="${esc(o.note)}">
  <div class="actions"><button class="wide" id="owa">Enviar estado del pedido con la foto de la factura</button></div>`:''}
@@ -1800,10 +2009,29 @@ V.inv=async id=>{
  if($('#goo'))$('#goo').onclick=()=>go('inv',ord.id);
  if($('#gos'))$('#gos').onclick=()=>go('inv',sh.id);
  if($('#mks'))$('#mks').onclick=()=>newShip(ord.id);
- if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<5)o.status=ORDER[5];save();render()};
- if($('#ar'))$('#ar').onchange=e=>{o.arrived=e.target.value;save();render()};
+ if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<5)o.status=ORDER[5];delete o.pMin;delete o.pMax;freezeProm(ord);save();render()};
+ if($('#ar'))$('#ar').onchange=e=>{o.arrived=e.target.value;delete o.pMin;delete o.pMax;freezeProm(ord);save();render()};
  if(ord){
- $('#os').onchange=e=>{o.status=e.target.value;if(ORDER.indexOf(o.status)<5&&o.arrived){delete o.arrived;save();return render()}save()};
+ /* agencia, servicio y reloj de entrega: se actualizan sin recargar la factura */
+ const agRefresh=()=>{
+  const sv=$('#osv');if(sv)sv.innerHTML=svcOpts(o.agencyId,o.service);
+  const n=$('#otm'),tx=agTimeText(ord),tm=agTime(ord);n.hidden=!tx;n.textContent=tx;n.classList.toggle('bad',!!(tm&&tm.late));
+ };
+ const agSave=()=>{if(o.arrived){delete o.pMin;delete o.pMax;freezeProm(ord)}save();agRefresh()};
+ $('#oag').onchange=e=>{o.agencyId=e.target.value;agSave()};
+ $('#osv').onchange=e=>{o.service=e.target.value;agSave()};
+ if($('#oin'))$('#oin').onchange=e=>{o.inAgency=e.target.value||'';agSave()};
+ $('#os').onchange=e=>{
+  o.status=e.target.value;
+  const k=ORDER.indexOf(o.status);
+  if(k<5&&o.arrived){delete o.arrived;delete o.pMin;delete o.pMax;save();return render()}
+  /* al salir hacia la agencia se asigna la agencia de siempre; al llegar a ella empieza el reloj */
+  const needAg=k>=2&&!o.agencyId&&agDefault(),needIn=k>=3&&!o.inAgency&&!o.arrived;
+  if(needAg)o.agencyId=agDefault().id;
+  if(needIn)o.inAgency=today();
+  save();
+  if(needAg||needIn)render();else agRefresh();
+ };
  $('#ot').oninput=e=>{o.tracking=e.target.value;save()};
  $('#on').oninput=e=>{o.note=e.target.value;save()};
  $('#owa').onclick=async()=>{
@@ -1899,6 +2127,54 @@ const PORTAL_KEY='scandell-portal';
 /* la clave no va dentro de la copia de seguridad */
 const portal=()=>{try{return {server:'',link:'',key:'',sent:{},store:'',errors:{},at:'',error:'',...JSON.parse(read(PORTAL_KEY))}}catch(e){return {server:'',link:'',key:'',sent:{},store:'',errors:{},at:'',error:''}}};
 const setPortal=o=>write(PORTAL_KEY,JSON.stringify({...portal(),...o}));
+/* ---- repositorios de GitHub renombrados: facturas→Personal, mis-pedidos→Clientes, leahs-store→Sucursales ----
+   Cuando esta app se abre en su dirección nueva (/Personal/), corrige sola los enlaces guardados aquí y en las sucursales */
+const atNew=()=>/^\/Personal(\/|$)/i.test(location.pathname)?location.origin:'';
+const OLD_CLI=/\/mis-pedidos\/?$/i,OLD_SUC=/\/leahs-store\/?$/i;
+function fixLinks(base){
+ if(!base)return false;
+ const p=portal(),o={};
+ if(!p.link||OLD_CLI.test(p.link))o.link=base+'/Clientes/';
+ if(!p.sucLink||OLD_SUC.test(p.sucLink))o.sucLink=base+'/Sucursales/';
+ if(!Object.keys(o).length)return false;
+ setPortal(o);return true;
+}
+/* al cargar las sucursales: corrige el enlace viejo de su app de clientes y crea el icono de las que aún no lo tienen.
+   Se manda todo lo que ya guarda el servidor (sin PIN), así que no cambia nada más. */
+let fixingSuc=false;const iconTried={};
+async function fixSucs(){
+ const p=portal(),base=atNew();
+ if(!p.server||!p.key||fixingSuc)return;
+ const nw=p.link&&!OLD_CLI.test(p.link)?p.link:(base?base+'/Clientes/':'');
+ const todo=sucs.map(x=>({x,link:!!(/^https:\/\//.test(nw)&&x.marca&&x.marca.enlace&&OLD_CLI.test(x.marca.enlace)),icon:!x.iconoN&&!iconTried[x.id]})).filter(t=>t.link||t.icon);
+ if(!todo.length)return;
+ fixingSuc=true;
+ for(const t of todo){
+  const x=t.x,m=x.marca||{};
+  try{
+   const body={id:x.id,nombre:x.nombre,telefono:x.telefono,provincias:x.provincias,marca:t.link?{...m,enlace:nw}:m,tarifas:x.tarifas,prueba:!!x.prueba};
+   if(t.icon){iconTried[x.id]=1;body.icono=await makeIcon(x.nombre,m.color,m.logo,m.redondo)}
+   await reqCall('/api/dueno/sucursal',body);
+  }catch(e){}
+ }
+ try{await loadSucs()}catch(e){}
+ fixingSuc=false;
+}
+/* enlace de la app de clientes de una sucursal: lleva su código para que la app se instale con su nombre y su icono */
+const sucClientLink=(x,base)=>{const b=slash(String(base||'').replace(/[?#].*$/,''));return b?b+'?s='+encodeURIComponent(x.id):''};
+/* avisar del enlace nuevo: un toque por persona abre WhatsApp con el mensaje listo; los avisados quedan marcados */
+const LNK_KEY='scandell-lnotice';
+const linkSeen=()=>{try{return JSON.parse(read(LNK_KEY)||'{}')}catch(e){return {}}};
+function linkList(box,rows,key){
+ const done=linkSeen()[key]||{};
+ box.innerHTML=rows.map(r=>`<div class="item"><div>${esc(r.name)}<small>${esc(r.phone)}</small></div><button data-ln="${esc(r.id)}" class="${done[r.id]?'':'gold'}">${done[r.id]?'✓ Avisado · otra vez':'Avisar'}</button></div>`).join('')||'<p class="empty">No hay a quién avisar.</p>';
+ box.querySelectorAll('[data-ln]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.ln);if(!r)return;openWa(r.phone,r.text);const sn=linkSeen();(sn[key]=sn[key]||{})[r.id]=1;write(LNK_KEY,JSON.stringify(sn));b.textContent='✓ Avisado · otra vez';b.classList.remove('gold')});
+}
+const LINK_HOW='Tu teléfono y tu PIN siguen siendo los mismos. Instálala otra vez (menú del navegador > Añadir a pantalla de inicio) y borra el icono viejo.';
+const slash=u=>!u||/\/$/.test(u)||/[?#]/.test(u)?u:u+'/';
+const linkMsgCli=(c,link)=>[`Hola ${firstName(callName(c))||c.name}, la app de ${db.s.name} cambió de dirección. Ábrela desde este enlace nuevo:`,slash(link),'',LINK_HOW].join('\n');
+const linkMsgSuc=(x,link,cli)=>[`Hola, la app de ${x.nombre} cambió de dirección. Ábrela desde este enlace nuevo:`,slash(link),'',LINK_HOW,...(cli?['','A tus clientes pásales este enlace (al instalar la app saldrá con tu nombre y tu logo):',sucClientLink(x,cli)]:[])].join('\n');
+const linkMsgGroup=p=>`📲 ${db.s.name}: la app cambió de dirección.\n\nClientes, ábranla desde aquí:\n${slash(p.link)}${p.sucLink?`\n\nSucursales:\n${slash(p.sucLink)}`:''}\n\nSu teléfono y su PIN siguen siendo los mismos. Instálenla otra vez (menú del navegador > Añadir a pantalla de inicio) y borren el icono viejo.`;
 const webAddress=v=>{const a=String(v||'').trim().replace(/\/+$/,'');return a&&!/^https?:\/\//.test(a)?'https://'+a:a};
 const portalPhone=p=>{const d=String(p||'').replace(/\D/g,'');return d.length===10&&d.startsWith('53')?d.slice(2):d};
 const digest=t=>{let a=5381,b=52711;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return a.toString(36)+b.toString(36)+t.length};
@@ -1909,7 +2185,7 @@ const storeLbl=i=>i.store==='Otra'&&i.storeName?i.storeName:(i.store||'');
 const byStoreOrder=items=>[...new Set(items.map(storeLbl))].flatMap(g=>items.filter(i=>storeLbl(i)===g));
 function portalInvoice(i){
  const t=calc(i),rate=num(i.rate),ship=isShip(i);
- const lines=ship?[{texto:SHIP[i.method]||'Envío',detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,importe:usd(t.sub)}]
+ const lines=ship?[{texto:shipLabel(i),detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,importe:usd(t.sub)}]
   :byStoreOrder(i.items).map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:storeLbl(x),importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
  const rows=[['Subtotal',usd(t.sub)]];
  if(t.disc)rows.push(['Descuento','-'+usd(t.disc)]);
@@ -2044,10 +2320,13 @@ function portalSettings(){
  const p=portal();
  const box=$('#port');
  box.innerHTML=`<label for="psv">Dirección del servidor (Cloudflare)</label><input id="psv" type="url" placeholder="https://scandell-clientes.tu-nombre.workers.dev" value="${esc(p.server)}">
- <label for="pln">Enlace de la app para tus clientes</label><input id="pln" type="url" placeholder="https://tu-usuario.github.io/mis-pedidos/" value="${esc(p.link)}">
+ <label for="pln">Enlace de la app para tus clientes</label><input id="pln" type="url" placeholder="https://scandell2001.github.io/Clientes/" value="${esc(p.link)}">
  <label for="pky">Clave secreta (la misma que pondrás en Cloudflare)</label><input id="pky" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(p.key)}">
  <div class="actions"><button id="pgen">Crear clave</button><button id="pcopy">Copiar clave</button><button class="pri wide" id="psave">Guardar y enviar</button><button class="wide" id="pall">Enviar todo de nuevo</button></div>
- <p class="eq" id="pstat">${esc(statusText())}</p>`;
+ <p class="eq" id="pstat">${esc(statusText())}</p>
+ <h4 style="margin:18px 0 4px">Avisar del enlace nuevo</h4>
+ <p class="muted">Si el enlace de la app cambió, avisa a cada cliente con un toque: se abre WhatsApp con el mensaje listo y quedan marcados los que ya avisaste.</p>
+ <div class="actions"><button class="wide" id="lnc">Ver mis clientes con la app</button><button class="wide" id="lng">Copiar mensaje para el grupo</button></div><div id="lncl"></div>`;
  const store=()=>{
   const server=webAddress($('#psv').value),changed=server!==portal().server;
   setPortal({server,link:webAddress($('#pln').value),key:$('#pky').value.trim(),error:'',...(changed?{sent:{},store:'',errors:{},at:''}:{})});
@@ -2056,6 +2335,8 @@ function portalSettings(){
  $('#pcopy').onclick=()=>navigator.clipboard.writeText($('#pky').value).then(()=>toast('Clave copiada.')).catch(()=>{$('#pky').select();toast('Mantén el dedo sobre la clave para copiarla.')});
  $('#psave').onclick=async()=>{store();portalStatus();await sync();toast(statusText())};
  $('#pall').onclick=async()=>{store();setPortal({sent:Object.fromEntries(Object.keys(portal().sent).map(k=>[k,''])),store:''});await sync();toast(statusText())};
+ $('#lnc').onclick=()=>{const link=webAddress($('#pln').value)||portal().link;if(!link)return toast('Primero escribe el enlace de la app para tus clientes.');store();linkList($('#lncl'),db.clients.filter(c=>c.portal&&!c.branch).map(c=>({id:c.id,name:c.name,phone:c.phone,text:linkMsgCli(c,link)})),'cli|'+link)};
+ $('#lng').onclick=()=>{store();const q=portal();if(!q.link)return toast('Primero escribe el enlace de la app para tus clientes.');copyTxt(linkMsgGroup(q),'Mensaje copiado.')};
 }
 function fundBox(id){
  const b=fundBal(id),hist=db.fund.filter(f=>f.clientId===id).sort((x,y)=>y.date.localeCompare(x.date)).slice(0,12);
@@ -2109,7 +2390,7 @@ V.client=id=>{
  <label for="a">Dirección</label><textarea id="a" rows="2">${esc(c.address)}</textarea>
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
- <div id="vipbox"><div class="row"><div><label for="va">Aéreo VIP (USD/lb)</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo VIP (USD/lb)</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
+ <div id="vipbox"><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
 `,!id)}
  <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id&&!c.branch?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
  ${p?dt('sec-fondo','Fondo',fundBox(id)):''}
@@ -2136,7 +2417,7 @@ V.client=id=>{
  $('#vip').onchange=e=>$('#vipbox').hidden=!e.target.checked;
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
-  const data={...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim()};
+  const data={...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim()};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
@@ -2632,29 +2913,216 @@ V.agency=()=>{
  app.innerHTML=`<h2>Pagos a la agencia</h2>
  <p>Anota cada pago de peso y marca qué pedidos incluye. Cuando todos tengan factura de envío, la diferencia con tus pesos se ajusta sola en Ganancias.</p>
  <div class="line">
+  <label for="lag">Agencia</label><select id="lag">${agActive().map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')||'<option value="">Sin agencias</option>'}</select>
   <div class="row"><div><label for="ld">Fecha</label><input id="ld" type="date" value="${today()}"></div><div><label for="lw">Libras que cobró</label><input id="lw" inputmode="decimal"></div></div>
   <div class="row"><div><label for="la">Total pagado (USD)</label><input id="la" inputmode="decimal"></div><div><label for="lc">Pagado con</label><select id="lc">${walletOptions('Zelle',USD_WALLETS)}</select></div></div>
   <label for="ln">Detalle (opcional)</label><input id="ln">
   <h3>Pedidos incluidos</h3>
-  ${free.map(i=>`<label><input type="checkbox" data-o="${esc(i.id)}">${esc(cli(i).name)}, ${esc(i.number)} (${fdate(i.date)})</label>`).join('')||'<p class="empty">No hay pedidos sin pago de agencia.</p>'}
+  ${free.map(i=>`<label data-oa="${esc((i.order||{}).agencyId||'')}"><input type="checkbox" data-o="${esc(i.id)}">${esc(cli(i).name)}, ${esc(i.number)} (${fdate(i.date)})</label>`).join('')||'<p class="empty">No hay pedidos sin pago de agencia.</p>'}
   <div class="actions"><button class="pri wide" id="lok">Registrar pago</button></div>
  </div>
  <h3>Pagos registrados</h3>
- ${db.lots.slice().reverse().map(l=>{const n=lotInfo(l);return `<div class="line"><b>${fdate(l.date)}: ${usd(l.usdCents)}</b>
+ ${db.lots.slice().reverse().map(l=>{const n=lotInfo(l);return `<div class="line"><b>${fdate(l.date)}: ${usd(l.usdCents)}</b>${agName(l.agencyId)?' · '+esc(agName(l.agencyId)):''}
   <div>Agencia: ${num(l.weight)||'?'} lb. Tus pesos: ${n.lb} lb.</div>
   <div>${esc(n.orders.map(i=>cli(i).name+' '+i.number).join(', '))} ${esc(l.note)}</div>
   <p class="note">${diffText(n)}</p><button class="del" data-rml="${esc(l.id)}">Eliminar pago</button></div>`}).join('')||'<p class="empty">Todavía ninguno.</p>'}
  <div class="actions"><button class="wide" id="back">Volver</button></div>`;
  $('#back').onclick=back;
+ /* solo se ofrecen los pedidos de la agencia elegida (y los que aún no tienen agencia) */
+ const lagFilter=()=>{const a=$('#lag').value;app.querySelectorAll('[data-oa]').forEach(l=>{l.hidden=!!(l.dataset.oa&&l.dataset.oa!==a);if(l.hidden)l.querySelector('input').checked=false})};
+ $('#lag').onchange=lagFilter;lagFilter();
  $('#lok').onclick=()=>{
   const a=cents($('#la').value),ids=[...app.querySelectorAll('[data-o]:checked')].map(e=>e.dataset.o);
   if(!a)return toast('Escribe cuánto pagaste.');
   if(!ids.length)return toast('Marca al menos un pedido.');
-  db.lots.push({id:uid(),account:$('#lc').value,date:$('#ld').value||today(),weight:$('#lw').value.trim(),usdCents:a,note:$('#ln').value.trim(),orderIds:ids});
+  const lag=$('#lag').value;
+  db.lots.push({id:uid(),agencyId:lag,account:$('#lc').value,date:$('#ld').value||today(),weight:$('#lw').value.trim(),usdCents:a,note:$('#ln').value.trim(),orderIds:ids});
+  for(const oid of ids){const o=db.invoices.find(i=>i.id===oid);if(o&&lag){const t=o.order||(o.order={status:ORDER[0],tracking:'',note:''});if(!t.agencyId)t.agencyId=lag}}
   if(save())render();
  };
  app.querySelectorAll('[data-rml]').forEach(b=>b.onclick=()=>sure(b,()=>{db.lots=db.lots.filter(l=>l.id!==b.dataset.rml);save();render()}));
 };
+
+/* ---- Agencias (Ajustes > Agencias): lista y ficha. Todo privado del dueño ---- */
+let agP=(()=>{try{return localStorage.getItem('scandell-agp')||'todo'}catch(e){return 'todo'}})();
+let agD=null,agF={st:'pend',tm:'todos',sv:'todos'};
+const AG_TIME=[['todos','Cualquier tiempo'],['d7','Hasta 7 días'],['d15','8 a 15 días'],['d30','16 a 30 días'],['m30','Más de 30 días'],['late','Retrasados'],['sin','Sin medir']];
+const timeKey=o=>{const t=agTime(o);return !t?'sin':t.n<=7?'d7':t.n<=15?'d15':t.n<=30?'d30':'m30'};
+const timeOk=(o,k)=>k==='todos'||(k==='late'?!!(agTime(o)&&agTime(o).late):timeKey(o)===k);
+const agOrders=a=>db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!isTestInv(i)&&(i.order||{}).agencyId===a.id);
+const onWay=o=>{const k=stepOf(o);return k>=2&&k<=4};
+const lbText=n=>String(Math.round(n*100)/100);
+const oneDec=n=>String(Math.round(n*10)/10);
+const agName=id=>(agById(id)||{}).name||'';
+const agUsed=a=>db.invoices.some(i=>(i.order||{}).agencyId===a.id||(isShip(i)&&i.agencyId===a.id))||db.lots.some(l=>l.agencyId===a.id);
+function copyTxt(t,msg){
+ const ok=()=>toast(msg||'Copiado.');
+ const fb=()=>{const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();let done=false;try{done=document.execCommand('copy')}catch(e){}ta.remove();done?ok():toast('No se pudo copiar. Mantén el dedo sobre el texto para copiarlo.')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok).catch(fb);else fb();
+}
+/* cifras de una agencia en un periodo: envíos facturados por ti, pagos a la agencia y tiempos de sus pedidos */
+function agStats(a,m){
+ const r={ships:0,lb:0,cost:0,billed:0,profit:0,est:0,paid:0,adjust:0,meas:0,days:0,win:0,prom:0,ontime:0,late:0,open:0,openLate:0};
+ for(const i of db.invoices){
+  if(i.cancelled||isTestInv(i))continue;
+  if(isShip(i)){
+   if(agOfShip(i)!==a.id||!m(i.date))continue;
+   const mo=money(i);
+   r.ships++;r.lb+=num(i.weight);r.cost+=mo.agency;r.billed+=calc(i).sub;
+   if(mo.real)r.profit+=mo.profit;else r.est+=mo.profit;
+  }else if((i.order||{}).agencyId===a.id){
+   const t=agTime(i);if(!t)continue;
+   if(t.open){r.open++;if(t.late)r.openLate++;continue}
+   if(!m(i.order.arrived))continue;
+   r.meas++;r.days+=t.n;
+   if(t.max){r.win++;r.prom+=(t.min+t.max)/2;if(t.late)r.late++;else r.ontime++}
+  }
+ }
+ for(const l of db.lots)if(l.agencyId===a.id&&m(l.date)){r.paid+=l.usdCents;r.adjust+=lotInfo(l).diff}
+ return r;
+}
+const agPeriodBar=()=>`<div class="sp">${SUMP.map(([k,l])=>`<button data-agp="${k}" class="${k===agP?'on':''}">${l}</button>`).join('')}</div>`;
+const agPeriodBind=pn=>pn.querySelectorAll('[data-agp]').forEach(b=>b.onclick=()=>{agP=b.dataset.agp;try{localStorage.setItem('scandell-agp',agP)}catch(e){}renderSum()});
+function agSumHtml(x){
+ const r=agStats(x,periodFn(agP));
+ const tile=(a,b,c,hi,g)=>`<div${hi||g?` class="${hi?'hi':''}${hi&&g?' ':''}${g?'lk':''}"`:''}${g?` ${g} role="button" tabindex="0"`:''}><span>${a}</span><b>${b}</b><small>${c||'&nbsp;'}</small></div>`;
+ const net=r.profit-r.adjust,perLb=r.lb?Math.round(r.cost/r.lb):0,mar=r.lb?Math.round((r.billed-r.cost)/r.lb):0,late=r.late+r.openLate;
+ return `<div class="sumc">${agPeriodBar()}<div class="rs">
+ ${tile('Envíos',String(r.ships),lbText(r.lb)+' lb')}
+ ${tile('Pagado',usd(r.paid),'pagos registrados',0,'data-sgo="agency"')}
+ ${tile('Ganancia',signed(net),'cobrada, con el ajuste de pagos',1)}
+ ${tile('Por cobrar',signed(r.est),'estimada')}
+ ${tile('Costo por lb',r.lb?usd(perLb):'—','según tus pesos')}
+ ${tile('Margen por lb',r.lb?signed(mar):'—','cobras menos lo que te cobra')}
+ ${tile('Tiempo real',r.meas?oneDec(r.days/r.meas)+' días':'—',r.win?'prometido: '+oneDec(r.prom/r.win)+' días':r.meas?'sin tiempo prometido':'sin pedidos medidos')}
+ ${tile('A tiempo',r.win?Math.round(r.ontime/r.win*100)+'%':'—',r.win?r.ontime+' de '+r.win:'sin datos')}
+ ${tile('Retrasados',String(late),r.openLate?r.openLate+' aún en camino':'ya recibidos',late>0,'data-agt="late"')}
+ </div><p class="muted" style="margin:10px 0 0">Solo cuenta los envíos que facturas tú. Los tiempos van en días corridos, desde que el pedido llega a la agencia.</p></div>`;
+}
+V.ags=()=>{
+ const m=periodFn(agP),L=agList();
+ const rows=L.map(a=>({a,r:agStats(a,m),all:agStats(a,()=>true),way:agOrders(a).filter(onWay)}));
+ const card=x=>{const a=x.a,late=x.way.filter(o=>{const t=agTime(o);return t&&t.late}).length;
+  return `<button class="item" data-ag="${esc(a.id)}" style="display:block;width:100%${a.off?';opacity:.65':''}">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(a.name)}${a.off?' <span class="chip">En pausa</span>':''}</b>${late?`<span class="late">${late} retrasado${late>1?'s':''}</span>`:''}</div>
+  <small>${esc([a.city,a.state].filter(Boolean).join(', ')||'Sin dirección')}${a.phone?' · '+esc(a.phone):''}</small>
+  <small>${SVC.filter(k=>agOffers(a,k)).map(k=>`${esc(SVC_NAME[k].replace('Aéreo ',''))} ${usd(cents(agSvc(a,k).cost))}/lb`).join(' · ')||'Sin tarifas todavía'}</small>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:left"><div><small>En camino</small><b>${x.way.length}</b></div><div><small>Envíos</small><b>${x.all.ships}</b></div><div><small>Pagado</small><b>${usd(x.all.paid)}</b></div></div></button>`};
+ const sumHtml=()=>{
+  const tot=rows.reduce((t,x)=>({ships:t.ships+x.r.ships,lb:t.lb+x.r.lb,paid:t.paid+x.r.paid,net:t.net+x.r.profit-x.r.adjust}),{ships:0,lb:0,paid:0,net:0});
+  const line=(n,r,id,b)=>`<div class="line${id?' lkr':''}"${id?` data-agl="${esc(id)}" role="button" tabindex="0"`:''} style="${b?'border-top:2px solid var(--line,#ddd)':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(n)}</b><b>${usd(r.paid)}</b></div><small>${r.ships} envío${r.ships===1?'':'s'} · ${lbText(r.lb)} lb · ganancia ${signed(r.net)}</small></div>`;
+  return `<div class="sumc">${agPeriodBar()}${rows.length?rows.map(x=>line(x.a.name,{ships:x.r.ships,lb:x.r.lb,paid:x.r.paid,net:x.r.profit-x.r.adjust},x.a.id)).join(''):'<p class="muted">Todavía no hay agencias.</p>'}${rows.length>1?line('Total',tot,'',1):''}<p class="muted">El dinero es lo pagado a la agencia según tus pagos registrados. Solo cuenta los envíos que facturas tú.</p></div>`;
+ };
+ sumCur={label:'Resumen de las agencias',html:sumHtml,bind:pn=>{agPeriodBind(pn);pn.querySelectorAll('[data-agl]').forEach(b=>b.onclick=()=>{agD=null;sumOpen=false;go('ag',b.dataset.agl)})}};
+ app.innerHTML=`<h2>Agencias</h2>
+ <p class="muted">Las agencias que usas para traer tus pedidos. Lo que ves aquí es solo tuyo: no sale en facturas, mensajes ni apps.</p>
+ ${rows.map(card).join('')||'<p class="empty">Todavía no tienes agencias.</p>'}
+ <div class="actions"><button class="gold wide" id="agnew">+ Nueva agencia</button><button class="wide" id="agpay">Pagos a la agencia</button></div>
+ <div class="actions"><button class="wide" id="agback">Volver</button></div>`;
+ app.querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{agD=null;go('ag',b.dataset.ag)});
+ $('#agnew').onclick=()=>{agD=null;go('ag')};
+ $('#agpay').onclick=()=>go('agency');
+ $('#agback').onclick=back;
+};
+V.ag=id=>{
+ const x=id?agById(id):null;
+ if(id&&!x)return swap('ags');
+ const key=id||'nueva';
+ if(!agD||agD._k!==key){agD=x?JSON.parse(JSON.stringify(x)):{name:'',phone:'',email:'',recipient:'',address:'',address2:'',city:'',state:'',zip:'',note:'',off:false,svc:{}};agD._k=key;agF={st:'pend',tm:'todos',sv:'todos'}}
+ const d=agD;d.svc=d.svc||{};for(const k of SVC)d.svc[k]=d.svc[k]||{cost:'',min:'',max:''};
+ const f=(k,label,attrs='')=>`<label for="ag_${k}">${label}</label><input id="ag_${k}" data-ag="${k}" ${attrs} value="${esc(d[k])}">`;
+ const CP=[['recipient','Nombre'],['phone','Teléfono'],['address','Dirección'],['address2','Apto o suite'],['city','Ciudad'],['state','Estado'],['zip','ZIP']];
+ const svBlock=k=>{const v=d.svc[k];return `<div class="line svb"><b>${SVC_NAME[k]}</b>
+  <label for="sc_${k}">Te cobra por libra (USD)</label><input id="sc_${k}" data-sv="${k}:cost" inputmode="decimal" placeholder="Vacío si no lo ofrece" value="${esc(v.cost)}">
+  <div class="row"><div><label for="sm_${k}">Días mínimo</label><input id="sm_${k}" data-sv="${k}:min" inputmode="numeric" value="${esc(v.min)}"></div><div><label for="sx_${k}">Días máximo</label><input id="sx_${k}" data-sv="${k}:max" inputmode="numeric" value="${esc(v.max)}"></div></div>
+  <small class="muted" id="sa_${k}" style="display:block;margin-top:8px"></small></div>`};
+ const svNote=k=>{const v=d.svc[k],w=agWin({svc:{[k]:v}},k),c=num(v.cost),p=num(db.s[k]);
+  return [w?`Promedio: ${oneDec(w.avg)} días corridos.`:'Sin tiempo prometido: no se mide el retraso.',c&&p?`Tú cobras ${usd(cents(p))} por lb: te quedan ${signed(Math.round((p-c)*100))} por lb.`:c?'Pon tu tarifa en Ajustes > Tarifas por libra para ver tu margen.':''].filter(Boolean).join(' ')};
+ /* pedidos de esta agencia */
+ const ords=x?agOrders(x):[],way=ords.filter(onWay);
+ const inSt=o=>agF.st==='pend'?onWay(o):agF.st==='rec'?stepOf(o)>=5:true;
+ const shown=ords.filter(o=>inSt(o)&&timeOk(o,agF.tm)&&(agF.sv==='todos'||(agF.sv==='none'?!o.order.service:o.order.service===agF.sv)))
+  .sort((a,b)=>{const ta=agTime(a),tb=agTime(b);return ((tb&&tb.late)||0)-((ta&&ta.late)||0)||((tb&&tb.n)||-1)-((ta&&ta.n)||-1)||b.date.localeCompare(a.date)});
+ const row=o=>{const t=agTime(o),sv=o.order.service;
+  const tx=agTimeText(o)||(stepOf(o)<3?'Aún no llega a la agencia.':'Sin fecha de llegada a la agencia: ábrelo y ponla.');
+  return `<button class="item" data-inv="${esc(o.id)}"><div>${esc(cli(o).name)}${brTag(client(o.clientId))}<small>${esc(o.number)} · ${esc(o.order.status)} · ${sv?esc(SVC_NAME[sv]||sv):'sin servicio'}</small><small>${esc(tx)}</small></div><div class="r">${t?`<b>${t.n} d</b><br>`:''}${lateTag(o)}</div></button>`};
+ const sel=(i,opts,v)=>`<select id="${i}">${opts.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+ const pedBody=`<div class="row"><div><label for="agfs">Estado</label>${sel('agfs',[['pend','En camino'],['rec','Recibidos'],['todos','Todos']],agF.st)}</div><div><label for="agfv">Servicio</label>${sel('agfv',[['todos','Todos'],...SVC.map(k=>[k,SVC_NAME[k]]),['none','Sin servicio']],agF.sv)}</div></div>
+  <label for="agft">Tiempo de envío</label>${sel('agft',AG_TIME,agF.tm)}
+  <div id="aglist" style="margin-top:10px;scroll-margin-top:90px">${shown.map(row).join('')||'<p class="empty">No hay pedidos con ese filtro.</p>'}</div>`;
+ const datBody=`<div class="cpr"><button id="agimp">Importar datos de un archivo</button><input id="agimpf" type="file" accept=".json,.txt,application/json,text/plain" hidden></div>
+  <div class="cpr"><button id="cpall">Copiar dirección</button><button id="cpone">Copiar en una línea</button></div>
+  ${f('name','Nombre de la agencia')}${f('recipient','Nombre en el paquete o casillero (opcional)')}${f('phone','Teléfono','type="tel" inputmode="tel"')}${f('email','Correo','type="email" autocapitalize="none"')}
+  ${f('address','Dirección')}${f('address2','Apto, suite o casillero (opcional)')}
+  <div class="row"><div>${f('city','Ciudad')}</div><div>${f('state','Estado','maxlength="20"')}</div><div>${f('zip','ZIP','inputmode="numeric"')}</div></div>
+  <p class="muted">Toca para copiar cada dato y pegarlo en el formulario de la tienda:</p><div class="cpr">${CP.map(([k,l])=>`<button data-cp="${k}">${l}</button>`).join('')}</div>
+  <label for="ag_note">Notas (opcional)</label><textarea id="ag_note" data-ag="note" rows="2">${esc(d.note)}</textarea>`;
+ const svBody=`<p class="muted">Lo que te cobra la agencia por libra (una tarifa fija, sin mínimos) y los días que promete, contados desde que tus artículos llegan a la agencia hasta que los recibes en Cuba. Deja vacío lo que no ofrezca.</p>${SVC.map(svBlock).join('')}`;
+ app.innerHTML=`<h2>${x?esc(x.name):'Nueva agencia'}${d.off?' <span class="chip">En pausa</span>':''}</h2>
+ ${x&&way.length?`<p class="note${way.some(o=>{const t=agTime(o);return t&&t.late})?' bad':''}">${way.length} pedido${way.length===1?'':'s'} en camino${way.some(o=>{const t=agTime(o);return t&&t.late})?', con retrasos':''}.</p>`:''}
+ ${x?fold('ag-ped','Pedidos de esta agencia',way.length,pedBody,true):''}
+ ${fold('ag-dat','Datos y dirección',null,datBody,!x)}
+ ${fold('ag-svc','Servicios, tarifas y tiempos',null,svBody,!x)}
+ <div class="actions"><button id="agback">Volver</button><button class="pri" id="agsave">Guardar agencia</button></div>
+ ${x?`<div class="actions"><button class="wide" id="agpay">Pagos a la agencia</button><button id="agoff">${d.off?'Volver a usarla':'Dejar en pausa'}</button><button class="del" id="agrm">Eliminar</button></div><p class="muted">En pausa, la agencia no se ofrece en pedidos y envíos nuevos, pero conserva su historial. Solo puedes eliminarla si no tiene pedidos, envíos ni pagos.</p><div id="agrmbox"></div>`:''}`;
+ if(x)sumCur={label:`Resumen de ${x.name}`,html:()=>agSumHtml(x),bind:pn=>{
+  agPeriodBind(pn);
+  pn.querySelectorAll('[data-sgo]').forEach(b=>b.onclick=()=>go(b.dataset.sgo));
+  pn.querySelectorAll('[data-agt]').forEach(b=>b.onclick=()=>{agF={st:'todos',tm:'late',sv:'todos'};sumOpen=false;foldS['ag-ped']=true;render();const e=$('#aglist');if(e)e.scrollIntoView({behavior:'smooth'})});
+ }};
+ bindFolds();
+ app.querySelectorAll('[data-ag]').forEach(e=>e.oninput=()=>{d[e.dataset.ag]=e.value});
+ const note=k=>{const n=$('#sa_'+k);if(n)n.textContent=svNote(k)};
+ SVC.forEach(note);
+ app.querySelectorAll('[data-sv]').forEach(e=>e.oninput=()=>{const [k,fld]=e.dataset.sv.split(':');d.svc[k][fld]=e.value;note(k)});
+ app.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const v=String(d[b.dataset.cp]||'').trim();v?copyTxt(v,b.textContent+' copiado.'):toast('Ese dato está vacío.')});
+ $('#agimp').onclick=()=>$('#agimpf').click();
+ $('#agimpf').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+   const j=JSON.parse(await f.text());
+   if(!j||j.tipo!=='agencia')throw 0;
+   const t=v=>String(v??'').trim().slice(0,200);
+   for(const q of ['name','phone','email','recipient','address','address2','city','state','zip','note'])if(has(j[q]))d[q]=t(j[q]);
+   for(const k of SVC){const v=(j.svc||{})[k];if(!v)continue;for(const q of ['cost','min','max'])if(has(v[q])&&/^\d+([.,]\d{1,2})?$/.test(String(v[q]).trim()))d.svc[k][q]=String(v[q]).trim().replace(',','.')}
+   foldS['ag-dat']=true;foldS['ag-svc']=true;
+   render();toast('Datos cargados. Revisa y toca Guardar agencia.');
+  }catch(err){toast('Ese archivo no es de una agencia.')}
+ };
+ $('#cpall').onclick=()=>{const t=[['Nombre',d.recipient],['Teléfono',d.phone],['Dirección',d.address],['Apto o suite',d.address2],['Ciudad',d.city],['Estado',d.state],['ZIP',d.zip]].filter(([,v])=>String(v||'').trim()).map(([l,v])=>`${l}: ${String(v).trim()}`).join('\n');t?copyTxt(t,'Dirección copiada.'):toast('Todavía no hay dirección.')};
+ $('#cpone').onclick=()=>{const t=[d.address,d.address2,d.city,[d.state,d.zip].map(v=>String(v||'').trim()).filter(Boolean).join(' ')].map(v=>String(v||'').trim()).filter(Boolean).join(', ');t?copyTxt(t,'Dirección copiada.'):toast('Todavía no hay dirección.')};
+ if(x){
+  const fl=()=>{agF={st:$('#agfs').value,sv:$('#agfv').value,tm:$('#agft').value};render()};
+  ['#agfs','#agfv','#agft'].forEach(s=>$(s).onchange=fl);
+  app.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>{backTo=['ag',x.id];go('inv',b.dataset.inv)});
+  $('#agpay').onclick=()=>go('agency');
+  $('#agoff').onclick=()=>{d.off=!d.off;x.off=d.off;if(save()){toast(d.off?'Agencia en pausa.':'Agencia activa otra vez.');render()}};
+  $('#agrm').onclick=e=>{
+   if(agUsed(x)){$('#agrmbox').innerHTML='<p class="note">Esta agencia tiene pedidos, envíos o pagos. No se puede eliminar: déjala en pausa y conserva el historial.</p>';return}
+   sure(e.target,()=>{db.agencies=db.agencies.filter(a=>a.id!==x.id);agD=null;if(save()){toast('Agencia eliminada.');swap('ags')}});
+  };
+ }
+ $('#agback').onclick=()=>{agD=null;back()};
+ $('#agsave').onclick=()=>{
+  if(!String(d.name||'').trim())return toast('Escribe el nombre de la agencia.');
+  for(const k of SVC){
+   const v=d.svc[k];
+   if(has(v.cost)&&!num(v.cost))return toast(`Revisa lo que cobra por libra en ${SVC_NAME[k]}.`);
+   if((has(v.min)&&!/^\d+$/.test(String(v.min).trim()))||(has(v.max)&&!/^\d+$/.test(String(v.max).trim())))return toast(`Los días de ${SVC_NAME[k]} deben ser números enteros.`);
+   if(has(v.min)&&has(v.max)&&+v.min>+v.max)return toast(`En ${SVC_NAME[k]} el mínimo no puede pasar del máximo.`);
+  }
+  const out={off:!!d.off,svc:{}};
+  for(const q of ['name','phone','email','recipient','address','address2','city','state','zip','note'])out[q]=String(d[q]||'').trim();
+  for(const k of SVC)out.svc[k]={cost:String(d.svc[k].cost||'').trim(),min:String(d.svc[k].min||'').trim(),max:String(d.svc[k].max||'').trim()};
+  let nid=id;
+  if(x)Object.assign(x,out);else{nid='ag'+uid();db.agencies=db.agencies||[];db.agencies.push({id:nid,...out})}
+  /* si cambian los días, el tiempo prometido de los pedidos aún sin recibir se recalcula solo; los ya recibidos conservan el suyo */
+  agD=null;
+  if(save()){toast('Agencia guardada.');x?render():swap('ag',nid)}
+ };
+};
+const agOpts=sel=>'<option value="">Sin elegir</option>'+agList().filter(a=>!a.off||a.id===sel).map(a=>`<option value="${esc(a.id)}" ${a.id===sel?'selected':''}>${esc(a.name)}${a.off?' (en pausa)':''}</option>`).join('');
+const svcOpts=(agId,sel)=>{const a=agById(agId);return '<option value="">Sin elegir</option>'+SVC.filter(k=>!a||agOffers(a,k)||k===sel).map(k=>`<option value="${k}" ${k===sel?'selected':''}>${SVC_NAME[k]}${a&&!agOffers(a,k)?' (sin tarifa)':''}</option>`).join('')};
 
 V.accounts=()=>{
  const hint={'Efectivo USD':'Ej.: Pago al entregar el pedido','Efectivo CUP':'Ej.: Pago al entregar el pedido','Zelle':'Nombre y correo o teléfono de Zelle','PayPal':'Correo o enlace de PayPal','Transferencia CUP (Transfermóvil)':'Número de tarjeta, titular y teléfono a confirmar'};
@@ -2664,14 +3132,14 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v52';
+const APP_VER='v53';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
  const op=id=>setOpen.includes(id)?' open':'';
  app.innerHTML=`<h2>Ajustes</h2>
- <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button class="wide" id="gosuc">Sucursales</button></div>
+ <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button id="gosuc">Sucursales</button><button id="goag">Agencias</button></div>
  <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
  <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
@@ -2682,9 +3150,10 @@ V.settings=()=>{
  <label for="r_transferNote">Aviso en la cuenta de transferencia (déjalo vacío para quitarlo)</label><input id="r_transferNote" data-r="transferNote" maxlength="80" value="${esc(s.transferNote)}">
  </details>
  <details data-o="tar"${op('tar')}><summary>Tarifas por libra</summary>
- <div class="row">${rateBox('air','Aéreo: cobras')}${rateBox('airCost','Aéreo: agencia')}</div>
- <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('seaCost','Marítimo: agencia')}</div>
- <div class="row">${rateBox('vipAir','VIP aéreo')}${rateBox('vipSea','VIP marítimo')}</div>
+ <p class="muted">Lo que cobras a tus clientes por libra. Lo que te cobra cada agencia va en Ajustes > Agencias.</p>
+ <div class="row">${rateBox('express','Aéreo Express: cobras')}${rateBox('vipExpress','VIP Express')}</div>
+ <div class="row">${rateBox('air','Aéreo Carga: cobras')}${rateBox('vipAir','VIP Carga')}</div>
+ <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('vipSea','VIP Marítimo')}</div>
  <label for="r_vipPerks">Ventajas VIP que verá el cliente (una por línea)</label><textarea id="r_vipPerks" data-r="vipPerks" rows="4">${esc(s.vipPerks)}</textarea>
  ${rateBox('deliveryCup','Tarifa habitual de Delivery (CUP)')}
  </details>
@@ -2708,7 +3177,7 @@ V.settings=()=>{
   const k=Math.min(1,320/Math.max(img.width,img.height)),cv=document.createElement('canvas');
   cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
   const old=s.logo;s.logo=cv.toDataURL('image/png');
-  if(save()){$('#hlogo').src=s.logo;toast('Logo guardado.')}else s.logo=old;
+  if(save()){$('#hlogo').src=myLogo();toast('Logo guardado.')}else s.logo=old;
  };
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
  $('#exp').onclick=async()=>{if(await makeBackup())securityBox()};
@@ -2717,6 +3186,7 @@ V.settings=()=>{
  portalSettings();
  $('#goacc').onclick=()=>go('accounts');
  $('#gosuc').onclick=()=>go('branches');
+ $('#goag').onclick=()=>{agD=null;go('ags')};
  $('#imp').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
@@ -2755,6 +3225,7 @@ $('#hnov').onclick=()=>go('news');
 $('#hset').onclick=()=>{draft=null;go('settings')};
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 
+if(fixLinks(atNew()))setTimeout(()=>toast('Enlaces de las apps actualizados a los nombres nuevos.'),1800);
 history.replaceState({v:view,n:0},'');
 render();
 lock();

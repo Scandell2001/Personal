@@ -2,13 +2,14 @@ SCANDELL'S STORE - Guía de instalación (Android)
 
 A) PUBLICAR (una sola vez, gratis, con GitHub Pages)
 1. Crea una cuenta en github.com. Si no abre, usa tu VPN.
-2. Crea un repositorio nuevo, público, llamado: facturas
+2. Crea un repositorio nuevo, público, llamado: Personal
 3. Descomprime este ZIP. En el repositorio: "Add file" > "Upload files",
-   sube todos los archivos (sueltos, no dentro de una carpeta) y confirma.
+   sube todos los archivos (sueltos, no dentro de una carpeta) y confirma:
+   index.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png y logo.png.
 4. Settings > Pages > Source: "Deploy from a branch" > rama "main", carpeta
    "/ (root)" > Save.
 5. Espera unos minutos. Aparecerá la dirección, parecida a
-   https://TU-USUARIO.github.io/facturas/
+   https://TU-USUARIO.github.io/Personal/
 
 El repositorio público contiene solo el programa. Tus clientes, facturas y
 tarjetas se guardan en tu teléfono. No subas copias de seguridad a GitHub.
