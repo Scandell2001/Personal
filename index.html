@@ -21,6 +21,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
  radial-gradient(380px 320px at 90% 100%,rgba(60,58,72,.13),transparent 70%),
  linear-gradient(180deg,#fff,#f5f3ee)}
 header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#222026,#111014);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:12px;border-radius:0 0 22px 22px;box-shadow:0 10px 28px -14px rgba(0,0,0,.55),inset 0 -1px rgba(230,200,117,.55)}
+details{background:#fff;border:1px solid var(--line);border-radius:16px;margin:10px 0;padding:0 14px}details>summary{list-style:none;cursor:pointer;font:700 15px system-ui;padding:14px 0;display:flex;justify-content:space-between;align-items:center}details>summary::-webkit-details-marker{display:none}details>summary::after{content:'▾';font-size:14px;color:#8a8590;transition:transform .15s}details[open]>summary::after{transform:rotate(180deg)}details[open]{padding-bottom:12px}
+header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 18px system-ui;box-shadow:none;display:grid;place-items:center}header button.hup.ask{width:auto;padding:0 13px;font-size:13px;background:#b8912f;border-color:#e6c875}
 header img{width:38px;height:38px;object-fit:contain;border-radius:11px;background:#fff;box-shadow:0 0 0 1px rgba(230,200,117,.6)}
 header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
@@ -141,7 +143,7 @@ nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);b
 </style>
 </head>
 <body>
-<header><button id="bk" aria-label="Atrás" hidden>←</button><img id="hlogo" alt="" src="icon-192.png"><b id="hname">Scandell's Store</b></header>
+<header><button id="bk" aria-label="Atrás" hidden>←</button><img id="hlogo" alt="" src="icon-192.png"><b id="hname">Scandell's Store</b><button class="hup" id="hup" aria-label="Actualizar la aplicación" title="Actualizar la aplicación">↻</button></header>
 <main id="app"></main>
 <nav>
 <button data-go="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Inicio</button>
@@ -2066,6 +2068,7 @@ function withdrawable(){
  const allowed=Math.max(0,Math.floor(net*pct/100));
  return {net,pct,taken,allowed,free:Math.max(0,allowed-taken),over:Math.max(0,taken-allowed)};
 }
+let setOpen=[];
 let cashForm='ingreso',cashFilter='',editing='';
 let retRows=[{w:'Efectivo CUP',a:''}],cashOrder='new';
 V.cash=()=>{
@@ -2380,36 +2383,41 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v37';
+const APP_VER='v38';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
+ const op=id=>setOpen.includes(id)?' open':'';
  app.innerHTML=`<h2>Ajustes</h2>
  <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button class="wide" id="gosuc">Sucursales</button></div>
+ <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
+ <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
  <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
  <label for="lg">Logo</label><input id="lg" type="file" accept="image/*">
  <label for="r_rateNote">Aviso de la tasa en la factura (déjalo vacío para quitarlo)</label><input id="r_rateNote" data-r="rateNote" maxlength="60" value="${esc(s.rateNote)}">
  <label for="r_transferNote">Aviso en la cuenta de transferencia (déjalo vacío para quitarlo)</label><input id="r_transferNote" data-r="transferNote" maxlength="80" value="${esc(s.transferNote)}">
- <h3>Tarifas por libra (USD)</h3>
+ </details>
+ <details data-o="tar"${op('tar')}><summary>Tarifas por libra</summary>
  <div class="row">${rateBox('air','Aéreo: cobras')}${rateBox('airCost','Aéreo: agencia')}</div>
  <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('seaCost','Marítimo: agencia')}</div>
  <div class="row">${rateBox('vipAir','VIP aéreo')}${rateBox('vipSea','VIP marítimo')}</div>
  <label for="r_vipPerks">Ventajas VIP que verá el cliente (una por línea)</label><textarea id="r_vipPerks" data-r="vipPerks" rows="4">${esc(s.vipPerks)}</textarea>
  ${rateBox('deliveryCup','Tarifa habitual de Delivery (CUP)')}
- <h3>Tiendas (USD)</h3>
+ </details>
+ <details data-o="tie"${op('tie')}><summary>Tiendas</summary>
  ${STORES.map(st=>`<div class="row">${rateBox('fee'+st,st+': envío'+(st==='Amazon'?'':' local'))}${rateBox('min'+st,st+': mínimo')}</div>`).join('')}
+ </details>
  <div class="actions"><button class="pri wide" id="ok">Guardar ajustes</button></div>
- <h3>App de clientes</h3><div id="port"></div>
- <h3>Seguridad</h3><div id="sec"></div>
- <h3>Versión</h3>
- <p>Versión ${APP_VER}. Si subiste una versión nueva y no la ves, toca el botón.</p><div class="actions"><button class="wide" id="upd">Buscar actualización</button></div>
- <h3>Copia de seguridad</h3>
+ <details data-o="cli"${op('cli')}><summary>App de clientes</summary><div id="port"></div></details>
+ <details data-o="seg"${op('seg')}><summary>Seguridad</summary><div id="sec"></div></details>
+ <details data-o="cop"${op('cop')}><summary>Copia de seguridad</summary>
  <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
  <div class="actions"><button id="exp">Compartir copia</button><button id="dl">Guardar copia</button></div>
  <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
- <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div>`;
+ <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
+ app.querySelectorAll('details[data-o]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.o;setOpen=setOpen.filter(x=>x!==k);if(d.open)setOpen.push(k)});
  $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
  $('#lg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
@@ -2461,6 +2469,8 @@ addEventListener('touchend',e=>{
 },{passive:true});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.go)});
 $('#bk').onclick=back;
+(()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
+
 history.replaceState({v:view,n:0},'');
 render();
 lock();
