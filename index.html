@@ -862,33 +862,60 @@ async function syncBranchClients(force){
 /* sucursales: la lista vive en el servidor; aquí solo se guarda una copia para verla sin internet */
 const SUCK='scandell-suc';
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
-let sucs=[],sucErr='',sucPin=null,brOpen=[];
+let sucs=[],sucErr='',sucPin=null,brOpen=[],avNuevos=0;
 try{sucs=JSON.parse(read(SUCK)||'[]')}catch(e){}
 async function loadSucs(){
  const p=portal();
  if(!p.server||!p.key){sucErr='';return}
- try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;write(SUCK,JSON.stringify(sucs));sucErr=''}
+ try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;write(SUCK,JSON.stringify(sucs));sucErr=''}
  catch(e){sucErr=(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)+' Se muestra la última lista guardada.'}
 }
+let avF='todos',avO='recientes',avOpenC=null;
 V.notices=async()=>{
  app.innerHTML='<h2>Avisos a las sucursales</h2><p class="empty">Cargando…</p>';
  await loadSucs();
- let list=[],err='';
+ let list=[],err='',first=true;
  const call=async b=>{try{const d=await reqCall('/api/dueno/avisos',b);list=d.avisos;err=''}catch(e){err=e.message}};
  await call({accion:'listar'});
  if(view[0]!=='notices')return;
+ if(!err){reqCall('/api/dueno/avisos',{accion:'visto'}).then(()=>{avNuevos=0}).catch(()=>{})}
+ const nm=id=>id?((sucs.find(x=>x.id===id)||{}).nombre||'Una sucursal'):'Todas las sucursales';
+ const FIL=[['todos','Todos'],['sinleer','Sin leer'],['leidos','Leídos'],['si','👍'],['no','👎'],['msj','Con mensaje']];
+ const pasa=q=>avF==='todos'||(avF==='sinleer'&&!q.leido)||(avF==='leidos'&&q.leido)||q.voto===avF||(avF==='msj'&&q.mensaje);
+ const CAN={app:'la app',whatsapp:'WhatsApp',sms:'SMS',llamada:'llamada',correo:'correo'};
+ const cnt=(a,f)=>a.respuestas.filter(f).length;
  const draw=()=>{
-  const nm=id=>id?((sucs.find(x=>x.id===id)||{}).nombre||'Una sucursal'):'Todas las sucursales';
+  let l=list.filter(a=>avF==='todos'||a.respuestas.some(pasa));
+  const ord={recientes:(x,y)=>String(y.fecha).localeCompare(String(x.fecha)),antiguos:(x,y)=>String(x.fecha).localeCompare(String(y.fecha)),
+   leidos:(x,y)=>cnt(y,q=>q.leido)-cnt(x,q=>q.leido),positivos:(x,y)=>cnt(y,q=>q.voto==='si')-cnt(x,q=>q.voto==='si'),negativos:(x,y)=>cnt(y,q=>q.voto==='no')-cnt(x,q=>q.voto==='no')}[avO];
+  l=l.slice().sort(ord);
   app.innerHTML=`<h2>Avisos a las sucursales</h2>
-  <p>Escribe un mensaje y llegará a la pestaña Avisos de la app de la sucursal. Cuando resuelvas un pedido que reenviaron, ellas reciben un aviso automático.</p>
+  <p>Escribe un mensaje y llegará a la pestaña Avisos de la app de la sucursal. Ellas pueden marcarlo como leído, votar 👍 o 👎 y escribirte.</p>
   ${err?`<p class="note">${esc(err)}</p>`:''}
+  <details id="avnew" ${list.length?'':'open'}><summary>Escribir un aviso nuevo</summary>
   <label for="avd">Para</label><select id="avd"><option value="">Todas las sucursales</option>${sucs.map(x=>`<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('')}</select>
   <label for="avt">Título</label><input id="avt" maxlength="80" placeholder="Ej.: Cambio de tarifas">
   <label for="avm">Mensaje</label><textarea id="avm" rows="4" maxlength="1000" placeholder="Escribe el aviso"></textarea>
-  <div class="actions" style="margin-top:12px"><button class="gold wide" id="avs">Enviar aviso</button><button id="avk">Volver</button></div>
+  <div class="actions" style="margin-top:12px"><button class="gold wide" id="avs">Enviar aviso</button></div></details>
+  <div class="actions"><button id="avk">Volver</button></div>
   <h3>Enviados</h3>
-  ${list.map(a=>`<div class="card"><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(String(a.fecha).slice(0,10))}</small><p style="white-space:pre-wrap;margin:6px 0 8px">${esc(a.texto)}</p><button data-d="${esc(a.id)}">Borrar</button></div>`).join('')||'<p class="empty">Todavía no has enviado avisos.</p>'}`;
+  <div class="seg" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${FIL.map(([v,t])=>`<button data-f="${v}" class="${avF===v?'on':''}" style="flex:none;padding:7px 12px;font-size:13px">${t}</button>`).join('')}</div>
+  <label for="avo">Ordenar por</label><select id="avo">${[['recientes','Más recientes'],['antiguos','Más antiguos'],['leidos','Más leídos'],['positivos','Más 👍'],['negativos','Más 👎']].map(([v,t])=>`<option value="${v}" ${avO===v?'selected':''}>${t}</option>`).join('')}</select>
+  ${l.map(a=>{const lei=cnt(a,q=>q.leido),si=cnt(a,q=>q.voto==='si'),no=cnt(a,q=>q.voto==='no'),ms=cnt(a,q=>q.mensaje),nu=cnt(a,q=>q.nueva);
+   const rows=a.respuestas.filter(pasa);
+   return `<div class="card"><b>${esc(a.titulo)}</b>${nu?` <span class="chip Pendiente">${nu} nueva${nu>1?'s':''}</span>`:''}<small style="display:block">${esc(nm(a.suc))} · ${fdate(String(a.fecha).slice(0,10))}</small>
+   <p style="white-space:pre-wrap;margin:6px 0 8px">${esc(a.texto)}</p>
+   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><span class="chip">Leído ${lei}/${a.total}</span><span class="chip">👍 ${si}</span><span class="chip">👎 ${no}</span>${ms?`<span class="chip">${ms} mensaje${ms>1?'s':''}</span>`:''}</div>
+   <details${no||ms||nu?' open':''}><summary>Respuestas</summary>${rows.map(q=>{const k=a.id+'|'+q.suc;return `<div style="padding:9px 0;border-top:1px solid var(--line)${q.nueva?';background:#fff8e1':''}">
+    <div class="row" style="align-items:center"><b>${esc(q.nombre)}</b><span>${q.voto==='si'?'👍':q.voto==='no'?'👎':q.leido?'Leído':'Sin leer'}</span></div>
+    ${q.fecha?`<small>${fdate(String(q.fecha).slice(0,10))}${q.canal?' · contactó por '+CAN[q.canal]:''}</small>`:''}
+    ${q.mensaje?`<p style="white-space:pre-wrap;margin:4px 0 0">«${esc(q.mensaje)}»</p>`:''}
+    ${q.voto==='no'||q.mensaje?`<button data-c="${esc(k)}" style="margin-top:6px">${q.voto==='no'?'Comunicarse con ':'Responder a '}${esc(q.nombre)}</button>`:''}
+    ${avOpenC===k?`<div class="actions" style="margin-top:6px"><button data-m="${esc(k)}">Mensaje interno</button><button data-w="${esc(k)}">WhatsApp</button><button data-sms="${esc(k)}">SMS</button><button data-ll="${esc(k)}">Llamada</button>${q.correo?`<button data-co="${esc(k)}">Correo</button>`:''}</div>`:''}</div>`}).join('')||'<p class="muted">Ninguna coincide con el filtro.</p>'}</details>
+   <button data-d="${esc(a.id)}" style="margin-top:8px">Borrar</button></div>`}).join('')||'<p class="empty">No hay avisos que coincidan.</p>'}`;
   $('#avk').onclick=back;
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{avF=b.dataset.f;draw()});
+  $('#avo').onchange=e=>{avO=e.target.value;draw()};
   $('#avs').onclick=async()=>{
    const t=$('#avt').value.trim(),m=$('#avm').value.trim();
    if(!t||!m)return toast('Escribe el título y el mensaje.');
@@ -897,7 +924,15 @@ V.notices=async()=>{
    if(err)toast(err);else toast('Aviso enviado.');
    draw();
   };
-  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{await call({accion:'borrar',id:b.dataset.d});draw()});
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent='Borrar'}},3000);return}await call({accion:'borrar',id:b.dataset.d});draw()});
+  const find=k=>{const [aid,sid]=k.split('|'),a=list.find(x=>x.id===aid);return {a,q:a&&a.respuestas.find(r=>r.suc===sid)}};
+  const txt=(a,q)=>`Hola ${q.nombre}, sobre el aviso «${a.titulo}»: `;
+  app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{avOpenC=avOpenC===b.dataset.c?null:b.dataset.c;draw()});
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.m);avOpenC=null;draw();$('#avnew').open=true;$('#avd').value=q.suc;$('#avt').value='Sobre el aviso: '+a.titulo;$('#avm').focus();$('#avnew').scrollIntoView({behavior:'smooth'})});
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.w);openWa(q.telefono,txt(a,q))});
+  app.querySelectorAll('[data-sms]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.sms);location.href='sms:+'+waPhone(q.telefono)+'?body='+encodeURIComponent(txt(a,q))});
+  app.querySelectorAll('[data-ll]').forEach(b=>b.onclick=()=>{const {q}=find(b.dataset.ll);location.href='tel:+'+waPhone(q.telefono)});
+  app.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.co);location.href='mailto:'+q.correo+'?subject='+encodeURIComponent('Sobre el aviso: '+a.titulo)+'&body='+encodeURIComponent(txt(a,q))});
  };
  draw();
 };
@@ -910,6 +945,7 @@ V.branches=async()=>{
  const rq=reqs.filter(r=>r.sucursal).length;
  const al=[];
  if(rp)al.push(`<button class="item" data-al="pay"><div><b>${rp} remesa${rp>1?'s':''} por confirmar</b><small>Entra a la sucursal para decir si te llegó</small></div><div class="r">›</div></button>`);
+ if(avNuevos)al.push(`<button class="item" data-al="av"><div><b>${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos</b><small>Lecturas, votos y mensajes de las sucursales</small></div><div class="r">›</div></button>`);
  if(rq)al.push(`<button class="item" data-al="req"><div><b>${rq} solicitud${rq>1?'es':''} de sucursales</b><small>Esperan tu respuesta</small></div><div class="r">›</div></button>`);
  const cardS=x=>{const c=x.cuenta||{},col=((x.marca||{}).color)||'#d6336c';return `<button class="item" data-s="${esc(x.id)}" style="display:block;width:100%;border-left:5px solid ${esc(col)}">
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(x.nombre)}</b>${c.remesasPendientes?`<span class="chip Pendiente">${c.remesasPendientes} por confirmar</span>`:''}</div>
@@ -926,7 +962,7 @@ V.branches=async()=>{
  <h3>Tus sucursales</h3>
  ${sucs.map(cardS).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
  <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button class="wide" id="sav">Enviar un aviso</button></div>
- <p class="muted">Los avisos llegan a la pestaña Avisos de cada sucursal. Pronto verás aquí quién los leyó y qué opinó cada una.</p>
+ <p class="muted">Los avisos llegan a la pestaña Avisos de cada sucursal. Ahí ves quién los leyó, quién votó 👍 o 👎 y sus mensajes.</p>
  <details data-b="pv"${brOpen.includes('pv')?' open':''}><summary>Provincias con servicio</summary>
   <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
   <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details>
@@ -936,7 +972,7 @@ V.branches=async()=>{
   <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p></details>`;
  app.querySelectorAll('details[data-b]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.b;brOpen=brOpen.filter(x=>x!==k);if(d.open)brOpen.push(k)});
  app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
- app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
+ app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
  $('#sn').onclick=()=>go('branch');
  $('#sav').onclick=()=>go('notices');
  const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
@@ -956,6 +992,7 @@ V.branch=id=>{
  ${bd('bd','Datos y marca',`
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
  <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
+ <label for="bco">Correo de la responsable (opcional)</label><input id="bco" type="email" autocapitalize="none" value="${esc(m.correo||'')}">
  <label for="bl">Lema o frase corta (opcional)</label><input id="bl" maxlength="80" value="${esc(m.lema||'')}">
  <label for="bc">Color de su app y de sus facturas</label><input id="bc" type="color" value="${esc(m.color||'#d6336c')}" style="height:46px;padding:4px">
  <label for="blg">Logo de la sucursal (opcional)</label><div class="row" style="align-items:center"><img id="blp" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:14px;background:#fff;border:1px solid #ddd;${m.logo?'':'display:none'}" src="${m.logo?esc(m.logo):''}"><input id="blg" type="file" accept="image/*"><button id="blx" ${m.logo?'':'hidden'}>Quitar logo</button></div>
@@ -1029,7 +1066,7 @@ V.branch=id=>{
   if(telefono.replace(/\D/g,'').length<8)return toast('Escribe el teléfono completo de la responsable.');
   {const t=tarifasForm();if(t.air.cliente<=0||t.sea.cliente<=0||t.air.deuda>t.air.cliente||t.sea.deuda>t.sea.cliente)return toast('Revisa las tarifas: lo que te debe no puede pasar de lo que cobra al cliente.')}
   const body={id:x?x.id:uid(),nombre,telefono,provincias:[...app.querySelectorAll('#bpv input:checked')].map(i=>i.value),
-   marca:{color:$('#bc').value,lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:tarifasForm()};
+   marca:{color:$('#bc').value,correo:$('#bco').value.trim(),lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo},tarifas:tarifasForm()};
   const np=!x||reset?newPin().pin:'';
   if(np)body.pin=np;
   $('#bs').disabled=true;
@@ -1726,7 +1763,7 @@ function portalData(c){
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
-const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
+const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -2419,7 +2456,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v42';
+const APP_VER='v43';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
@@ -2431,6 +2468,7 @@ V.settings=()=>{
  <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
  <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
+ <label for="em">Correo del negocio (opcional, para que las sucursales te escriban)</label><input id="em" type="email" autocapitalize="none" value="${esc(s.email||'')}">
  <label for="lg">Logo</label><input id="lg" type="file" accept="image/*">
  <label for="r_rateNote">Aviso de la tasa en la factura (déjalo vacío para quitarlo)</label><input id="r_rateNote" data-r="rateNote" maxlength="60" value="${esc(s.rateNote)}">
  <label for="r_transferNote">Aviso en la cuenta de transferencia (déjalo vacío para quitarlo)</label><input id="r_transferNote" data-r="transferNote" maxlength="80" value="${esc(s.transferNote)}">
@@ -2454,7 +2492,7 @@ V.settings=()=>{
  <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
  <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
  app.querySelectorAll('details[data-o]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.o;setOpen=setOpen.filter(x=>x!==k);if(d.open)setOpen.push(k)});
- $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
+ $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();s.email=$('#em').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
  $('#lg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),img=await loadImg(url);URL.revokeObjectURL(url);
