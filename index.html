@@ -33,6 +33,7 @@ header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:h
 header.in #hname{display:none}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
+.cname{font:700 20px Georgia,serif;margin:-6px 0 14px;padding:8px 12px;border-radius:12px;background:var(--gold-soft,rgba(184,148,45,.14));color:var(--ink)}.cname small{font:500 14px system-ui,sans-serif;opacity:.7}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7d6420;margin:24px 0 10px}
 
 /* botones con relieve */
@@ -283,7 +284,11 @@ const storeShow=k=>k.startsWith('Otra:')?(k.slice(5)||'Otra'):k;
 const storeKeys=l=>[...new Set(l.map(storeKey).filter(Boolean))];
 function feeLines(inv){
  const out=[];
- if(isShip(inv))return out;
+ if(isShip(inv)){
+  /* cargos de la agencia que el dueño decidió pasar al cliente, al costo; el nombre de la agencia nunca sale */
+  for(const l of db.lots||[])for(const c of l.charges||[])if(c.pass&&c.orderId&&c.orderId===inv.orderId)out.push({label:c.type==='Otro'?'Cargo adicional':c.type,detail:c.detail||'este envío',cents:c.cents});
+  return out;
+ }
  for(const st of storeKeys(inv.items)){
   const mine=inv.items.filter(i=>storeKey(i)===st),v=(inv.storeFees||{})[st]||{},base=STORES.includes(st),show=storeShow(st);
   const local=mine.filter(i=>i.local),rest=mine.filter(i=>!i.local&&!(i.joint&&local.length));
@@ -360,7 +365,7 @@ function money(inv){
  const t=calc(inv);
  const sc=isShip(inv)?null:storeCost(inv);
  const store=sc?sc.cents:0;
- const agency=isShip(inv)?byWeight(inv.weight,inv.costLb):0;
+ const agency=isShip(inv)?byWeight(inv.weight,inv.costLb)+t.fees.reduce((a,f)=>a+f.cents,0):0;
  const courier=isShip(inv)?courierUsd(inv):0;
  const known=!sc||sc.known;
  const tip=(inv.payments||[]).reduce((a,p)=>a+(p.tip||0),0);
@@ -1116,6 +1121,8 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v62',titulo:'v62 · Novedades más simples y nombre en la ficha',det:'En Novedades, al marcar una como leída pasa sola a "Archivo (Leídas)"; ya no hay botón Archivar, solo Marcar como leída y Eliminar, más "Marcar todas como leídas". En la ficha del cliente, su nombre aparece justo debajo del título.'},
+ {id:'app:v61',titulo:'v61 · Facturas de la agencia con cargos adicionales',det:'"Pagos a la agencia" ahora es "Facturas de la agencia". Dentro de cada una puedes añadir aranceles o cargos extras, marcando el pedido y los artículos que los trajeron. Si decides pasarlos al cliente, salen al costo en su factura de envío (sin nombrar a la agencia) y tu ganancia no cambia; si no, los absorbes tú y se ve en la diferencia. Solo se actualiza la app del dueño.'},
  {id:'app:v60',titulo:'v60 · Los clientes aceptan, piden cambios o rechazan',det:'En cada factura de pedido el cliente puede aceptar, pedir cambios (con mensaje) o rechazar. Lo ves en la campana y en la factura, donde puedes responderle. Si rechaza y no hay pagos, el pedido se cancela solo; si hay pagos, te aviso para que decidas. Si cambias artículos o precios, la aceptación se borra y debe revisarla otra vez. Solo se actualizan las apps (servidor sin cambios).'},
  {id:'app:v59',titulo:'v59 · WhatsApp sin contacto, enlace y fotos en la factura',det:'Compartir > "WhatsApp por número" abre el chat del cliente aunque no lo tengas en contactos y guarda la imagen para adjuntarla. En la factura de pedido, el enlace del cliente se despliega y contrae, y la foto del artículo se queda guardada en tu factura (el servidor ya las borra al resolver la solicitud). Botones de Pedidos del cliente rediseñados.'},
  {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal le llegan a ella para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
@@ -1147,22 +1154,21 @@ const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<6
 let novDel=null;
 V.news=()=>{
  const arch=novF==='arch';
+ if(novs.some(n=>n.leido&&!n.arch)){novs.forEach(n=>{if(n.leido)n.arch=true});novSave()}
  const nN=novs.filter(n=>!n.arch).length,nA=novs.filter(n=>n.arch).length;
  const list=novs.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
  app.innerHTML=`<h2>Novedades</h2>
- <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivadas (${nA})</button></div>
- ${list.length?`<div class="actions" style="margin:0 0 4px">${arch?'<button id="nvac">Vaciar archivadas</button><span></span>':'<button id="nall">Marcar todas leídas</button><button id="narl">Archivar leídas</button>'}</div>`:''}
+ <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivo (Leídas) (${nA})</button></div>
+ ${list.length?`<div class="actions" style="margin:0 0 4px">${arch?'<button id="nvac">Vaciar el archivo</button><span></span>':'<button id="nall">Marcar todas como leídas</button><span></span>'}</div>`:''}
  ${list.map(n=>`<div class="nv${n.leido?'':' un'}"><button class="nvm" data-o="${esc(n.id)}"><i>${NOVI[n.t]||'🔔'}</i><div><b>${esc(n.titulo)}</b><small>${esc(n.det||'')}</small><small>${hace(n.ts)}</small></div></button>
-  <div class="nva"><button data-t="${esc(n.id)}">${n.leido?'Marcar no leída':'Marcar leída'}</button><button data-r="${esc(n.id)}">${n.arch?'Desarchivar':'Archivar'}</button><button data-d="${esc(n.id)}">${novDel===n.id?'¿Seguro?':'Eliminar'}</button></div></div>`).join('')||`<p class="empty">${arch?'No hay novedades archivadas.':'No hay novedades. Cuando pase algo (solicitudes, remesas, respuestas a tus avisos, clientes nuevos o facturas vencidas) te aviso con la campana.'}</p>`}`;
+  <div class="nva">${n.arch?'':`<button data-t="${esc(n.id)}">Marcar como leída</button>`}<button data-d="${esc(n.id)}">${novDel===n.id?'¿Seguro?':'Eliminar'}</button></div></div>`).join('')||`<p class="empty">${arch?'No hay novedades leídas.':'No hay novedades. Cuando pase algo (solicitudes, remesas, respuestas a tus avisos, clientes nuevos o facturas vencidas) te aviso con la campana.'}</p>`}`;
  const sv=()=>{novSave();novBell();render()};
  const by=id=>novs.find(n=>n.id===id);
  app.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{novF=b.dataset.nf;novDel=null;render()});
- app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.o);if(!n)return;n.leido=true;novSave();novBell();backTo=['news'];go(...n.go)});
- app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.t);n.leido=!n.leido;sv()});
- app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.r);n.arch=!n.arch;if(n.arch)n.leido=true;sv()});
+ app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.o);if(!n)return;n.leido=true;n.arch=true;novSave();novBell();backTo=['news'];go(...n.go)});
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.t);n.leido=true;n.arch=true;sv()});
  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const id=b.dataset.d;if(novDel!==id){novDel=id;render();return}novs=novs.filter(n=>n.id!==id);novDel=null;sv()});
- const al=$('#nall');if(al)al.onclick=()=>{novs.forEach(n=>{if(!n.arch)n.leido=true});sv()};
- const ar=$('#narl');if(ar)ar.onclick=()=>{novs.forEach(n=>{if(!n.arch&&n.leido)n.arch=true});sv()};
+ const al=$('#nall');if(al)al.onclick=()=>{novs.forEach(n=>{n.leido=true;n.arch=true});sv()};
  const vc=$('#nvac');if(vc)vc.onclick=()=>{novs=novs.filter(n=>!n.arch);sv()};
 };
 let avF='todos',avO='recientes',avOpenC=null;
@@ -2498,6 +2504,7 @@ V.client=id=>{
  const c=db.clients.find(c=>c.id===id)||{name:'',phone:'',address:'',email:''};
  const p=id?purchases(id):null;
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
+ ${id?`<p class="cname">${esc(c.name)}${c.nick?` <small>(${esc(c.nick)})</small>`:''}</p>`:''}
  ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.</p>`:''}
  ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
  ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
@@ -2939,7 +2946,7 @@ V.profit=()=>{
  const ordersS=orders.slice().sort(gSortP==='ant'?(a,b)=>a.o.date.localeCompare(b.o.date):gSortP==='may'?(a,b)=>b.total-a.total:gSortP==='men'?(a,b)=>a.total-b.total:gSortP==='cli'?(a,b)=>byN(cli(a.o).name,cli(b.o).name):(a,b)=>b.o.date.localeCompare(a.o.date));
  const peopleS=people.slice().sort(gSortC==='men'?(a,b)=>a.g-b.g:gSortC==='nom'?(a,b)=>byN(a.c.name,b.c.name):(a,b)=>b.g-a.g);
  app.innerHTML=`<h2>Ganancias</h2>
- <div class="actions"><button class="gold" id="bs">Compras en tienda</button><button class="gold" id="ag">Pagos a la agencia</button></div>
+ <div class="actions"><button class="gold" id="bs">Compras en tienda</button><button class="gold" id="ag">Facturas de la agencia</button></div>
  <label for="per">Período</label><select id="per">${options.map(m=>`<option value="${esc(m)}" ${m===period?'selected':''}>${esc(monthName(m))}</option>`).join('')}<option value="all" ${period==='all'?'selected':''}>Todo</option></select>
  <div class="totals" style="margin-top:10px">
   <div class="tot main"><span>Ganancia neta real</span><b>${signed(r.net)}</b><small>Facturas cobradas, menos gastos</small></div>
@@ -3025,12 +3032,29 @@ function lotInfo(l){
  const done=ships.length===orders.length;
  return {orders,ships,est,lb,done,diff:done?l.usdCents-est:0};
 }
+const chOpen=new Set();
+const CH_TYPES=['Arancel aduanal','Cargo extra','Otro'];
+function chargesBlock(l,n){
+ const ch=l.charges||[],tot=ch.reduce((a,c)=>a+c.cents,0),pas=ch.filter(c=>c.pass).reduce((a,c)=>a+c.cents,0);
+ const ord=n.orders;
+ return `<details class="lk" data-ch="${esc(l.id)}"${chOpen.has(l.id)?' open':''}><summary>Cargos adicionales${ch.length?' ('+ch.length+')':''}</summary>
+  ${ch.length?`<p class="note">Total de cargos ${usd(tot)}${pas?' · pasados al cliente '+usd(pas):''}${tot-pas?' · los demás los absorbes tú':''}</p>`:'<p class="empty">Sin cargos extras ni aranceles.</p>'}
+  ${ch.map(c=>{const o=db.invoices.find(i=>i.id===c.orderId);return `<div class="line"><b>${esc(c.type)}: ${usd(c.cents)}</b>${o?' · '+esc(cli(o).name+' '+o.number):''}${c.detail?'<div>Por: '+esc(c.detail)+'</div>':''}
+   <label><input type="checkbox" data-cp="${esc(l.id)}|${esc(c.id)}" ${c.pass?'checked':''}>Pasar al cliente, al costo (sale en su factura de envío)</label>
+   <button class="del" data-rmc="${esc(l.id)}|${esc(c.id)}">Quitar cargo</button></div>`}).join('')}
+  <div class="line" data-cf="${esc(l.id)}"><label>Tipo</label><select data-cft>${CH_TYPES.map(t=>`<option>${t}</option>`).join('')}</select>
+   <label>Monto (USD)</label><input data-cfa inputmode="decimal">
+   <label>Pedido</label><select data-cfo>${ord.map(o=>`<option value="${esc(o.id)}">${esc(cli(o).name)}, ${esc(o.number)}</option>`).join('')}</select>
+   <div data-cfi>${ord.map(o=>`<div data-cfg="${esc(o.id)}" hidden><p class="note">Artículos que trajeron el cargo (si no marcas ninguno, se aplica al envío en general):</p>${o.items.map((it,k)=>`<label><input type="checkbox" data-cfk="${k}">${esc(it.desc||'Artículo')}</label>`).join('')}</div>`).join('')}</div>
+   <div class="actions"><button class="wide" data-cfok ${ord.length?'':'disabled'}>Añadir cargo</button></div></div>
+ </details>`;
+}
 V.agency=()=>{
  const used=new Set(db.lots.flatMap(l=>l.orderIds));
  const free=db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!used.has(i.id)).reverse();
  const diffText=n=>!n.done?`Faltan facturas de envío (${n.ships.length} de ${n.orders.length})`:!n.diff?'Coincide con tus pesos':n.diff>0?`Pagaste ${usd(n.diff)} más de lo calculado`:`Pagaste ${usd(-n.diff)} menos de lo calculado`;
- app.innerHTML=`<h2>Pagos a la agencia</h2>
- <p>Anota cada pago de peso y marca qué pedidos incluye. Cuando todos tengan factura de envío, la diferencia con tus pesos se ajusta sola en Ganancias.</p>
+ app.innerHTML=`<h2>Facturas de la agencia</h2>
+ <p>Anota cada factura de la agencia (fecha, libras y total pagado) y marca qué pedidos incluye. Los aranceles y cargos extras se añaden después, dentro de cada factura. Cuando todos tengan factura de envío, la diferencia con tus pesos se ajusta sola en Ganancias.</p>
  <div class="line">
   <label for="lag">Agencia</label><select id="lag">${agActive().map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')||'<option value="">Sin agencias</option>'}</select>
   <div class="row"><div><label for="ld">Fecha</label><input id="ld" type="date" value="${today()}"></div><div><label for="lw">Libras que cobró</label><input id="lw" inputmode="decimal"></div></div>
@@ -3038,13 +3062,13 @@ V.agency=()=>{
   <label for="ln">Detalle (opcional)</label><input id="ln">
   <h3>Pedidos incluidos</h3>
   ${free.map(i=>`<label data-oa="${esc((i.order||{}).agencyId||'')}"><input type="checkbox" data-o="${esc(i.id)}">${esc(cli(i).name)}, ${esc(i.number)} (${fdate(i.date)})</label>`).join('')||'<p class="empty">No hay pedidos sin pago de agencia.</p>'}
-  <div class="actions"><button class="pri wide" id="lok">Registrar pago</button></div>
+  <div class="actions"><button class="pri wide" id="lok">Registrar factura</button></div>
  </div>
- <h3>Pagos registrados</h3>
+ <h3>Facturas registradas</h3>
  ${db.lots.slice().reverse().map(l=>{const n=lotInfo(l);return `<div class="line"><b>${fdate(l.date)}: ${usd(l.usdCents)}</b>${agName(l.agencyId)?' · '+esc(agName(l.agencyId)):''}
   <div>Agencia: ${num(l.weight)||'?'} lb. Tus pesos: ${n.lb} lb.</div>
   <div>${esc(n.orders.map(i=>cli(i).name+' '+i.number).join(', '))} ${esc(l.note)}</div>
-  <p class="note">${diffText(n)}</p><button class="del" data-rml="${esc(l.id)}">Eliminar pago</button></div>`}).join('')||'<p class="empty">Todavía ninguno.</p>'}
+  <p class="note">${diffText(n)}</p>${chargesBlock(l,n)}<button class="del" data-rml="${esc(l.id)}">Eliminar factura</button></div>`}).join('')||'<p class="empty">Todavía ninguno.</p>'}
  <div class="actions"><button class="wide" id="back">Volver</button></div>`;
  $('#back').onclick=back;
  /* solo se ofrecen los pedidos de la agencia elegida (y los que aún no tienen agencia) */
@@ -3060,7 +3084,34 @@ V.agency=()=>{
   if(save())render();
  };
  app.querySelectorAll('[data-rml]').forEach(b=>b.onclick=()=>sure(b,()=>{db.lots=db.lots.filter(l=>l.id!==b.dataset.rml);save();render()}));
+ chargesBind();
 };
+function chargesBind(){
+ const lot=id=>db.lots.find(l=>l.id===id);
+ app.querySelectorAll('[data-ch]').forEach(d=>d.ontoggle=()=>{d.open?chOpen.add(d.dataset.ch):chOpen.delete(d.dataset.ch)});
+ app.querySelectorAll('[data-cf]').forEach(f=>{
+  const so=f.querySelector('[data-cfo]'),show=()=>f.querySelectorAll('[data-cfg]').forEach(g=>{g.hidden=g.dataset.cfg!==so.value;if(g.hidden)g.querySelectorAll('input').forEach(i=>i.checked=false)});
+  so.onchange=show;show();
+  f.querySelector('[data-cfok]').onclick=()=>{
+   const l=lot(f.dataset.cf),c=cents(f.querySelector('[data-cfa]').value);
+   if(!l)return;if(!c)return toast('Escribe el monto del cargo.');
+   const oid=so.value,o=db.invoices.find(i=>i.id===oid);if(!o)return toast('Elige el pedido.');
+   const ks=[...f.querySelectorAll('[data-cfg]:not([hidden]) [data-cfk]:checked')].map(e=>+e.dataset.cfk);
+   const detail=ks.map(k=>(o.items[k]||{}).desc||'Artículo').join(', ').slice(0,300);
+   (l.charges=l.charges||[]).push({id:uid(),type:f.querySelector('[data-cft]').value,cents:c,orderId:oid,detail,pass:false});
+   if(save())render();
+  };
+ });
+ app.querySelectorAll('[data-cp]').forEach(b=>b.onchange=()=>{
+  const [li,ci]=b.dataset.cp.split('|'),c=((lot(li)||{}).charges||[]).find(x=>x.id===ci);if(!c)return;
+  c.pass=b.checked;
+  const o=db.invoices.find(i=>i.id===c.orderId);
+  if(c.pass&&o&&!shipOf(o))toast('Saldrá en la factura de envío cuando la crees.');
+  else if(c.pass&&o&&shipOf(o).payments.length)toast('Esa factura de envío ya tiene pagos: el cliente verá un saldo nuevo.');
+  if(save())render();
+ });
+ app.querySelectorAll('[data-rmc]').forEach(b=>b.onclick=()=>sure(b,()=>{const [li,ci]=b.dataset.rmc.split('|'),l=lot(li);if(l){l.charges=(l.charges||[]).filter(x=>x.id!==ci);save();render()}}));
+}
 
 /* ---- Agencias (Ajustes > Agencias): lista y ficha. Todo privado del dueño ---- */
 let agP=(()=>{try{return localStorage.getItem('scandell-agp')||'todo'}catch(e){return 'todo'}})();
@@ -3136,7 +3187,7 @@ V.ags=()=>{
  app.innerHTML=`<h2>Agencias</h2>
  <p class="muted">Las agencias que usas para traer tus pedidos. Lo que ves aquí es solo tuyo: no sale en facturas, mensajes ni apps.</p>
  ${rows.map(card).join('')||'<p class="empty">Todavía no tienes agencias.</p>'}
- <div class="actions"><button class="gold wide" id="agnew">+ Nueva agencia</button><button class="wide" id="agpay">Pagos a la agencia</button></div>
+ <div class="actions"><button class="gold wide" id="agnew">+ Nueva agencia</button><button class="wide" id="agpay">Facturas de la agencia</button></div>
  <div class="actions"><button class="wide" id="agback">Volver</button></div>`;
  app.querySelectorAll('[data-ag]').forEach(b=>b.onclick=()=>{agD=null;go('ag',b.dataset.ag)});
  $('#agnew').onclick=()=>{agD=null;go('ag')};
@@ -3183,7 +3234,7 @@ V.ag=id=>{
  ${fold('ag-dat','Datos y dirección',null,datBody,!x)}
  ${fold('ag-svc','Servicios, tarifas y tiempos',null,svBody,!x)}
  <div class="actions"><button id="agback">Volver</button><button class="pri" id="agsave">Guardar agencia</button></div>
- ${x?`<div class="actions"><button class="wide" id="agpay">Pagos a la agencia</button><button id="agoff">${d.off?'Volver a usarla':'Dejar en pausa'}</button><button class="del" id="agrm">Eliminar</button></div><p class="muted">En pausa, la agencia no se ofrece en pedidos y envíos nuevos, pero conserva su historial. Solo puedes eliminarla si no tiene pedidos, envíos ni pagos.</p><div id="agrmbox"></div>`:''}`;
+ ${x?`<div class="actions"><button class="wide" id="agpay">Facturas de la agencia</button><button id="agoff">${d.off?'Volver a usarla':'Dejar en pausa'}</button><button class="del" id="agrm">Eliminar</button></div><p class="muted">En pausa, la agencia no se ofrece en pedidos y envíos nuevos, pero conserva su historial. Solo puedes eliminarla si no tiene pedidos, envíos ni pagos.</p><div id="agrmbox"></div>`:''}`;
  if(x)sumCur={label:`Resumen de ${x.name}`,html:()=>agSumHtml(x),bind:pn=>{
   agPeriodBind(pn);
   pn.querySelectorAll('[data-sgo]').forEach(b=>b.onclick=()=>go(b.dataset.sgo));
@@ -3251,7 +3302,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v60';
+const APP_VER='v62';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
