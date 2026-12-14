@@ -81,6 +81,7 @@ button.item:active{transform:scale(.98);box-shadow:0 1px 4px rgba(40,32,10,.12)}
 .rqlist{background:rgba(255,255,255,.7);border:1px solid rgba(22,21,26,.07);border-radius:16px;padding:2px 12px}
 .rq{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid rgba(22,21,26,.07)}.rq:first-child{border-top:0}
 .rq>b{min-width:30px;color:var(--gold)}.rq>div{flex:1;min-width:0;overflow-wrap:anywhere}.rq a{display:block;font-size:13px;color:#8a6a1c}.rq strong{display:block}.rq .sp{display:block;color:var(--muted);font-size:14px}
+.lk{margin:6px 0 2px;font-size:14px}.lk summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600;color:var(--gold,#8f6f1f)}.lk summary::after{content:'▾';margin-left:6px}.lk[open] summary::after{content:'▴'}.lk div{overflow-wrap:anywhere;word-break:break-all;padding:2px 0 6px}.ph{display:flex;align-items:center;gap:10px;margin:6px 0}.ph img{width:64px;height:64px;object-fit:cover;border-radius:10px;cursor:zoom-in;flex:none}.ph img.big{width:100%;height:auto;max-height:340px;object-fit:contain}.ph:has(img.big){display:block}
 .rq img{width:54px;height:54px;object-fit:cover;border-radius:10px;flex:none;cursor:zoom-in}.rq img.big{width:100%;height:auto;max-height:300px;object-fit:contain}
 .eq{display:block;margin:5px 2px 0;color:#7d6420;font-weight:600;font-variant-numeric:tabular-nums}
 .line label.chk{margin:0;flex:0 0 auto;color:var(--ink)}
@@ -489,7 +490,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.2';
+const SERVER_NEED='2026-12-14.3';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -829,7 +830,8 @@ V.edit=id=>{
  <h3>Artículos</h3>
  <div id="items">${d.items.map((it,n)=>`<div class="line" data-n="${n}">
   <input data-i="desc" aria-label="Artículo" placeholder="Artículo" value="${esc(it.desc)}">
-  ${it.link&&safeUrl(it.link)?`<small><a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">Ver enlace del cliente</a></small>`:''}
+  ${it.link?`<details class="lk"><summary>Enlace del cliente</summary><div>${safeUrl(it.link)?`<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.link)}</a>`:esc(it.link)}</div></details>`:''}
+  ${/^data:image\/jpeg;base64,/.test(it.foto||'')?`<div class="ph"><img src="${it.foto}" alt="Foto del artículo" data-zoom><small>Foto que envió el cliente (toca para ampliar)</small></div>`:''}
   <div class="row" style="margin-top:8px;align-items:center">
    <select data-i="store" aria-label="Tienda">${['',...STORES,'Otra'].map(st=>`<option value="${st}" ${st===(it.store||'')?'selected':''}>${st||'Tienda'}</option>`).join('')}</select>
    ${it.store==='Otra'?`<input data-i="storeName" aria-label="Nombre de la tienda" maxlength="30" placeholder="Nombre de la tienda (opcional)" value="${esc(it.storeName||'')}">`:''}
@@ -882,6 +884,7 @@ V.edit=id=>{
  });
  app.querySelectorAll('[data-i="storeName"]').forEach(e=>e.onchange=()=>render());
  app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{d.items.splice(+b.dataset.rm,1);if(!d.items.length)d.items.push({desc:'',qty:'1',price:''});render()});
+ app.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>im.classList.toggle('big'));
  $('#addi').onclick=()=>{const last=d.items[d.items.length-1]||{};d.items.push({desc:'',qty:'1',price:'',store:last.store||'',...(last.store==='Otra'&&last.storeName?{storeName:last.storeName}:{})});render()};
  $('#tax').oninput=e=>{d.taxManual=true;d.tax=e.target.value;sum()};
  $('#auto').onclick=()=>{d.taxManual=false;d.tax='';sum()};
@@ -1016,7 +1019,7 @@ V.request=id=>{
   if(!cl&&r.deSucursal){await syncBranchClients(true);cl=reqClient(r)}
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
-   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||''})),
+   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
    discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||''};
   go('edit');
  };
@@ -1062,6 +1065,13 @@ try{const d=JSON.parse(read(NOVK)||'{}');novs=d.l||[];novSeen=d.s||{}}catch(e){}
 const novSave=()=>{write(NOVK,JSON.stringify({l:novs.slice(-200),s:novSeen}))};
 const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
+/* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
+const APP_NEWS=[
+ {id:'app:v59',titulo:'v59 · WhatsApp sin contacto, enlace y fotos en la factura',det:'Compartir > "WhatsApp por número" abre el chat del cliente aunque no lo tengas en contactos y guarda la imagen para adjuntarla. En la factura de pedido, el enlace del cliente se despliega y contrae, y la foto del artículo se queda guardada en tu factura (el servidor ya las borra al resolver la solicitud). Botones de Pedidos del cliente rediseñados.'},
+ {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal le llegan a ella para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
+ {id:'app:v57',titulo:'v57 · Ajustes de sucursales y pendientes',det:'Responsable de cada sucursal (nombre en su encabezado), "Pendientes de hoy" con secciones plegables, cliente puede elegir sucursal, cobro automático en facturas y texto de factura sin cortes.'},
+ {id:'app:v56',titulo:'v56 · Peticiones de anulación',det:'La sucursal puede pedirte anular una factura de pedido; la ves en la campana y en su ficha.'}
+];
 function novScan(){
  const first=!read(NOVK);
  const want=[];
@@ -1070,6 +1080,7 @@ function novScan(){
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
  let ch=false;const ids=new Set(want.map(w=>w.id)),n0=novs.length;
+ for(const a of APP_NEWS)if(!novSeen[a.id]){novSeen[a.id]=1;novs.push({leido:false,arch:false,ts:Date.now(),t:'app',id:a.id,titulo:a.titulo,det:a.det,go:['settings']});ch=true}
  novs=novs.filter(n=>!n.auto||ids.has(n.id));if(novs.length!==n0)ch=true;
  const add=(o)=>{novs.push({leido:false,arch:false,ts:Date.now(),...o});ch=true};
  for(const w of want){if(novs.some(n=>n.id===w.id)||novSeen[w.id])continue;novSeen[w.id]=1;add({...w,auto:true})}
@@ -1080,7 +1091,7 @@ function novScan(){
  for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1732,6 +1743,13 @@ async function shareWa(blob,name,text,phone){
  toast('Este teléfono no permite adjuntar la foto desde aquí. Se envía solo el texto.');
  openWa(phone,text);
 }
+/* para clientes que no están en tus contactos: guarda la imagen y abre el chat por su número */
+function waChat(blob,name,text,phone){
+ if(!waPhone(phone)){toast('Este cliente no tiene un teléfono válido registrado.');return}
+ download(blob,name);
+ toast('Imagen guardada. En WhatsApp toca el clip 📎, elige Galería y busca la factura.');
+ setTimeout(()=>openWa(phone,text),900);
+}
 function asText(inv){
  const t=calc(inv),c=cli(inv),o=orderOf(inv);
  const lines=[`*${db.s.name}*`,`Factura de ${kindName(inv)} ${inv.number}, ${fdate(inv.date)}`,'',`*Nombre:* ${c.name}`];
@@ -1913,9 +1931,10 @@ V.inv=async id=>{
  if(previewUrl)URL.revokeObjectURL(previewUrl);
  $('#preview').src=previewUrl=URL.createObjectURL(prev);
  shareMenus($('#shs'),[
-  ['WhatsApp con foto y detalle',async()=>{toast(`En WhatsApp elige el chat de ${c.name}.`);shareWa(await hi.jpg(),base+'.jpg',asText(inv),c.phone)}],
+  ['WhatsApp con foto y detalle',async()=>{toast(`En WhatsApp elige el chat de ${c.name}. Si no lo tienes en contactos, usa "WhatsApp por número".`);shareWa(await hi.jpg(),base+'.jpg',asText(inv),c.phone)}],
   ['PDF (mejor calidad en WhatsApp)',async()=>{toast('Preparando…');share(await hi.pdf(),base+'.pdf','',base)}],
   ['Imagen en otras aplicaciones',async()=>{toast('Preparando…');share(await hi.jpg(),base+'.jpg','',base)}],
+  ['WhatsApp por número (sin tener el contacto)',async()=>{toast('Preparando…');waChat(await hi.jpg(),base+'.jpg',asText(inv),c.phone)}],
   ['Solo el detalle, en texto',()=>openWa(c.phone,asText(inv))]
  ],[
   ['PDF',async()=>{toast('Preparando…');download(await hi.pdf(),base+'.pdf');toast('PDF guardado en Descargas.')}],
@@ -3178,7 +3197,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v58';
+const APP_VER='v59';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
