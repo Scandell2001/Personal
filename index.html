@@ -705,7 +705,7 @@ V.home=()=>{
   const hit=i=>filter==='Todas'||(filter==='Cobrado'?!i.cancelled&&cc(i).paid>0:filter==='Por cobrar'?!i.cancelled&&cc(i).due>0:status(i)===filter);
   const srt={rec:(a,b)=>String(b.date||'').localeCompare(String(a.date||'')),ant:(a,b)=>String(a.date||'').localeCompare(String(b.date||'')),may:(a,b)=>cc(b).total-cc(a).total,men:(a,b)=>cc(a).total-cc(b).total,deb:(a,b)=>cc(b).due-cc(a).due,cli:(a,b)=>cli(a).name.localeCompare(cli(b).name,'es',{sensitivity:'base'}),num:(a,b)=>String(a.number).localeCompare(String(b.number),'es',{numeric:true})};
   const l=pool.filter(i=>hit(i)&&timeOk(orderOf(i)||{},invTime)&&(cli(i).name+' '+i.number).toLowerCase().includes(q)).slice().reverse().sort(srt[invSort]||srt.rec);
-  const vis=l.slice(0,invLim),rows=vis.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(cc(i).total)}<br>${chip(status(i))}${lateTag(orderOf(i)||{})}</div></button>`).join('');
+  const vis=l.slice(0,invLim),rows=vis.map(i=>`<button class="item" data-id="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${kindName(i)} ${esc(i.number)}, ${fdate(i.date)}${(x=>x?' · '+x.t:'')(revInfo(i))}</small></div><div class="r">${usd(cc(i).total)}<br>${chip(status(i))}${lateTag(orderOf(i)||{})}</div></button>`).join('');
   $('#list').innerHTML=rows?rows+(l.length>vis.length?`<button class="wide" id="moreinv">Ver ${Math.min(80,l.length-vis.length)} más <small>(${l.length-vis.length} sin mostrar)</small></button>`:'')
    :`<p class="empty">${db.invoices.length?'Ninguna factura coincide.':'Aún no hay facturas. Toca "Nueva factura" para crear la primera.'}</p>`;
   $('#list').querySelectorAll('.item').forEach(b=>b.onclick=()=>go('inv',b.dataset.id));
@@ -826,6 +826,7 @@ V.edit=id=>{
  <label for="cl">Cliente</label>
  <div class="row"><select id="cl" style="flex:3"><option value="">Elegir cliente</option>${db.clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="addc">Nuevo</button></div>
  ${cc&&cc.nick?`<label><input type="checkbox" id="un" ${(d.useNick??cc.useNick)?'checked':''}>Usar su apodo (${esc(cc.nick)}) en la factura</label>`:''}
+ ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??true)?'checked':''}>Que el cliente la acepte, rechace o pida cambios</label>`:''}
  <div class="row">${field('date','Fecha','date')}${field('dueDate','Vence (opcional)','date')}</div>
  <h3>Artículos</h3>
  <div id="items">${d.items.map((it,n)=>`<div class="line" data-n="${n}">
@@ -856,6 +857,7 @@ V.edit=id=>{
  <div class="actions"><button id="cancel">Volver</button><button class="pri" id="ok">Guardar factura</button></div>`;
  const sum=()=>{const t=calc(d);if(!d.taxManual)$('#tax').value=(t.tax/100).toFixed(2);$('#sum').innerHTML=`<div><span>Subtotal</span><span>${usd(t.sub)}</span></div><div><span>Taxes${d.taxManual?' (ajustado)':''}</span><span>${usd(t.tax)}</span></div>${t.fees.map(f=>`<div><span>${f.label}</span><span>${usd(f.cents)}</span></div>`).join('')}<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cup(t.total,d.rate)}</span></div>`:''}`};
  sum();
+ if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
  const fees=()=>{
@@ -908,6 +910,8 @@ V.edit=id=>{
   const c=db.clients.find(c=>c.id===d.clientId);
   /* pedidos de clientes de una sucursal: la factura pasa primero por ella para que aplique sus cargos */
   if(!old&&!inv.via&&inv.kind==='pedido'&&c&&c.branch&&c.branch.id)inv.via=c.branch.id;
+  if(!old&&inv.kind==='pedido'&&inv.review===undefined&&c&&(c.portal||c.branch))inv.review=true;
+  if(inv.review&&!(c&&(c.portal||c.branch)))inv.review=false;
   if(c){inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};inv.useNick=d.useNick??!!(c.useNick&&c.nick)}
   db.s.rate=d.rate;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
@@ -918,6 +922,50 @@ V.edit=id=>{
 
 /* solicitudes de pedido que envían los clientes desde su app */
 const REQQ='scandell-reqq';
+let revs=new Map();
+const revOf=i=>revs.get(i.clientId+'|'+i.number);
+/* estado de la revisión del cliente: null = no aplica */
+function revInfo(i){
+ if(!i.review||isShip(i)||i.cancelled&&!revOf(i))return null;
+ const r=revOf(i);if(!r)return {k:'esp',t:'⏳ Sin revisar'};
+ if(r.ver!==curVer(i))return {k:'old',t:'🔄 Cambió: que la revise otra vez',r};
+ return r.estado==='aceptada'?{k:'ok',t:'✅ Aceptada',r}:r.estado==='cambios'?{k:'cam',t:'✏️ Pide cambios',r}:{k:'rej',t:'⛔ Rechazada',r};
+}
+async function loadRevs(){
+ const d=await reqCall('/api/dueno/revisiones');
+ revs=new Map((d.revisiones||[]).map(r=>[r.cliente+'|'+r.numero,r]));
+ let ch=false;
+ for(const r of revs.values()){
+  if(r.estado!=='rechazada'||r.aplicada)continue;
+  const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);
+  if(!inv||inv.cancelled||r.ver!==curVer(inv))continue;
+  /* rechazo: se cancela el pedido solo, salvo que ya haya pagos o compra */
+  if((inv.payments||[]).length||stepOf(inv)>=1){inv.revAlert=true;ch=true;continue}
+  inv.cancelled=true;inv.revNote='Rechazada por el cliente';ch=true;
+  try{await reqCall('/api/dueno/revision',{id:r.id,visto:false,aplicada:true})}catch(e){}
+ }
+ if(ch)save();
+}
+function revPanel(inv){
+ const x=revInfo(inv);if(!x)return '';
+ const r=x.r,c=cli(inv);
+ const msg=r&&r.mensaje?`<p class="note" style="margin:8px 0">“${esc(r.mensaje)}”</p>`:'';
+ const who=esc(c.name);
+ const body=x.k==='esp'?`<small>${who} aún no la ha revisado. Cuando responda te aviso en la campana.</small>`
+  :x.k==='old'?`<small>Cambiaste artículos, precios o cantidades después de su respuesta. Se borró su aceptación y debe revisarla otra vez.</small>`
+  :x.k==='ok'?`<small>${who} aceptó la factura${r?' el '+fdate(r.fecha.slice(0,10)):''}.</small>`
+  :x.k==='cam'?`${msg}<small>${who} pide cambios. Edítala (precios, artículos) y se le avisa que debe revisarla de nuevo.</small>`
+  :`${msg}<small>${who} rechazó la factura.${inv.cancelled?' El pedido se canceló solo.':inv.revAlert?' No se canceló solo porque ya hay pagos o compra: decide tú.':''}</small>`;
+ const reply=r&&r.estado!=='aceptada'&&x.k!=='old'?`<div id="rvr"><label for="rvt">Tu respuesta al cliente (opcional)</label><textarea id="rvt" maxlength="300" placeholder="Ej.: Listo, ya corregí el precio">${esc(r.resp||'')}</textarea><div class="actions"><button id="rvs">Guardar respuesta</button><button id="rvw2">Responder por WhatsApp</button></div></div>`:'';
+ return `<div class="card" style="margin:10px 0"><b>Revisión del cliente · ${x.t}</b>${body}${reply}</div>`;
+}
+function revBind(inv){
+ const x=revInfo(inv);if(!x||!x.r)return;
+ const r=x.r;
+ if(!r.visto)reqCall('/api/dueno/revision',{id:r.id,visto:true}).then(()=>{r.visto=true;novScan()}).catch(()=>{});
+ if($('#rvs'))$('#rvs').onclick=async()=>{try{await reqCall('/api/dueno/revision',{id:r.id,visto:true,resp:$('#rvt').value.trim()});r.resp=$('#rvt').value.trim();toast('Respuesta guardada: el cliente la verá.')}catch(e){toast(e.message)}};
+ if($('#rvw2'))$('#rvw2').onclick=()=>{const t=$('#rvt').value.trim()||`Hola ${cli(inv).name.split(' ')[0]}, vi tu respuesta sobre la factura ${inv.number}.`;openWa(cli(inv).phone,t)};
+}
 let pubs=null;
 const enSuc=i=>!!(pubs&&i&&i.via&&!i.cancelled&&!pubs.has(i.clientId+'|'+i.number));
 let reqs=[],reqErr='',reqAt='';
@@ -966,6 +1014,7 @@ async function loadReqs(quiet){
   while(q.length){await reqCall('/api/dueno/resolver',q[0]);q.shift();write(REQQ,JSON.stringify(q))}
   await syncBranchClients(false);
   const d=await reqCall('/api/dueno/solicitudes');
+  try{await loadRevs()}catch(e){}
   try{const pb=await reqCall('/api/dueno/publicaciones');pubs=new Set((pb.publicadas||[]).map(x=>x.cliente+'|'+x.numero))}catch(e){}
   reqs=d.solicitudes;reqErr='';reqAt=new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});novScan();
  }catch(e){reqErr=e instanceof TypeError?'No hubo conexión con el servidor.':e.message}
@@ -1067,6 +1116,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v60',titulo:'v60 · Los clientes aceptan, piden cambios o rechazan',det:'En cada factura de pedido el cliente puede aceptar, pedir cambios (con mensaje) o rechazar. Lo ves en la campana y en la factura, donde puedes responderle. Si rechaza y no hay pagos, el pedido se cancela solo; si hay pagos, te aviso para que decidas. Si cambias artículos o precios, la aceptación se borra y debe revisarla otra vez. Solo se actualizan las apps (servidor sin cambios).'},
  {id:'app:v59',titulo:'v59 · WhatsApp sin contacto, enlace y fotos en la factura',det:'Compartir > "WhatsApp por número" abre el chat del cliente aunque no lo tengas en contactos y guarda la imagen para adjuntarla. En la factura de pedido, el enlace del cliente se despliega y contrae, y la foto del artículo se queda guardada en tu factura (el servidor ya las borra al resolver la solicitud). Botones de Pedidos del cliente rediseñados.'},
  {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal le llegan a ella para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
  {id:'app:v57',titulo:'v57 · Ajustes de sucursales y pendientes',det:'Responsable de cada sucursal (nombre en su encabezado), "Pendientes de hoy" con secciones plegables, cliente puede elegir sucursal, cobro automático en facturas y texto de factura sin cortes.'},
@@ -1076,6 +1126,7 @@ function novScan(){
  const first=!read(NOVK);
  const want=[];
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
+ for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
@@ -1091,7 +1142,7 @@ function novScan(){
  for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1900,6 +1951,7 @@ V.inv=async id=>{
  const hi=hiRes(()=>drawInvoice(inv,logo,2)),base=`Factura de ${kindName(inv)} ${inv.number}`;
  app.innerHTML=`
  <div class="row" style="align-items:center"><h2 style="margin:0">${kindName(inv)} ${esc(inv.number)}</h2><div style="text-align:right">${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div>
+ ${revPanel(inv)}
  ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: ella aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
  <p>${esc(c.name)}: ${usd(t.total)}${t.paid&&t.due?`, resta ${usd(t.due)}`:''}</p>
  <div id="shs"></div>
@@ -1940,7 +1992,7 @@ V.inv=async id=>{
   ['PDF',async()=>{toast('Preparando…');download(await hi.pdf(),base+'.pdf');toast('PDF guardado en Descargas.')}],
   ['Imagen (PNG)',async()=>{toast('Preparando…');download(await hi.png(),base+'.png');toast('Imagen guardada en Descargas.')}]
  ]);
- hi.warm();
+ hi.warm();revBind(inv);
  const pay=(cents_,method,amount,cur,rate,extra={})=>{
   inv.payments=inv.payments||[];
   const p={id:uid(),usdCents:cents_,method,amount,cur,rate,date:today(),...extra};
@@ -2261,8 +2313,10 @@ function portalInvoice(i){
  return {numero:i.number,fecha:i.date,estado:status(i),vence:i.dueDate||'',lineas:lines,cuentas:rows,total:usd(t.total),totalCup:rate?cupText(totalCup(i)):'',
   pagado:t.paid&&!i.cancelled?usd(t.paid):'',resta:usd(t.due),restaCup:owes&&rate?cupText(dueCup(i)):'',
   fondo:((i.payments||[]).find(x=>x.fundInfo)||{}).fundInfo||null,
-  tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}`:'',nota:i.note||''};
+  tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}`:'',nota:i.note||'',
+  ...(i.review&&!ship?{revision:{ver:digest(JSON.stringify([lines,rows,usd(t.total)]))}}:{})};
 }
+const curVer=i=>{try{return portalInvoice(i).revision.ver}catch(e){return ''}};
 function portalFund(id){
  const b=fundBal(id);
  return {hay:hasFund(id),usd:usd(Math.round(b.USD*100)),cup:cupText(b.CUP),texto:fundText(b),
@@ -3197,7 +3251,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v59';
+const APP_VER='v60';
 async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
