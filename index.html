@@ -23,7 +23,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;background:
 header{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#222026,#111014);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;display:flex;align-items:center;gap:12px;border-radius:0;box-shadow:0 8px 22px -12px rgba(0,0,0,.55),inset 0 -1px rgba(230,200,117,.55)}
 details{background:#fff;border:1px solid var(--line);border-radius:16px;margin:10px 0;padding:0 14px}details>summary{list-style:none;cursor:pointer;font:700 15px system-ui;padding:14px 0;display:flex;justify-content:space-between;align-items:center}details>summary::-webkit-details-marker{display:none}details>summary::after{content:'▾';font-size:14px;color:#8a8590;transition:transform .15s}details[open]>summary::after{transform:rotate(180deg)}details[open]{padding-bottom:12px}.tkn{margin-left:auto;margin-right:8px;background:#f1eff3;border-radius:99px;padding:2px 10px;font-size:13px}details.tk>summary{justify-content:flex-start}
 header button.hup{margin:0 0 0 auto;flex:none;width:36px;height:36px;padding:0;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;font:600 18px system-ui;box-shadow:none;display:grid;place-items:center}header button#hup{margin-left:6px}header button.hup.ask{width:auto;padding:0 13px;font-size:13px;background:#b8912f;border-color:#e6c875}
-header button#hnov{margin-left:auto;position:relative}header button#hnov+#hset{margin-left:6px}#hnov svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 8%}#hnov em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:linear-gradient(180deg,#f1d98a,#c9a23f);color:#1a1608;font:800 11px/18px system-ui;text-align:center;font-style:normal;box-shadow:0 0 0 2px #17161b}#hnov.ring{border-color:#e6c875;background:rgba(230,200,117,.22);color:#f1d98a}#hnov.ring svg{animation:campana 2.4s ease-in-out infinite}#hnov.ring em{animation:latido 1.6s ease-in-out infinite}@keyframes campana{0%,60%,100%{transform:rotate(0)}6%{transform:rotate(16deg)}12%{transform:rotate(-14deg)}18%{transform:rotate(10deg)}24%{transform:rotate(-8deg)}30%{transform:rotate(4deg)}36%{transform:rotate(0)}}@keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}@media (prefers-reduced-motion:reduce){#hnov.ring svg,#hnov.ring em{animation:none}}
+header button#hnov{margin-left:auto;position:relative}header button#hnov+#hset{margin-left:6px}#hnov svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 8%}#hnov em{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:linear-gradient(180deg,#f1d98a,#c9a23f);color:#1a1608;font:800 11px/18px system-ui;text-align:center;font-style:normal;box-shadow:0 0 0 2px #17161b}#hnov.ring{border-color:#e6c875;background:rgba(230,200,117,.22);color:#f1d98a}#hnov.ring svg{animation:campana 2.4s ease-in-out infinite}#hnov.ring em{animation:latido 1.6s ease-in-out infinite}@keyframes campana{0%,60%,100%{transform:rotate(0)}6%{transform:rotate(16deg)}12%{transform:rotate(-14deg)}18%{transform:rotate(10deg)}24%{transform:rotate(-8deg)}30%{transform:rotate(4deg)}36%{transform:rotate(0)}}@keyframes latido{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}@media (prefers-reduced-motion:reduce){#hnov.ring svg,#hnov.ring em{animation:none}}.bdrow{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:8px;margin:0 0 12px}.bdrow select,.bdrow input{margin:0;min-width:0}
 .nv{display:flex;flex-direction:column;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}.nv.un{border-color:#c9a23f;box-shadow:0 0 0 1px rgba(201,162,63,.35),0 8px 18px -12px rgba(120,90,10,.5)}.nv .nvm{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:0;background:transparent;border:0;box-shadow:none}.nv .nvm i{font-style:normal;font-size:22px;flex:none}.nv .nvm div{min-width:0;flex:1}.nv .nvm b{display:block}.nv .nvm small{display:block;color:var(--muted)}.nv .nva{display:flex;flex-wrap:wrap;gap:6px}.nv .nva button{flex:1 1 90px;padding:8px 6px;font-size:13px}.nv.un .nvm b::before{content:"● ";color:#c9a23f}
 [data-sgo],[data-cg],[data-cc],[data-bs]{cursor:pointer}.lk small::after,.lkr b::after{content:' ›';color:#b08a2c}.lkr{cursor:pointer}
 .late{display:inline-block;font-size:11px;font-weight:700;background:#fde8e8;color:#a31f1f;border:1px solid rgba(163,31,31,.25);border-radius:10px;padding:1px 8px;margin-left:4px;white-space:nowrap}.note.bad{background:#fde8e8;border-color:rgba(163,45,34,.3);color:#7a1f16}.cpr{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.cpr button{padding:7px 11px;font-size:13px}
@@ -34,6 +34,7 @@ header.in #hname{display:none}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
 .paysel{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 4px}.paysel label{display:flex;gap:6px;align-items:center;margin:0;font-weight:500}.paysel input{width:20px;height:20px;margin:0}
+.cmb{margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff}.cmb .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}.cmb .row span{text-align:right;min-width:0;overflow-wrap:anywhere}
 .nvtop{display:flex;justify-content:center;margin:0 0 10px}.nvtop button{width:min(100%,340px);min-height:40px;padding:8px 18px}
 .cname{font:700 20px Georgia,serif;margin:-6px 0 14px;padding:8px 12px;border-radius:12px;background:var(--gold-soft,rgba(184,148,45,.14));color:var(--ink)}.cname small{font:500 14px system-ui,sans-serif;opacity:.7}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7d6420;margin:24px 0 10px}
@@ -502,7 +503,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.5';
+const SERVER_NEED='2026-12-14.7';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -672,7 +673,9 @@ V.menu=()=>{
   app.insertAdjacentHTML('afterbegin',`<div class="note"><b>${age===null?'Aún no tienes copia de seguridad.':`Llevas ${age} días sin copia de seguridad.`}</b><div class="actions" style="margin:10px 0 0"><button class="gold wide" id="bnow">Hacer copia ahora</button></div></div>`);
   $('#bnow').onclick=async()=>{if(await makeBackup())render()};
  }
+ {const bl=bdList(7);if(bl.length)app.insertAdjacentHTML('afterbegin',`<div class="note" id="bdn"><b>🎂 Cumpleaños cerca</b>${bl.slice(0,4).map(({c,b})=>`<small style="display:block">${esc(c.name)} · ${bdWhen(b.days)}</small>`).join('')}<div class="actions" style="margin:10px 0 0"><button id="bdo">Ver cumpleaños</button></div></div>`),$('#bdo').onclick=()=>go('bday')}
  app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.to)});
+  syncCumples(false);
 };
 
 let invLim=80;
@@ -962,6 +965,27 @@ async function loadRevs(){
  }
  if(ch)save();
 }
+/* el cambio que pidió el cliente, ordenado, y cómo aplicarlo con un toque */
+const CAMBIO_T={pago:'💳 Cambiar el pago',articulo:'🛍️ Artículo',cantidad:'🔢 Cantidad',otro:'💬 Otro'};
+function cambioResumen(c){
+ if(!c)return '';
+ const li=[];
+ if(c.tipo==='pago')li.push(['Métodos de pago',c.metodos.join(', ')]);
+ else if(c.tipo==='cantidad')li.push(['Artículo',c.articulo],['Cantidad nueva',String(c.cantidad)]);
+ else if(c.tipo==='articulo'&&c.accion==='anadir')li.push(['Añadir','Artículo nuevo'],['Nombre',c.nombre],['Cantidad',String(c.cantidad)],...(c.especificaciones?[['Especificaciones',c.especificaciones]]:[]),...(c.enlace?[['Enlace',c.enlace]]:[]));
+ else if(c.tipo==='articulo')li.push(['Artículo',c.articulo],...(c.nombre?[['Nombre nuevo',c.nombre]]:[]),...(c.especificaciones?[['Especificaciones nuevas',c.especificaciones]]:[]),...(c.enlace?[['Enlace nuevo',c.enlace]]:[]));
+ else li.push(['Pide',c.texto]);
+ return `<div class="cmb"><b>${CAMBIO_T[c.tipo]||'Cambio'}${c.tipo==='articulo'?' · '+(c.accion==='anadir'?'añadir uno nuevo':'cambiar uno'):''}</b>${li.map(([k,v])=>`<div class="row"><small>${esc(k)}</small><span>${esc(v)}</span></div>`).join('')}</div>`;
+}
+/* aplica el cambio a la factura; devuelve un texto con lo que hizo o null si no pudo */
+function aplicarCambio(inv,c){
+ const find=a=>inv.items.find(it=>it.desc===a)||inv.items.find(it=>a&&(it.desc||'').indexOf(a)===0);
+ if(c.tipo==='pago'){inv.payMethods=c.metodos.slice();return 'Los métodos de pago quedaron como los pidió.'}
+ if(c.tipo==='cantidad'){const it=find(c.articulo);if(!it)return null;it.qty=String(c.cantidad);return 'Cantidad cambiada a '+c.cantidad+'.'}
+ if(c.tipo==='articulo'&&c.accion==='anadir'){inv.items.push({desc:[c.nombre,c.especificaciones].filter(Boolean).join(' - '),qty:String(c.cantidad||1),price:'',store:'Otra',link:c.enlace||''});return 'Artículo añadido: ponle el precio.'}
+ if(c.tipo==='articulo'){const it=find(c.articulo);if(!it)return null;const p=String(it.desc||'').split(' - '),name=c.nombre||p[0],det=c.especificaciones||p.slice(1).join(' - ');it.desc=[name,det].filter(Boolean).join(' - ');if(c.enlace)it.link=c.enlace;return 'Artículo actualizado.'}
+ return '';
+}
 function revPanel(inv){
  const x=revInfo(inv);if(!x)return '';
  const r=x.r,c=cli(inv);
@@ -970,7 +994,7 @@ function revPanel(inv){
  const body=x.k==='esp'?`<small>${who} aún no la ha revisado. Cuando responda te aviso en la campana.</small>`
   :x.k==='old'?`<small>Cambiaste artículos, precios o cantidades después de su respuesta. Se borró su aceptación y debe revisarla otra vez.</small>`
   :x.k==='ok'?`<small>${who} aceptó la factura${r?' el '+fdate(r.fecha.slice(0,10)):''}.</small>`
-  :x.k==='cam'?`${msg}<small>${who} pide cambios. Edítala (precios, artículos) y se le avisa que debe revisarla de nuevo.</small>`
+  :x.k==='cam'?`${r.cambio?cambioResumen(r.cambio)+(r.mensaje&&/ Nota: /.test(r.mensaje)?`<p class="note" style="margin:8px 0">${esc(r.mensaje.split(' Nota: ')[1])}</p>`:''):msg}${r.cambio?(r.aplicada?'<small>✔ Ya lo aplicaste.</small>':`<div class="actions"><button class="gold wide" id="rvap">${r.cambio.tipo==='otro'?'Marcar como atendido':'Aplicar este cambio'}</button></div>`):''}<small>${who} pide cambios. ${r.cambio&&r.cambio.tipo!=='otro'&&!r.aplicada?'Aplícalo con un toque, revisa precios y guarda: se le avisa que debe revisarla de nuevo.':'Edítala (precios, artículos) y se le avisa que debe revisarla de nuevo.'}</small>`
   :`${msg}<small>${who} rechazó la factura.${inv.cancelled?' El pedido se canceló solo.':inv.revAlert?' No se canceló solo porque ya hay pagos o compra: decide tú.':''}</small>`;
  const reply=r&&r.estado!=='aceptada'&&x.k!=='old'?`<div id="rvr"><label for="rvt">Tu respuesta al cliente (opcional)</label><textarea id="rvt" maxlength="300" placeholder="Ej.: Listo, ya corregí el precio">${esc(r.resp||'')}</textarea><div class="actions"><button id="rvs">Guardar respuesta</button><button id="rvw2">Responder por WhatsApp</button></div></div>`:'';
  return `<div class="card" style="margin:10px 0"><b>Revisión del cliente · ${x.t}</b>${body}${reply}</div>`;
@@ -978,6 +1002,13 @@ function revPanel(inv){
 function revBind(inv){
  const x=revInfo(inv);if(!x||!x.r)return;
  const r=x.r;
+ if($('#rvap'))$('#rvap').onclick=async()=>{
+  const m=aplicarCambio(inv,r.cambio);
+  if(m===null)return toast('No encontré ese artículo en la factura. Edítala a mano.');
+  try{await reqCall('/api/dueno/revision',{id:r.id,visto:true,aplicada:true});r.aplicada=true}catch(e){}
+  save();toast(m||'Marcado como atendido.');
+  if(r.cambio.tipo==='articulo'&&r.cambio.accion==='anadir'||r.cambio.tipo==='cantidad'||r.cambio.tipo==='articulo'){go('edit',inv.id)}else go('inv',inv.id)
+ };
  if(!r.visto)reqCall('/api/dueno/revision',{id:r.id,visto:true}).then(()=>{r.visto=true;novScan()}).catch(()=>{});
  if($('#rvs'))$('#rvs').onclick=async()=>{try{await reqCall('/api/dueno/revision',{id:r.id,visto:true,resp:$('#rvt').value.trim()});r.resp=$('#rvt').value.trim();toast('Respuesta guardada: el cliente la verá.')}catch(e){toast(e.message)}};
  if($('#rvw2'))$('#rvw2').onclick=()=>{const t=$('#rvt').value.trim()||`Hola ${cli(inv).name.split(' ')[0]}, vi tu respuesta sobre la factura ${inv.number}.`;openWa(cli(inv).phone,t)};
@@ -1015,7 +1046,7 @@ async function aplicarRemesas(suc,d){
  for(const id of marcar){try{await reqCall('/api/dueno/cobro-aplicado',{id})}catch(e){}}
  return {nr,nc};
 }
-const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true)}catch(e){}};
+const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true)}catch(e){}};
 async function reqCall(path,body){
  const p=portal();
  let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
@@ -1105,9 +1136,10 @@ async function syncBranchClients(force){
   for(const x of d.clientes){
    ids.add(x.id);
    const br={id:x.sucursal,name:x.sucursalNombre||''},c=db.clients.find(k=>k.id===x.id);
-   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',branch:br});changed=true}
+   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',branch:br});changed=true}
    else if(c.branch&&(c.name!==x.nombre||c.phone!==x.telefono||c.branch.id!==br.id||c.branch.name!==br.name)){c.name=x.nombre;c.phone=x.telefono;c.branch=br;changed=true}
   }
+  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&(c.birthday||'')!==(x.cumple||'')){c.birthday=x.cumple||'';changed=true}}
   const before=db.clients.length;
   db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
   if(db.clients.length!==before)changed=true;
@@ -1137,6 +1169,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v65',titulo:'v65 · Cambios guiados y cumpleaños',det:'Cuando un cliente pide cambios en una factura, ahora los indica con un formulario (método de pago, cantidad, artículo o nota) y tú los aplicas con un toque en "Aplicar este cambio". Además puedes anotar el cumpleaños de cada cliente en su ficha (los de las sucursales los ponen ellas o el propio cliente): te aviso 7 días antes, un día antes y el mismo día, y en Clientes > Cumpleaños los felicitas por WhatsApp. Además, en las peticiones de anulación de una sucursal ahora puedes "Ver factura" o "Eliminar y avisar" con un toque.'},
  {id:'app:v64',titulo:'v64 · El cliente elige cómo pagar y cargos en pesos',det:'Al pedir, el cliente marca uno o varios métodos de pago y ve la información de su sucursal. Verás "Cómo piensa pagar" en cada solicitud, la factura trae esos métodos marcados (puedes cambiarlos en el editor) y solo muestra las cuentas elegidas. Las sucursales ahora ponen % de cargo en Efectivo CUP y Tarjeta CUP y la factura lo desglosa como línea aparte.'},
  {id:'app:v63',titulo:'v63 · Aviso sin conexión, borrar clientes de sucursal y lenguaje neutro',det:'Si te quedas sin internet aparece una franja "Sin conexión" con botón Reconectar y la app sigue mostrando lo último guardado (sin conexión solo se lee). Ahora puedes eliminar a un cliente de una sucursal indicando el motivo (la sucursal recibe un aviso), y al eliminar una sucursal con clientes eliges: pasarlos a otra sucursal, quedártelos tú o eliminarlos. Textos en lenguaje neutro y enlace de acceso con ?s= para cada sucursal.'},
  {id:'app:v62',titulo:'v62 · Novedades más simples y nombre en la ficha',det:'En Novedades, al marcar una como leída pasa sola a "Archivo (Leídas)"; ya no hay botón Archivar, solo Marcar como leída y Eliminar, más "Marcar todas como leídas". En la ficha del cliente, su nombre aparece justo debajo del título.'},
@@ -1147,6 +1180,43 @@ const APP_NEWS=[
  {id:'app:v57',titulo:'v57 · Ajustes de sucursales y pendientes',det:'Responsable de cada sucursal (nombre en su encabezado), "Pendientes de hoy" con secciones plegables, cliente puede elegir sucursal, cobro automático en facturas y texto de factura sin cortes.'},
  {id:'app:v56',titulo:'v56 · Peticiones de anulación',det:'La sucursal puede pedirte anular una factura de pedido; la ves en la campana y en su ficha.'}
 ];
+/* cumpleaños de clientes: 'MM-DD' o 'AAAA-MM-DD' (año opcional) */
+const BD_MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const bdParse=v=>{const m=/^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(v||'');return m?{y:m[1]?+m[1]:0,m:+m[2],d:+m[3]}:null};
+function bdDays(v,now=new Date()){
+ const p=bdParse(v);if(!p)return null;
+ const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());let yr=t0.getFullYear();
+ const mk=y=>new Date(y,p.m-1,p.m===2&&p.d===29&&!(y%4===0&&(y%100!==0||y%400===0))?28:p.d);
+ let n=mk(yr);if(n<t0)n=mk(++yr);
+ return {days:Math.round((n-t0)/864e5),age:p.y?yr-p.y:null,year:yr};
+}
+const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de '+p.y:''):''};
+const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
+const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
+let bdAt=0;
+async function syncCumples(force){
+ const p=portal();
+ if(!p.server||!p.key||navigator.onLine===false)return;
+ if(!force&&Date.now()-bdAt<60000)return;
+ try{
+  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();let ch=false;
+  for(const x of d.cumples){const c=db.clients.find(k=>k.id===x.id);if(c&&c.birthday!==x.cumple){c.birthday=x.cumple;ch=true}}
+  if(ch){save();if(view[0]==='bday'||view[0]==='menu')render()}
+ }catch(e){}
+}
+const bdPicker=v=>{const p=bdParse(v)||{};return `<div class="bdrow"><select id="bdd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option ${p.d===i+1?'selected':''}>${i+1}</option>`).join('')}</select><select id="bdm" aria-label="Mes"><option value="">Mes</option>${BD_MES.map((m,i)=>`<option value="${i+1}" ${p.m===i+1?'selected':''}>${m}</option>`).join('')}</select><input id="bdy" inputmode="numeric" maxlength="4" placeholder="Año (opcional)" aria-label="Año" value="${p.y||''}"></div>`};
+const bdRead=()=>{const d=$('#bdd').value,m=$('#bdm').value,y=$('#bdy').value.trim();if(!d&&!m&&!y)return '';if(!d||!m)return null;if(y&&!/^\d{4}$/.test(y))return null;return (y?y+'-':'')+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+const bdWish=c=>`¡Feliz cumpleaños, ${callName(c).split(' ')[0]}! 🎂 De parte de todos en ${db.s.name} te deseamos un día lleno de alegría.`;
+V.bday=()=>{
+ const l=bdList(31);
+ app.innerHTML=`<h2>Cumpleaños</h2><p class="muted">Clientes que cumplen años en los próximos 30 días.</p>
+ ${l.map(({c,b},i)=>`<div class="line"><b>${esc(c.name)}</b><small style="display:block">${b.days===0?'¡Hoy!':esc(bdText(c.birthday).replace(/ de \d{4}$/,''))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small><div class="actions"><button data-bw="${i}">Felicitar por WhatsApp</button><button data-bc="${esc(c.id)}">Ver ficha</button></div></div>`).join('')||'<div class="line">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños en la ficha de cada cliente.</div>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ app.querySelectorAll('[data-bw]').forEach(b=>b.onclick=()=>{const c=l[+b.dataset.bw].c;openWa(c.phone,bdWish(c))});
+ app.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{backTo=['bday'];go('client',b.dataset.bc)});
+ $('#back').onclick=back;
+ syncCumples(false);
+};
 function novScan(){
  const first=!read(NOVK);
  const want=[];
@@ -1167,9 +1237,10 @@ function novScan(){
  else for(const c of nc)add({id:'cli:'+c.id,t:'cli',titulo:'Cliente nuevo: '+c.name,det:'De '+(c.branch.name||'una sucursal'),go:['client',c.id]});
  for(const i of db.invoices){if(i.cancelled||isTestInv(i)||status(i)!=='Vencida')continue;const id='ven:'+i.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ven',titulo:'Factura vencida '+i.number,det:client(i.clientId).name+' · debe '+usd(calc(i).due),go:['inv',i.id]})}
  for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
+ for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1318,6 +1389,14 @@ V.branches=async()=>{
  $('#lns').onclick=()=>{const q=portal(),link=webAddress($('#sl').value)||q.sucLink;if(!link)return toast('Primero escribe el enlace de la app de las sucursales.');setPortal({sucLink:link});linkList($('#lnsl'),sucs.map(x=>({id:x.id,name:x.nombre,phone:x.telefono,text:linkMsgSuc(x,link,q.link)})),'suc|'+link)};
 };
 let brSt={},lstOpen=false;
+/* petición de anulación: busca la factura aquí y ofrece revisarla o eliminarla directo */
+const petInv=(p,x)=>{const l=db.invoices.filter(i=>i.number===p.numero);return l.find(i=>{const c=client(i.clientId);return c&&c.branch&&c.branch.id===x.id})||(l.length===1?l[0]:null)};
+const petClean=i=>!(i.payments||[]).length&&!db.invoices.some(o=>o.orderId===i.id)&&!ledger().some(e=>e.src.inv===i||e.src.o===i);
+function petActs(p,x){
+ const i=petInv(p,x),id=esc(p.id);
+ if(!i)return `<small style="display:block;margin-top:6px">Ya no encuentro esa factura en tu app: probablemente ya la eliminaste.</small><div class="actions"><button class="gold" data-pd="${id}">Avisar que ya está eliminada</button><button data-px="${id}">Rechazar</button></div>`;
+ return `<div class="actions"><button data-pv="${esc(i.id)}">Ver factura</button>${petClean(i)?`<button class="del" data-pe="${id}" data-pi="${esc(i.id)}">Eliminar y avisar</button>`:`<button class="gold" data-pd="${id}">${i.cancelled?'Avisar: ya está anulada':'Ya la anulé'}</button>`}<button data-px="${id}">Rechazar</button></div>${petClean(i)?'':'<small style="display:block;margin-top:6px">Tiene pagos o un envío ligado: revísala primero con "Ver factura" para decidir qué pasa con el dinero.</small>'}`;
+}
 V.branch=id=>{
  const x=id?sucs.find(k=>k.id===id):null;
  if(id&&!x)return swap('branches');
@@ -1326,7 +1405,7 @@ V.branch=id=>{
  const pin=sucPin&&sucPin.id===(id||'')?sucPin:null;
  app.innerHTML=`<h2>${x?esc(x.nombre):'Nueva sucursal'}</h2>
  ${pin?`<div class="line"><b>PIN de acceso de la sucursal (se muestra solo ahora)</b><p style="font:700 30px ui-monospace,monospace;letter-spacing:.2em;text-align:center;user-select:all">${esc(pin.pin)}</p><div class="actions"><button class="gold wide" id="spw">Enviarle su acceso por WhatsApp</button></div></div>`:''}
- ${x&&(x.peticiones||[]).length?`<div class="line" id="pets"><b>Peticiones de anulación</b><small style="display:block;margin:4px 0 8px">Busca la factura en Facturas por su número, anúlala o elimínala allí y marca la petición. Eliminarla en tu app no cambia el saldo de la sucursal.</small>${x.peticiones.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><b>Factura ${esc(p.numero)}${p.cliente?' · '+esc(p.cliente):''}</b><small style="display:block">${esc(fdate(p.fecha))} · "${esc(p.motivo)}"</small><input data-pr="${esc(p.id)}" maxlength="200" placeholder="Respuesta para la sucursal (opcional)" aria-label="Respuesta"><div class="actions"><button class="gold" data-pd="${esc(p.id)}">Ya la anulé</button><button data-px="${esc(p.id)}">Rechazar</button></div></div>`).join('')}</div>`:''}
+ ${x&&(x.peticiones||[]).length?`<div class="line" id="pets"><b>Peticiones de anulación</b><small style="display:block;margin:4px 0 8px">Elige qué hacer con cada factura. Eliminarla en tu app no cambia el saldo de la sucursal.</small>${x.peticiones.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><b>Factura ${esc(p.numero)}${p.cliente?' · '+esc(p.cliente):''}</b><small style="display:block">${esc(fdate(p.fecha))} · "${esc(p.motivo)}"</small><input data-pr="${esc(p.id)}" maxlength="200" placeholder="Respuesta para la sucursal (opcional)" aria-label="Respuesta">${petActs(p,x)}</div>`).join('')}</div>`:''}
  ${x?bd('bc','Cuenta con esta sucursal','<div id="cta" class="line"><p class="muted">Cargando…</p></div>'):''}
  ${bd('bd','Datos y marca',`
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Nombre de la sucursal">
@@ -1467,6 +1546,13 @@ V.branch=id=>{
   }catch(e){$('#bs').disabled=false;$('#bmsg').innerHTML=`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`}
  };
  $('#bs').onclick=()=>save_(false);
+ app.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{backTo=['branch',x.id];go('inv',b.dataset.pv)});
+ app.querySelectorAll('[data-pe]').forEach(b=>b.onclick=ev=>sure(ev.target,async()=>{
+  const p=(x.peticiones||[]).find(k=>k.id===b.dataset.pe),inv=db.invoices.find(k=>k.id===b.dataset.pi),r=app.querySelector(`[data-pr="${b.dataset.pe}"]`);
+  if(!p||!inv||!petClean(inv))return toast('Esa factura cambió. Revísala con "Ver factura".');
+  try{await reqCall('/api/dueno/peticion',{id:p.id,estado:'hecha',respuesta:r?r.value:''})}catch(e){return toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}
+  db.invoices.splice(db.invoices.indexOf(inv),1);save();toast('Factura eliminada y sucursal avisada.');await loadSucs();go('branch',x.id);
+ }));
  app.querySelectorAll('[data-pd],[data-px]').forEach(b=>b.onclick=async()=>{const id=b.dataset.pd||b.dataset.px,r=app.querySelector(`[data-pr="${id}"]`);b.disabled=true;try{await reqCall('/api/dueno/peticion',{id,estado:b.dataset.pd?'hecha':'rechazada',respuesta:r?r.value:''});toast('Respuesta enviada a la sucursal.');await loadSucs();go('branch',x.id)}catch(e){b.disabled=false;toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}});
  if(x){
   $('#bnp').onclick=()=>{
@@ -2277,7 +2363,7 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button>
+ app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="bdb">🎂 Cumpleaños${bdList(30).length?' ('+bdList(30).length+' este mes)':''}</button>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -2292,6 +2378,7 @@ V.clients=()=>{
  found();
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{clientOpen=clientOpen===b.dataset.a?'':b.dataset.a;render()});
  $('#new').onclick=()=>{backTo=['clients'];go('client')};
+ $('#bdb').onclick=()=>{backTo=['clients'];go('bday')};
  app.querySelectorAll('.item').forEach(b=>b.onclick=()=>{backTo=['clients'];go('client',b.dataset.id)});
 };
 /* ---- App de clientes: envío de lo que cada cliente puede ver (nunca costos ni ganancias) ---- */
@@ -2565,6 +2652,7 @@ V.client=id=>{
  <label for="p">Teléfono</label><input id="p" type="tel" value="${esc(c.phone)}" ${c.branch?'readonly':''}>
  <label for="a">Dirección</label><textarea id="a" rows="2">${esc(c.address)}</textarea>
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
+ <label>Cumpleaños (opcional)</label>${bdPicker(c.birthday)}
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
  <div id="vipbox"><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
 `,!id)}
@@ -2593,11 +2681,12 @@ V.client=id=>{
  $('#vip').onchange=e=>$('#vipbox').hidden=!e.target.checked;
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
-  const data={...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim()};
+  const bd=bdRead();if(bd===null)return toast('Revisa el cumpleaños: elige día y mes, y el año con 4 números.');
+  const data={...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
-  if(save()){if(backTo[0]==='edit'&&draft)draft.clientId=data.id;back()}
+  if(save()){if(backTo[0]==='edit'&&draft)draft.clientId=data.id;if(bd!==(c.birthday||'')&&portal().server&&portal().key)reqCall('/api/dueno/cumple',{id:data.id,cumple:bd}).catch(()=>{});back()}
  };
  if(id&&$('#rm'))$('#rm').onclick=e=>{
   const invs=db.invoices.filter(i=>i.clientId===id),exps=db.expenses.filter(x=>x.clientId===id),fnd=db.fund.filter(f=>f.clientId===id);
@@ -3367,7 +3456,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v64';
+const APP_VER='v65';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
