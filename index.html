@@ -178,6 +178,11 @@ nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);b
 #netbar button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.5);border-radius:14px;padding:3px 12px;font:600 12px system-ui,sans-serif;min-height:28px;width:auto;flex:none;box-shadow:none}
 header.hasnet{flex-wrap:wrap}
 
+.invtop{flex:none;display:grid;gap:8px;justify-items:end;text-align:right}.invtop button{width:auto;margin:0;min-height:44px;padding:8px 16px}
+.pvmod{position:fixed;inset:0;z-index:60;background:rgba(10,9,12,.82);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}.pvbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;color:#fff}.pvbar button{width:auto;margin:0;min-height:44px}.pvbody{flex:1;overflow:auto;padding:0 12px calc(20px + env(safe-area-inset-bottom,0px));touch-action:pan-x pan-y pinch-zoom}.pvbody img{display:block;width:100%;max-width:760px;margin:0 auto;border-radius:12px}body.pvopen{overflow:hidden}
+/* editor de facturas por pasos */
+.stepper{display:flex;gap:6px;list-style:none;margin:4px 0 12px;padding:0}.stepper li{flex:1}.stepper button{width:100%;min-height:44px;margin:0;padding:6px 4px;font-size:13px;font-weight:600;color:var(--muted);background:rgba(0,0,0,.05);box-shadow:none;border:0;border-radius:12px}.stepper li.now button{background:var(--gold-soft);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--gold)}.stepper li.done button{color:var(--ok)}
+.stp[hidden]{display:none}.stepbar{position:sticky;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:5;display:flex;gap:10px;margin-top:14px;padding:10px;border-radius:18px;background:var(--glass);box-shadow:0 0 0 1px var(--line),0 8px 24px -10px rgba(0,0,0,.35);backdrop-filter:blur(8px)}.stepbar>*{flex:1;margin:0}.stepbar>[hidden]{display:none}.stepbar #sbk{background:var(--glass);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
 /* jerarquía de botones: uno principal por pantalla; los demás, suaves; casillas con área táctil de 44 px */
 main .btn:not(.pri):not(.gold):not(.del),main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot),.actions>button:not(.pri):not(.gold):not(.del){background:transparent;box-shadow:none;border:1.5px solid rgba(22,21,26,.18)}
 main .btn:not(.pri):not(.gold):not(.del):active,main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot):active,.actions>button:not(.pri):not(.gold):not(.del):active{transform:scale(.985);box-shadow:none}
@@ -517,7 +522,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.9';
+const SERVER_NEED='2026-12-15.1';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -785,14 +790,17 @@ V.shipedit=({orderId,id})=>{
  const key='ship:'+(id||orderId);
  if(!draft||draft._for!==key){
   draft=old?JSON.parse(JSON.stringify(old)):{kind:'envio',orderId,clientId:order.clientId,date:today(),dueDate:'',method:svc0,svcName:SVC_NAME[svc0],agencyId:ag0,weight:'',priceLb:price(svc0),costLb:agCostFor(ag0,svc0),delivery:false,deliveryFeeCup:db.s.deliveryCup,deliveryCostCup:'',discount:'',rate:db.s.rate,note:'',showAccounts:true,items:[],payments:[]};
-  draft._for=key;
+  draft._for=key;edStep=1;
+  if(!old)draft.payMethods=((order&&order.payMethods)||[]).slice();
   /* convierte a CUP el Delivery de facturas antiguas */
   for(const k of ['deliveryFee','deliveryCost'])if(draft[k+'Cup']===undefined){draft[k+'Cup']=num(draft[k])?String(Math.round(num(draft[k])*num(draft.rate))):'';delete draft[k]}
   draft.arrived=(order&&order.order&&order.order.arrived)||today();
  }
- const d=draft;
+ const d=draft,cc=db.clients.find(x=>x.id===(order?order.clientId:old.clientId));
  const f=(k,label,type='text')=>`<div><label for="${k}">${label}</label><input id="${k}" data-k="${k}" type="${type}" ${type==='text'?'inputmode="decimal"':''} value="${esc(d[k])}"></div>`;
  app.innerHTML=`<h2>${old?'Editar '+esc(old.number):'Factura de Envío'}</h2>
+ ${stepHead(['Paquete','Cargos','Pago'])}
+ <section class="stp" data-s="1">
  <p>${esc(c.name)}${c.vip?' (VIP)':''}${order?`, pedido ${esc(order.number)} del ${fdate(order.date)}`:''}</p>
  ${c&&c.nick?`<label><input type="checkbox" id="un" ${(d.useNick??c.useNick)?'checked':''}>Usar su apodo (${esc(c.nick)}) en la factura</label>`:''}
  <div class="row">${f('date','Fecha','date')}${f('arrived','Recibido el','date')}</div>
@@ -801,14 +809,20 @@ V.shipedit=({orderId,id})=>{
  <p class="note" id="agnote" hidden></p>
  ${f('weight','Peso del paquete (lb)')}
  <div class="row">${f('priceLb','Cobras por lb (USD)')}${f('costLb','Agencia cobra por lb')}</div>
+ </section><section class="stp" data-s="2">
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
  <div class="row" id="dvbox"><div>${f('deliveryFeeCup','Tarifa al cliente (CUP)')}<small class="eq" id="eqf"></small></div><div>${f('deliveryCostCup','Pagas al mensajero (CUP)')}<small class="eq" id="eqc"></small></div></div>
  <div class="row">${f('discount','Descuento o cupón')}${f('rate','Tasa CUP por USD')}</div>
  ${f('dueDate','Vence (opcional)','date')}
+ </section><section class="stp" data-s="3">
+ ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??!old)?'checked':''}>Que el cliente la acepte, rechace o pida cambios (y diga cómo pagará)</label>`:''}
  <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
  <label><input type="checkbox" id="sa" ${d.showAccounts?'checked':''}>Incluir mis datos de pago en la factura</label>
+ <label>Métodos de pago que muestra la factura <small>(si no marcas ninguno se muestran todos; el cliente podrá elegir al aceptar)</small></label>
+ <div class="paysel">${PAYSEL.map(m=>`<label><input type="checkbox" data-pm="${m}" ${(d.payMethods||[]).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
+ </section>
  <div class="sum" id="sum"></div>
- <div class="actions"><button id="cancel">Volver</button><button class="pri" id="ok">Guardar factura</button></div>`;
+ ${stepBar()}`;
  const sum=()=>{
   const t=calc(d),m=money(d),n=days(order&&order.date,d.arrived);
   $('#delay').textContent=n===null?'Sin fecha de recibido.':n<0?'La fecha de recibido es anterior al pedido.':`El pedido demoró ${dayText(n)}.`;
@@ -826,7 +840,8 @@ V.shipedit=({orderId,id})=>{
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
  app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
- $('#cancel').onclick=()=>{draft=null;back()};
+ if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
+ stepsRun(3,null,()=>{draft=null;back()});
  $('#ok').onclick=()=>{
   if(!num(d.weight))return toast('Escribe el peso del paquete.');
   if(!/^\d*([.,]\d{0,2})?$/.test(String(d.weight).trim()))return toast('El peso admite hasta dos decimales, por ejemplo 3.25.');
@@ -835,6 +850,8 @@ V.shipedit=({orderId,id})=>{
   if(!num(d.rate))return toast('Escribe la tasa de cambio de hoy.');
   if(old&&calc(d).total<calc(d).paid)return toast('El total no puede ser menor que lo ya pagado.');
   const inv={...d};delete inv._for;delete inv.arrived;
+  if(!old&&inv.review===undefined&&cc&&(cc.portal||cc.branch))inv.review=true;
+  if(inv.review&&!(cc&&(cc.portal||cc.branch)))inv.review=false;
   inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};
   inv.useNick=d.useNick??!!(c.useNick&&c.nick);
   if(order){
@@ -852,12 +869,23 @@ V.shipedit=({orderId,id})=>{
  };
 };
 
-let draft=null,previewUrl='';
+let draft=null,previewUrl='',edStep=1;
+/* pasos del editor de facturas: muestra una sección a la vez; los datos viven en 'draft', así que no se pierde nada al moverse */
+const stepHead=names=>`<ol class="stepper" aria-label="Pasos">${names.map((t,i)=>`<li><button type="button" data-gs="${i+1}">${i+1} · ${t}</button></li>`).join('')}</ol>`;
+const stepBar=()=>`<div class="stepbar"><button id="sbk">Atrás</button><button class="pri" id="nx">Siguiente</button><button class="pri" id="ok" hidden>Guardar factura</button></div>`;
+function stepsRun(total,check,cancel){
+ const show=()=>{app.querySelectorAll('.stp').forEach(x=>x.hidden=+x.dataset.s!==edStep);app.querySelectorAll('[data-gs]').forEach(b=>{const n=+b.dataset.gs;b.parentNode.className=n<edStep?'done':n===edStep?'now':'';b.setAttribute('aria-current',n===edStep?'step':'false')});$('#sbk').textContent=edStep>1?'Atrás':'Cancelar';$('#nx').hidden=edStep>=total;$('#ok').hidden=edStep<total;window.scrollTo(0,0)};
+ const to=n=>{if(n>edStep&&check){const e=check(edStep);if(e)return toast(e)}edStep=Math.max(1,Math.min(total,n));show()};
+ app.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>to(+b.dataset.gs));
+ $('#nx').onclick=()=>to(edStep+1);
+ $('#sbk').onclick=()=>edStep>1?to(edStep-1):cancel();
+ show();
+}
 V.edit=id=>{
  const old=db.invoices.find(i=>i.id===id);
  if(!draft||draft._for!==(id||'new')){
   draft=old?JSON.parse(JSON.stringify(old)):{kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:'',items:[{desc:'',qty:'1',price:''}],discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''}};
-  draft._for=id||'new';
+  draft._for=id||'new';edStep=old?2:1;
  }
  const d=draft;
  const cc=db.clients.find(x=>x.id===d.clientId);
@@ -865,11 +893,14 @@ V.edit=id=>{
  const dec='inputmode="decimal"';
  app.innerHTML=`
  <h2>${old?'Editar '+esc(old.number):'Factura de Pedido'}</h2>
+ ${stepHead(['Cliente','Artículos','Cargos','Pago'])}
+ <section class="stp" data-s="1">
  <label for="cl">Cliente</label>
  <div class="row"><select id="cl" style="flex:3"><option value="">Elegir cliente</option>${db.clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="addc">Nuevo</button></div>
  ${cc&&cc.nick?`<label><input type="checkbox" id="un" ${(d.useNick??cc.useNick)?'checked':''}>Usar su apodo (${esc(cc.nick)}) en la factura</label>`:''}
  ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??true)?'checked':''}>Que el cliente la acepte, rechace o pida cambios</label>`:''}
  <div class="row">${field('date','Fecha','date')}${field('dueDate','Vence (opcional)','date')}</div>
+ </section><section class="stp" data-s="2">
  <h3>Artículos</h3>
  <div id="items">${d.items.map((it,n)=>`<div class="line" data-n="${n}">
   <input data-i="desc" aria-label="Artículo" placeholder="Artículo" value="${esc(it.desc)}">
@@ -887,18 +918,21 @@ V.edit=id=>{
   </div></div>`).join('')}</div>
  <button id="addi">+ Añadir artículo</button>
  <div id="fees"></div>
+ </section><section class="stp" data-s="3">
  <h3>Cargos y descuento (USD)</h3>
  <label for="tax">Taxes (0.50 hasta 5 USD, 10 % por encima)</label>
  <div class="row"><input id="tax" inputmode="decimal" value="${esc(d.taxManual?d.tax:'')}"><button id="auto" style="flex:0 0 auto">Automático</button></div>
  <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
  ${field('rate','Tasa de cambio (CUP por 1 USD)','text',dec)}
  ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
+ </section><section class="stp" data-s="4">
  <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
  <label><input type="checkbox" id="sa" ${d.showAccounts?'checked':''}>Incluir mis datos de pago en la factura</label>
  <label>Métodos de pago que muestra la factura <small>(los que eligió el cliente; si no marcas ninguno se muestran todos)</small></label>
  <div class="paysel">${PAYSEL.map(m=>`<label><input type="checkbox" data-pm="${m}" ${(d.payMethods||[]).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
+ </section>
  <div class="sum" id="sum"></div>
- <div class="actions"><button id="cancel">Volver</button><button class="pri" id="ok">Guardar factura</button></div>`;
+ ${stepBar()}`;
  const sum=()=>{const t=calc(d);if(!d.taxManual)$('#tax').value=(t.tax/100).toFixed(2);$('#sum').innerHTML=`<div><span>Subtotal</span><span>${usd(t.sub)}</span></div><div><span>Taxes${d.taxManual?' (ajustado)':''}</span><span>${usd(t.tax)}</span></div>${t.fees.map(f=>`<div><span>${f.label}</span><span>${usd(f.cents)}</span></div>`).join('')}<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cup(t.total,d.rate)}</span></div>`:''}`};
  sum();
  if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
@@ -938,7 +972,7 @@ V.edit=id=>{
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
  app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
  $('#addc').onclick=()=>{backTo=view.slice();go('client')};
- $('#cancel').onclick=()=>{draft=null;back()};
+ stepsRun(4,n=>n===1&&!d.clientId?'Elige el cliente.':'',()=>{draft=null;back()});
  $('#ok').onclick=()=>{
   const items=d.items.filter(i=>i.desc.trim()||num(i.price));
   if(!d.clientId)return toast('Elige un cliente.');
@@ -971,7 +1005,7 @@ let revs=new Map();
 const revOf=i=>revs.get(i.clientId+'|'+i.number);
 /* estado de la revisión del cliente: null = no aplica */
 function revInfo(i){
- if(!i.review||isShip(i)||i.cancelled&&!revOf(i))return null;
+ if(!i.review||i.cancelled&&!revOf(i))return null;
  const r=revOf(i);if(!r)return {k:'esp',t:'⏳ Sin revisar'};
  if(r.ver!==curVer(i))return {k:'old',t:'🔄 Cambió: que la revise otra vez',r};
  return r.estado==='aceptada'?{k:'ok',t:'✅ Aceptada',r}:r.estado==='cambios'?{k:'cam',t:'✏️ Pide cambios',r}:{k:'rej',t:'⛔ Rechazada',r};
@@ -980,10 +1014,18 @@ async function loadRevs(){
  const d=await reqCall('/api/dueno/revisiones');
  revs=new Map((d.revisiones||[]).map(r=>[r.cliente+'|'+r.numero,r]));
  let ch=false;
+ /* envío aceptado: el cliente dice cómo pagará y la factura muestra solo esos métodos */
+ for(const r of revs.values()){
+  if(r.estado!=='aceptada'||!(r.metodos||[]).length)continue;
+  const iv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);
+  if(iv&&isShip(iv)&&r.ver===curVer(iv)&&iv.payFromRev!==r.id){iv.payMethods=r.metodos.slice();iv.payFromRev=r.id;ch=true}
+ }
  for(const r of revs.values()){
   if(r.estado!=='rechazada'||r.aplicada)continue;
   const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);
   if(!inv||inv.cancelled||r.ver!==curVer(inv))continue;
+  /* factura de envío rechazada: no se cancela nada solo, decide el dueño */
+  if(isShip(inv)){if(!inv.revAlert){inv.revAlert=true;ch=true}continue}
   /* rechazo: se cancela el pedido solo, salvo que ya haya pagos o compra */
   if((inv.payments||[]).length||stepOf(inv)>=1){inv.revAlert=true;ch=true;continue}
   inv.cancelled=true;inv.revNote='Rechazada por el cliente'+(r.mensaje?': «'+String(r.mensaje).slice(0,120)+'»':'');ch=true;
@@ -1019,9 +1061,9 @@ function revPanel(inv){
  const who=esc(c.name);
  const body=x.k==='esp'?`<small>${who} aún no la ha revisado. Cuando responda te aviso en la campana.</small>`
   :x.k==='old'?`<small>Cambiaste artículos, precios o cantidades después de su respuesta. Se borró su aceptación y debe revisarla otra vez.</small>`
-  :x.k==='ok'?`<small>${who} aceptó la factura${r?' el '+fdate(r.fecha.slice(0,10)):''}.</small>`
+  :x.k==='ok'?`<small>${who} aceptó la factura${r?' el '+fdate(r.fecha.slice(0,10)):''}.${r&&r.metodos&&r.metodos.length?' Pagará con: '+esc(r.metodos.join(', '))+'.':''}</small>`
   :x.k==='cam'?`${r.cambio?cambioResumen(r.cambio)+(r.mensaje&&/ Nota: /.test(r.mensaje)?`<p class="note" style="margin:8px 0">${esc(r.mensaje.split(' Nota: ')[1])}</p>`:''):msg}${r.cambio?(r.aplicada?'<small>✔ Ya lo aplicaste.</small>':`<div class="actions"><button class="gold wide" id="rvap">${r.cambio.tipo==='otro'?'Marcar como atendido':'Aplicar este cambio'}</button></div>`):''}<small>${who} pide cambios. ${r.cambio&&r.cambio.tipo!=='otro'&&!r.aplicada?'Aplícalo con un toque, revisa precios y guarda: se le avisa que debe revisarla de nuevo.':'Edítala (precios, artículos) y se le avisa que debe revisarla de nuevo.'}</small>`
-  :`${msg}<small>${who} rechazó la factura.${inv.cancelled?' El pedido se canceló solo.':inv.revAlert?' No se canceló solo porque ya hay pagos o compra: decide tú.':''}</small>`;
+  :`${msg}<small>${who} rechazó la factura.${isShip(inv)?' Es una factura de envío: no se canceló nada solo, habla con el cliente.':''}${inv.cancelled?' El pedido se canceló solo.':inv.revAlert?' No se canceló solo porque ya hay pagos o compra: decide tú.':''}</small>`;
  const reply=r&&r.estado!=='aceptada'&&x.k!=='old'?`<div id="rvr"><label for="rvt">Tu respuesta al cliente (opcional)</label><textarea id="rvt" maxlength="300" placeholder="Ej.: Listo, ya corregí el precio">${esc(r.resp||'')}</textarea><div class="actions"><button id="rvs">Guardar respuesta</button><button id="rvw2">Responder por WhatsApp</button></div></div>`:'';
  return `<div class="card" style="margin:10px 0"><b>Revisión del cliente · ${x.t}</b>${body}${reply}</div>`;
 }
@@ -1197,6 +1239,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v71',titulo:'v71 · Facturas por pasos y envío con confirmación',det:'Crear una factura ahora es por pasos. La vista previa es un botón arriba a la derecha. La factura de envío también la puede aceptar, pedir cambios o rechazar el cliente, y elige cómo pagará.'},
  {id:'app:v70',titulo:'v70 · Las alertas ya no desaparecen',det:'Cuando atiendes algo desde una alerta de la campana, ahora pasa leída al Archivo (30 días) en vez de borrarse.'},
  {id:'app:v69',titulo:'v69 · Cargo extra por transferencia',det:'En Cuentas de pago puedes poner un % de cargo extra para la transferencia CUP. Las facturas que la incluyan mostrarán cuánto paga el cliente en CUP con ese cargo ya sumado.'},
  {id:'app:v68',titulo:'v68 · Rediseño',det:'Menú con tarjeta de Atención (lo que requiere tu acción), copia de seguridad en una fila discreta con «Mañana», botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
@@ -2214,12 +2257,10 @@ V.inv=async id=>{
  const o=ord?(ord.order||(ord.order={status:ORDER[0],tracking:'',note:''})):{status:ORDER[0],tracking:'',note:''};
  const sh=ord&&shipOf(ord);
  const m=money(inv);
- const cv=drawInvoice(inv,logo);
- const prev=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
  if(view[0]!=='inv'||view[1]!==id)return;
  const hi=hiRes(()=>drawInvoice(inv,logo,2)),base=`Factura de ${kindName(inv)} ${inv.number}`;
  app.innerHTML=`
- <div class="row" style="align-items:center"><h2 style="margin:0">${kindName(inv)} ${esc(inv.number)}</h2><div style="text-align:right">${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div>
+ <div class="row" style="align-items:flex-start"><h2 style="margin:0;flex:1;min-width:0">${kindName(inv)} ${esc(inv.number)}</h2><div class="invtop"><button id="pvb" aria-haspopup="dialog">Vista previa</button><div>${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div></div>
  ${revPanel(inv)}
  ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: la sucursal aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
  <p>${esc(c.name)}: ${usd(t.total)}${t.paid&&t.due?`, resta ${usd(t.due)}`:''}</p>
@@ -2247,11 +2288,20 @@ V.inv=async id=>{
  <label for="ot">Número de rastreo (opcional)</label><input id="ot" value="${esc(o.tracking)}">
  <label for="on">Detalle para el cliente (opcional)</label><input id="on" value="${esc(o.note)}">
  <div class="actions"><button class="wide" id="owa">Enviar estado del pedido con la foto de la factura</button></div>`:''}
- <h3>Vista previa</h3>
- <img id="preview" alt="Factura ${esc(inv.number)}">
  <div class="actions"><button id="edit">Editar</button><button id="void">${inv.cancelled?'Reactivar':'Cancelar factura'}</button><button class="del wide" id="rm">Eliminar factura</button></div><div id="rmbox"></div>`;
- if(previewUrl)URL.revokeObjectURL(previewUrl);
- $('#preview').src=previewUrl=URL.createObjectURL(prev);
+ /* la vista previa se dibuja solo cuando la pides y se abre en pantalla completa */
+ $('#pvb').onclick=async()=>{
+  const b=$('#pvb');b.disabled=true;
+  try{
+   const cv=drawInvoice(inv,logo),blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
+   if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);
+   const m=document.createElement('div');m.className='pvmod';m.setAttribute('role','dialog');m.setAttribute('aria-label','Vista previa de la factura');
+   m.innerHTML=`<div class="pvbar"><b>${esc(inv.number)}</b><button id="pvx">Cerrar</button></div><div class="pvbody"><img id="preview" alt="Factura ${esc(inv.number)}" src="${previewUrl}"></div>`;
+   document.body.appendChild(m);document.body.classList.add('pvopen');
+   const close=()=>{m.remove();document.body.classList.remove('pvopen')};
+   m.querySelector('#pvx').onclick=close;m.onclick=e=>{if(e.target===m||e.target.classList.contains('pvbody'))close()};
+  }finally{b.disabled=false}
+ };
  shareMenus($('#shs'),[
   ['WhatsApp con foto y detalle',async()=>{toast(`En WhatsApp elige el chat de ${c.name}. Si no lo tienes en contactos, usa "WhatsApp por número".`);shareWa(await hi.jpg(),base+'.jpg',asText(inv),c.phone)}],
   ['PDF (mejor calidad en WhatsApp)',async()=>{toast('Preparando…');share(await hi.pdf(),base+'.pdf','',base)}],
@@ -2587,7 +2637,7 @@ function portalInvoice(i){
   pagado:t.paid&&!i.cancelled?usd(t.paid):'',resta:usd(t.due),restaCup:owes&&rate?cupText(dueCup(i)):'',
   fondo:((i.payments||[]).find(x=>x.fundInfo)||{}).fundInfo||null,
   tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}`:'',nota:i.note||'',
-  ...(i.review&&!ship?{revision:{ver:digest(JSON.stringify([lines,rows,usd(t.total)]))}}:{})};
+  ...(i.review?{revision:{ver:digest(JSON.stringify([lines,rows,usd(t.total)]))}}:{})};
 }
 const curVer=i=>{try{return portalInvoice(i).revision.ver}catch(e){return ''}};
 function portalFund(id){
@@ -3594,7 +3644,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{const tp=($('#tpct').value||'').trim().replace(',','.');if(tp&&!(/^\d+(\.\d+)?$/.test(tp)&&+tp<=100))return toast('El cargo debe ser un número entre 0 y 100.');METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());db.s.transferPct=tp&&+tp>0?tp:'';if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v70';
+const APP_VER='v71';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
