@@ -9,7 +9,7 @@
 <link rel="icon" href="icon-192.png">
 <style>
 /* 60% blanco, 30% negro, 10% dorado */
-:root{--bg:#f7f6f3;--ink:#16151a;--gold:#b8912f;--gold-hi:#e6c875;--gold-soft:rgba(214,178,84,.16);--muted:#66646b;--line:rgba(22,21,26,.09);--bad:#a32d22;--ok:#216b3a;
+:root{--bg:#f7f6f3;--ink:#16151a;--gold:#b8912f;--gold-hi:#e6c875;--gold-soft:rgba(214,178,84,.16);--muted:#5b595f;--line:rgba(22,21,26,.09);--bad:#a32d22;--ok:#216b3a;
 --glass:rgba(255,255,255,.66);--edge:rgba(255,255,255,.95);--shadow:0 1px 2px rgba(40,32,10,.07),0 8px 24px -10px rgba(40,32,10,.20);--ease:cubic-bezier(.22,.8,.24,1);color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -69,7 +69,7 @@ button.tot.on{outline:3px solid var(--gold);outline-offset:1px}
 .tot{padding:13px 14px;}
 .tot span{display:block;font-size:13px;color:var(--muted)}
 .tot b{display:block;font-size:21px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.tot small{display:block;color:var(--muted);font-size:12px}
+.tot small{display:block;color:var(--muted);font-size:13px}
 .tot.main{background:linear-gradient(145deg,#37343f,#141318);color:#fff;border-color:rgba(230,200,117,.35)}
 .tot.main b{color:var(--gold-hi)}
 .tot.main span,.tot.main small{color:#d6d3dc}
@@ -153,6 +153,12 @@ td,th{padding:7px 2px;border-bottom:1px solid var(--line);text-align:right}td:fi
 .menu i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;color:var(--gold-hi);background:linear-gradient(145deg,#3a3842,#141318);box-shadow:inset 0 1px rgba(255,255,255,.16),0 6px 12px -6px rgba(0,0,0,.55)}
 .menu div{min-width:0}
 .menu b{display:block;font:700 20px Georgia,serif}
+.att{background:var(--glass);border:1px solid var(--edge);border-radius:20px;padding:6px 14px 8px;box-shadow:inset 0 1px #fff,0 3px 0 rgba(184,163,106,.25)}.att h3{margin:10px 0 2px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.menu .attr{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;text-align:left}.menu .attr:first-of-type{border-top:0}.menu .attr:active{transform:none;background:rgba(0,0,0,.04)}
+.attr .aic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:rgba(184,163,106,.16);font-size:17px}.attr div{flex:1;min-width:0}.attr b{font:700 15px system-ui,sans-serif;display:block}.attr small{display:block;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.attr .cnt{font-style:normal;font-weight:700;font-size:13px;min-width:24px;padding:2px 8px;border-radius:99px;background:#1c1b20;color:var(--gold-hi);text-align:center}.attr.hot .cnt{background:linear-gradient(160deg,#f2da96,#c79d37);color:#2b2208}.attr .chev{font-style:normal;color:var(--muted);font-size:22px;line-height:1}
+.attr.bk{display:flex;border-top:1px solid var(--line);padding:11px 0}.attr.bk .actions button{padding:8px 14px;font-size:14px}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:12px}.menu .mg button{flex-direction:column;align-items:flex-start;gap:10px;padding:14px;min-height:112px}.menu .mg b{font-size:17px}.menu .mg i{width:40px;height:40px}
 .menu span{display:block;font-size:13px;font-weight:400;color:var(--muted)}
 .menu button.gold{background:linear-gradient(160deg,#f2da96,#c79d37);box-shadow:inset 0 1px rgba(255,255,255,.7),0 3px 0 #8f6f1f,0 16px 28px -12px rgba(143,111,31,.7)}
 .menu button.gold span{color:#2b2208}
@@ -171,6 +177,14 @@ nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);b
 #netbar.fx{position:fixed;top:0;left:0;right:0;margin:0;z-index:60;padding-top:calc(7px + env(safe-area-inset-top,0px))}
 #netbar button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.5);border-radius:14px;padding:3px 12px;font:600 12px system-ui,sans-serif;min-height:28px;width:auto;flex:none;box-shadow:none}
 header.hasnet{flex-wrap:wrap}
+
+/* jerarquía de botones: uno principal por pantalla; los demás, suaves; casillas con área táctil de 44 px */
+main .btn:not(.pri):not(.gold):not(.del),main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot),.actions>button:not(.pri):not(.gold):not(.del){background:transparent;box-shadow:none;border:1.5px solid rgba(22,21,26,.18)}
+main .btn:not(.pri):not(.gold):not(.del):active,main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot):active,.actions>button:not(.pri):not(.gold):not(.del):active{transform:scale(.985);box-shadow:none}
+button.del,.btn.del{color:#a32d22;border:1.5px solid rgba(163,45,34,.45)!important;background:transparent!important;box-shadow:none!important}
+label:has(>input[type=checkbox]){display:flex;align-items:center;gap:10px;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;flex:none;margin:0}
+body.dk main .btn:not(.pri):not(.gold):not(.del),body.dk main>button:not(.pri):not(.gold):not(.del):not(.item):not(.tot),body.dk .actions>button:not(.pri):not(.gold):not(.del){border-color:rgba(255,255,255,.22)}
 </style>
 </head>
 <body>
@@ -658,25 +672,36 @@ V.menu=()=>{
  const n=(x,one,many)=>`${x} ${x===1?one:many}`;
  const tile=(go_,title,sub,cls='')=>`<button class="${cls}" data-to="${go_}"><i>${ICONS[go_]}</i><div><b>${title}</b><span>${sub}</span></div></button>`;
  const age=backupAge(),remind=(db.invoices.length||db.clients.length)&&(age===null||age>=7);
+ const nR=reqs.length,nRep=reps.filter(r=>r.estado==='recibido').length,nPet=sucs.reduce((a,x)=>a+((x.peticiones||[]).length),0),nRem=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0),cm=compNovs(),bl=bdList(7);
+ const p0=pending(),snz=(()=>{try{return localStorage.getItem('scandell-bksnz')===today()}catch(e){return false}})();
+ const row=(go_,arg,ic,t,sub,cnt,cls='')=>`<button class="attr ${cls}" data-to="${go_}"${arg?` data-arg="${esc(arg)}"`:''}><span class="aic">${ic}</span><div><b>${t}</b><small>${sub}</small></div>${cnt?`<em class="cnt">${cnt}</em>`:''}<i class="chev" aria-hidden="true">›</i></button>`;
+ const rows=[];
+ if(nR)rows.push(row('requests','','📥','Solicitudes por responder','Tus clientes esperan tu respuesta',nR,'hot'));
+ rows.push(row('todo','','✅','Pendientes de hoy',`${p0.buy.length} por comprar, ${p0.invoice.length+p0.deliver.length} por entregar, ${p0.debts.length} deben`,0));
+ if(nPet)rows.push(row('branch',(sucs.find(x=>(x.peticiones||[]).length)||{}).id,'🗑️','Peticiones de anulación','Una sucursal quiere anular facturas',nPet,'hot'));
+ if(nRem)rows.push(row('branch',(sucs.find(x=>x.cuenta&&x.cuenta.remesasPendientes)||{}).id,'💵','Remesas por confirmar','Dime si te llegó el dinero',nRem,'hot'));
+ if(cm.length)rows.push(row('inv',cm[0].go[1],'🎁','Compensación por aplicar',cm[0].titulo.replace(/^Compensación: /,''),cm.length));
+ if(nRep)rows.push(row('reports','','💬','Comentarios nuevos','Errores, ideas y quejas por atender',nRep));
+ if(bl.length)rows.push(row('bday','','🎂','Cumpleaños cerca',bl.slice(0,3).map(({c,b})=>esc(c.name.split(' ')[0])+' '+bdWhen(b.days)).join(' · '),bl.length));
+ const bk=remind&&!snz?`<div class="attr bk"><span class="aic">💾</span><div><b>${age===null?'Aún no tienes copia de seguridad':`Llevas ${age} días sin copia`}</b><div class="actions" style="margin:8px 0 0"><button class="gold" id="bnow">Hacer copia</button><button id="bsnz">Mañana</button></div></div></div>`:'';
+ const gt=(go_,t,sub)=>`<button data-to="${go_}"><i>${ICONS[go_]}</i><div><b>${t}</b><span>${sub}</span></div></button>`;
  app.innerHTML=`<div class="menu">
  ${tile('new','Nueva factura','De pedido o de envío','gold')}
- ${tile('todo','Pendientes de hoy',(p=>`${p.buy.length} por comprar, ${p.invoice.length+p.deliver.length} por entregar, ${p.debts.length} deben`)(pending()))}
- ${tile('requests',reqs.length?`Solicitudes (${reqs.length})`:'Solicitudes',reqs.length?`${reqs.length} esperando tu respuesta`:'Pedidos que piden tus clientes',reqs.length?'gold':'')}
- ${tile('home','Facturas',`${n(db.invoices.length,'factura','facturas')}, por cobrar ${usd(owed)}`)}
- ${tile('cash','Caja','Tu dinero, cambios y retiros')}
- ${tile('profit','Ganancias','Cuánto gana tu negocio')}
- ${tile('reports',(n=>n?`Comentarios (${n})`:'Comentarios')(reps.filter(r=>r.estado==='recibido').length),reps.filter(r=>r.estado==='recibido').length?'Reportes nuevos por atender':'Errores, ideas y quejas',reps.some(r=>r.estado==='recibido')?'gold':'')}
- ${tile('clients','Clientes',`${n(db.clients.length,'cliente','clientes')} y sus compras`)}
- ${tile('branches','Sucursales','Tus sucursales, clientes y tasas')}
- ${tile('settings','Ajustes','Cuentas de pago, tarifas y copia')}
- </div>`;
- if(remind){
-  app.insertAdjacentHTML('afterbegin',`<div class="note"><b>${age===null?'Aún no tienes copia de seguridad.':`Llevas ${age} días sin copia de seguridad.`}</b><div class="actions" style="margin:10px 0 0"><button class="gold wide" id="bnow">Hacer copia ahora</button></div></div>`);
-  $('#bnow').onclick=async()=>{if(await makeBackup())render()};
- }
- {const bl=bdList(7);if(bl.length)app.insertAdjacentHTML('afterbegin',`<div class="note" id="bdn"><b>🎂 Cumpleaños cerca</b>${bl.slice(0,4).map(({c,b})=>`<small style="display:block">${esc(c.name)} · ${bdWhen(b.days)}</small>`).join('')}<div class="actions" style="margin:10px 0 0"><button id="bdo">Ver cumpleaños</button></div></div>`),$('#bdo').onclick=()=>go('bday')}
- app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.to)});
-  syncCumples(false);syncComps(false);
+ <div class="att"><h3>Atención</h3>${rows.join('')}${bk}</div>
+ <div class="mg">
+ ${gt('requests','Solicitudes','Pedidos de clientes')}
+ ${gt('home','Facturas',`${n(db.invoices.length,'factura','facturas')}`)}
+ ${gt('cash','Caja','Dinero y retiros')}
+ ${gt('profit','Ganancias','Cuánto ganas')}
+ ${gt('clients','Clientes',`${n(db.clients.length,'cliente','clientes')}`)}
+ ${gt('branches','Sucursales','Clientes y tasas')}
+ ${gt('reports','Comentarios','Ideas y quejas')}
+ ${gt('settings','Ajustes','Cuentas y copia')}
+ </div></div>`;
+ if($('#bnow'))$('#bnow').onclick=async()=>{if(await makeBackup())render()};
+ if($('#bsnz'))$('#bsnz').onclick=()=>{try{localStorage.setItem('scandell-bksnz',today())}catch(e){}render()};
+ app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;b.dataset.arg?go(b.dataset.to,b.dataset.arg):go(b.dataset.to)});
+ syncCumples(false);syncComps(false);
 };
 
 let invLim=80;
@@ -1172,6 +1197,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v68',titulo:'v68 · Rediseño',det:'Menú con tarjeta de Atención (lo que requiere tu acción), copia de seguridad en una fila discreta con «Mañana», botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
  {id:'app:v67',titulo:'v67 · Comentarios y reportes',det:'Nuevo apartado Comentarios en el menú: tus clientes y sucursales te envían errores, sugerencias, quejas o preguntas (con captura opcional, su versión de la app, su dispositivo y la pantalla donde estaban). Los ves con filtros por tipo y origen, respondes dentro de la app y marcas En revisión o Resuelto; ellos ven el estado y pueden valorar tu respuesta con 👍/👎. Llegan a la campana. Máximo 5 por persona al día y se guardan 90 días.'},
  {id:'app:v66',titulo:'v66 · Compensación por demora y tarifas para el cliente',det:'Si un pedido se pasa del tiempo prometido, en su factura te aparece "Compensación por demora": pones el bono y el cliente elige en su app cómo recibirlo (efectivo, fondo, regalo o propina). Tú lo aplicas con un toque: el efectivo sale de la Caja, el fondo no la toca y todo queda como gasto. Además, tus clientes directos ven en su cuenta las tarifas por libra y el tiempo promedio de envío (solo cuando hay 3 envíos o más entregados).'},
  {id:'app:v65',titulo:'v65 · Cambios guiados y cumpleaños',det:'Cuando un cliente pide cambios en una factura, ahora los indica con un formulario (método de pago, cantidad, artículo o nota) y tú los aplicas con un toque en "Aplicar este cambio". Además puedes anotar el cumpleaños de cada cliente en su ficha (los de las sucursales los ponen ellas o el propio cliente): te aviso 7 días antes, un día antes y el mismo día, y en Clientes > Cumpleaños los felicitas por WhatsApp. Además, en las peticiones de anulación de una sucursal ahora puedes "Ver factura" o "Eliminar y avisar" con un toque.'},
@@ -2461,7 +2487,7 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="bdb">🎂 Cumpleaños${bdList(30).length?' ('+bdList(30).length+' este mes)':''}</button>
+ app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdList(30).length?' ('+bdList(30).length+' este mes)':''}</button>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -3562,7 +3588,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v67';
+const APP_VER='v68';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
