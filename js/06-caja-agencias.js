@@ -570,7 +570,7 @@ V.tpls=()=>{
  $('#rs').onclick=()=>{db.s.tpl={};if(save()){toast('Plantillas restauradas.');render()}};
 };
 
-const APP_VER='0.10.0 (beta)';
+const APP_VER='0.10.1 (beta)';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
