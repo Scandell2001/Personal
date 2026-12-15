@@ -33,6 +33,7 @@ header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:h
 header.in #hname{display:none}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
+.nvtop{display:flex;justify-content:center;margin:0 0 10px}.nvtop button{width:min(100%,340px);min-height:40px;padding:8px 18px}
 .cname{font:700 20px Georgia,serif;margin:-6px 0 14px;padding:8px 12px;border-radius:12px;background:var(--gold-soft,rgba(184,148,45,.14));color:var(--ink)}.cname small{font:500 14px system-ui,sans-serif;opacity:.7}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7d6420;margin:24px 0 10px}
 
@@ -163,6 +164,11 @@ nav button:active{transform:scale(.92);box-shadow:none}
 nav button.on{color:#1c1605;background:linear-gradient(180deg,#eed38a,#c79d37);box-shadow:inset 0 1px rgba(255,255,255,.65)}
 #toast{pointer-events:none;position:fixed;z-index:20;left:16px;right:16px;bottom:calc(96px + env(safe-area-inset-bottom,0px));max-width:608px;margin:0 auto;background:rgba(22,21,26,.94);color:#fff;border:1px solid rgba(230,200,117,.45);padding:13px 16px;border-radius:16px;box-shadow:0 14px 30px -12px rgba(0,0,0,.55);animation:rise .3s var(--ease)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#netbar{flex:0 0 calc(100% + 32px);box-sizing:border-box;order:99;margin:6px -16px -12px;padding:7px 16px;font:600 13px system-ui,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#5b4a1e;color:#fff4d1}
+#netbar[hidden]{display:none}#netbar.on{background:#1f5f3a;color:#e6ffee}
+#netbar.fx{position:fixed;top:0;left:0;right:0;margin:0;z-index:60;padding-top:calc(7px + env(safe-area-inset-top,0px))}
+#netbar button{background:rgba(255,255,255,.16);color:inherit;border:1px solid rgba(255,255,255,.5);border-radius:14px;padding:3px 12px;font:600 12px system-ui,sans-serif;min-height:28px;width:auto;flex:none;box-shadow:none}
+header.hasnet{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -495,7 +501,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.3';
+const SERVER_NEED='2026-12-14.4';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -913,7 +919,7 @@ V.edit=id=>{
   for(const st of storeKeys(items)){const v=(d.storeFees||{})[st]||{};used[st]={local:v.local??(STORES.includes(st)?db.s['fee'+st]:''),min:v.min||''}}
   inv.storeFees=used;
   const c=db.clients.find(c=>c.id===d.clientId);
-  /* pedidos de clientes de una sucursal: la factura pasa primero por ella para que aplique sus cargos */
+  /* pedidos de clientes de una sucursal: la factura pasa primero por la sucursal para que aplique sus cargos */
   if(!old&&!inv.via&&inv.kind==='pedido'&&c&&c.branch&&c.branch.id)inv.via=c.branch.id;
   if(!old&&inv.kind==='pedido'&&inv.review===undefined&&c&&(c.portal||c.branch))inv.review=true;
   if(inv.review&&!(c&&(c.portal||c.branch)))inv.review=false;
@@ -946,7 +952,7 @@ async function loadRevs(){
   if(!inv||inv.cancelled||r.ver!==curVer(inv))continue;
   /* rechazo: se cancela el pedido solo, salvo que ya haya pagos o compra */
   if((inv.payments||[]).length||stepOf(inv)>=1){inv.revAlert=true;ch=true;continue}
-  inv.cancelled=true;inv.revNote='Rechazada por el cliente';ch=true;
+  inv.cancelled=true;inv.revNote='Rechazada por el cliente'+(r.mensaje?': «'+String(r.mensaje).slice(0,120)+'»':'');ch=true;
   try{await reqCall('/api/dueno/revision',{id:r.id,visto:false,aplicada:true})}catch(e){}
  }
  if(ch)save();
@@ -1004,9 +1010,11 @@ async function aplicarRemesas(suc,d){
  for(const id of marcar){try{await reqCall('/api/dueno/cobro-aplicado',{id})}catch(e){}}
  return {nr,nc};
 }
+const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true)}catch(e){}};
 async function reqCall(path,body){
  const p=portal();
- const r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})});
+ let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
+ if(!NET.on)netSet(true);
  const d=await r.json();
  if(!r.ok||!d.ok)throw new Error(d.error||'El servidor no respondió bien.');
  return d;
@@ -1097,6 +1105,8 @@ async function syncBranchClients(force){
   const before=db.clients.length;
   db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
   if(db.clients.length!==before)changed=true;
+  /* si la sucursal lo eliminó pero tiene facturas aquí, se queda marcado y tú decides qué hacer con sus facturas */
+  for(const c of db.clients)if(c.branch&&!ids.has(c.id)&&!c.branch.gone){c.branch={...c.branch,gone:true};changed=true}
   if(changed)save();
  }catch(e){}
 }
@@ -1121,11 +1131,12 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v63',titulo:'v63 · Aviso sin conexión, borrar clientes de sucursal y lenguaje neutro',det:'Si te quedas sin internet aparece una franja "Sin conexión" con botón Reconectar y la app sigue mostrando lo último guardado (sin conexión solo se lee). Ahora puedes eliminar a un cliente de una sucursal indicando el motivo (la sucursal recibe un aviso), y al eliminar una sucursal con clientes eliges: pasarlos a otra sucursal, quedártelos tú o eliminarlos. Textos en lenguaje neutro y enlace de acceso con ?s= para cada sucursal.'},
  {id:'app:v62',titulo:'v62 · Novedades más simples y nombre en la ficha',det:'En Novedades, al marcar una como leída pasa sola a "Archivo (Leídas)"; ya no hay botón Archivar, solo Marcar como leída y Eliminar, más "Marcar todas como leídas". En la ficha del cliente, su nombre aparece justo debajo del título.'},
  {id:'app:v61',titulo:'v61 · Facturas de la agencia con cargos adicionales',det:'"Pagos a la agencia" ahora es "Facturas de la agencia". Dentro de cada una puedes añadir aranceles o cargos extras, marcando el pedido y los artículos que los trajeron. Si decides pasarlos al cliente, salen al costo en su factura de envío (sin nombrar a la agencia) y tu ganancia no cambia; si no, los absorbes tú y se ve en la diferencia. Solo se actualiza la app del dueño.'},
  {id:'app:v60',titulo:'v60 · Los clientes aceptan, piden cambios o rechazan',det:'En cada factura de pedido el cliente puede aceptar, pedir cambios (con mensaje) o rechazar. Lo ves en la campana y en la factura, donde puedes responderle. Si rechaza y no hay pagos, el pedido se cancela solo; si hay pagos, te aviso para que decidas. Si cambias artículos o precios, la aceptación se borra y debe revisarla otra vez. Solo se actualizan las apps (servidor sin cambios).'},
  {id:'app:v59',titulo:'v59 · WhatsApp sin contacto, enlace y fotos en la factura',det:'Compartir > "WhatsApp por número" abre el chat del cliente aunque no lo tengas en contactos y guarda la imagen para adjuntarla. En la factura de pedido, el enlace del cliente se despliega y contrae, y la foto del artículo se queda guardada en tu factura (el servidor ya las borra al resolver la solicitud). Botones de Pedidos del cliente rediseñados.'},
- {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal le llegan a ella para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
+ {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal llegan primero a la sucursal para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
  {id:'app:v57',titulo:'v57 · Ajustes de sucursales y pendientes',det:'Responsable de cada sucursal (nombre en su encabezado), "Pendientes de hoy" con secciones plegables, cliente puede elegir sucursal, cobro automático en facturas y texto de factura sin cortes.'},
  {id:'app:v56',titulo:'v56 · Peticiones de anulación',det:'La sucursal puede pedirte anular una factura de pedido; la ves en la campana y en su ficha.'}
 ];
@@ -1142,7 +1153,9 @@ function novScan(){
  novs=novs.filter(n=>!n.auto||ids.has(n.id));if(novs.length!==n0)ch=true;
  const add=(o)=>{novs.push({leido:false,arch:false,ts:Date.now(),...o});ch=true};
  for(const w of want){if(novs.some(n=>n.id===w.id)||novSeen[w.id])continue;novSeen[w.id]=1;add({...w,auto:true})}
+ const gn=[];for(const c of db.clients)if(c.branch&&c.branch.gone){const id='gone:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)gn.push(c)}}
  const nc=[];for(const c of db.clients)if(c.branch){const id='cli:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)nc.push(c)}}
+ for(const c of gn)add({id:'gone:'+c.id,t:'cli',titulo:(c.branch.name||'La sucursal')+' eliminó a '+c.name,det:'Sigue aquí porque tiene facturas. Puedes eliminarlo desde su ficha.',go:['client',c.id]});
  if(nc.length>5)add({id:'cli:lote:'+Date.now(),t:'cli',titulo:nc.length+' clientes nuevos de sucursales',det:'Ya están en tu lista de Clientes',go:['clients']});
  else for(const c of nc)add({id:'cli:'+c.id,t:'cli',titulo:'Cliente nuevo: '+c.name,det:'De '+(c.branch.name||'una sucursal'),go:['client',c.id]});
  for(const i of db.invoices){if(i.cancelled||isTestInv(i)||status(i)!=='Vencida')continue;const id='ven:'+i.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ven',titulo:'Factura vencida '+i.number,det:client(i.clientId).name+' · debe '+usd(calc(i).due),go:['inv',i.id]})}
@@ -1159,7 +1172,7 @@ V.news=()=>{
  const list=novs.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
  app.innerHTML=`<h2>Novedades</h2>
  <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivo (Leídas) (${nA})</button></div>
- ${list.length?`<div class="actions" style="margin:0 0 4px">${arch?'<button id="nvac">Vaciar el archivo</button><span></span>':'<button id="nall">Marcar todas como leídas</button><span></span>'}</div>`:''}
+ ${list.length?`<div class="nvtop">${arch?'<button id="nvac">Vaciar el archivo</button>':'<button id="nall">Marcar todas como leídas</button>'}</div>`:''}
  ${list.map(n=>`<div class="nv${n.leido?'':' un'}"><button class="nvm" data-o="${esc(n.id)}"><i>${NOVI[n.t]||'🔔'}</i><div><b>${esc(n.titulo)}</b><small>${esc(n.det||'')}</small><small>${hace(n.ts)}</small></div></button>
   <div class="nva">${n.arch?'':`<button data-t="${esc(n.id)}">Marcar como leída</button>`}<button data-d="${esc(n.id)}">${novDel===n.id?'¿Seguro?':'Eliminar'}</button></div></div>`).join('')||`<p class="empty">${arch?'No hay novedades leídas.':'No hay novedades. Cuando pase algo (solicitudes, remesas, respuestas a tus avisos, clientes nuevos o facturas vencidas) te aviso con la campana.'}</p>`}`;
  const sv=()=>{novSave();novBell();render()};
@@ -1285,7 +1298,7 @@ V.branches=async()=>{
   if(!sresD)return '<p class="muted">Cargando…</p>';
   const rows=sresD.map(x=>({id:x.id,n:x.nombre,r:x.resumen[sumP]})),sum=k=>rows.reduce((a,x)=>a+x.r[k],0);
   if(!rows.length)return '<p class="muted">Todavía no hay sucursales reales con movimiento.</p>';
-  const line=(n,r,b,id)=>`<div class="line${id?' lkr':''}"${id?` data-bs="${esc(id)}" role="button" tabindex="0"`:''} style="${b?'border-top:2px solid var(--line,#ddd)':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(n)}</b><b>${usd(r.facturado)}</b></div><small>${r.envios} envío${r.envios===1?'':'s'} · ${Math.round(r.libras*100)/100} lb · cobrado ${usd(r.cobrado)} · ella gana ${usd(r.ganancia)} · pedidos cobrados ${usd(r.cobrosPedido)}</small></div>`;
+  const line=(n,r,b,id)=>`<div class="line${id?' lkr':''}"${id?` data-bs="${esc(id)}" role="button" tabindex="0"`:''} style="${b?'border-top:2px solid var(--line,#ddd)':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(n)}</b><b>${usd(r.facturado)}</b></div><small>${r.envios} envío${r.envios===1?'':'s'} · ${Math.round(r.libras*100)/100} lb · cobrado ${usd(r.cobrado)} · la sucursal gana ${usd(r.ganancia)} · pedidos cobrados ${usd(r.cobrosPedido)}</small></div>`;
   const tot={envios:sum('envios'),libras:sum('libras'),facturado:sum('facturado'),cobrado:sum('cobrado'),ganancia:sum('ganancia'),cobrosPedido:sum('cobrosPedido')};
   return `<div class="sp">${SUMP.map(([k,l])=>`<button data-sp2="${k}" class="${k===sumP?'on':''}">${l}</button>`).join('')}</div>${rows.map(x=>line(x.n,x.r,0,x.id)).join('')}${rows.length>1?line('Total',tot,1):''}<p class="muted">Facturado = envíos por peso que emitió cada sucursal. No incluye las sucursales de prueba.</p>`;
  };
@@ -1306,10 +1319,10 @@ V.branch=id=>{
  const pin=sucPin&&sucPin.id===(id||'')?sucPin:null;
  app.innerHTML=`<h2>${x?esc(x.nombre):'Nueva sucursal'}</h2>
  ${pin?`<div class="line"><b>PIN de acceso de la sucursal (se muestra solo ahora)</b><p style="font:700 30px ui-monospace,monospace;letter-spacing:.2em;text-align:center;user-select:all">${esc(pin.pin)}</p><div class="actions"><button class="gold wide" id="spw">Enviarle su acceso por WhatsApp</button></div></div>`:''}
- ${x&&(x.peticiones||[]).length?`<div class="line" id="pets"><b>Peticiones de anulación</b><small style="display:block;margin:4px 0 8px">Busca la factura en Facturas por su número, anúlala o elimínala allí y marca la petición. Eliminarla en tu app no cambia el saldo de la sucursal.</small>${x.peticiones.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><b>Factura ${esc(p.numero)}${p.cliente?' · '+esc(p.cliente):''}</b><small style="display:block">${esc(fdate(p.fecha))} · "${esc(p.motivo)}"</small><input data-pr="${esc(p.id)}" maxlength="200" placeholder="Respuesta para ella (opcional)" aria-label="Respuesta"><div class="actions"><button class="gold" data-pd="${esc(p.id)}">Ya la anulé</button><button data-px="${esc(p.id)}">Rechazar</button></div></div>`).join('')}</div>`:''}
+ ${x&&(x.peticiones||[]).length?`<div class="line" id="pets"><b>Peticiones de anulación</b><small style="display:block;margin:4px 0 8px">Busca la factura en Facturas por su número, anúlala o elimínala allí y marca la petición. Eliminarla en tu app no cambia el saldo de la sucursal.</small>${x.peticiones.map(p=>`<div style="padding:9px 0;border-top:1px solid var(--line)"><b>Factura ${esc(p.numero)}${p.cliente?' · '+esc(p.cliente):''}</b><small style="display:block">${esc(fdate(p.fecha))} · "${esc(p.motivo)}"</small><input data-pr="${esc(p.id)}" maxlength="200" placeholder="Respuesta para la sucursal (opcional)" aria-label="Respuesta"><div class="actions"><button class="gold" data-pd="${esc(p.id)}">Ya la anulé</button><button data-px="${esc(p.id)}">Rechazar</button></div></div>`).join('')}</div>`:''}
  ${x?bd('bc','Cuenta con esta sucursal','<div id="cta" class="line"><p class="muted">Cargando…</p></div>'):''}
  ${bd('bd','Datos y marca',`
- <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Leah's Store">
+ <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Nombre de la sucursal">
  <label for="bre">Nombre de la persona responsable</label><input id="bre" maxlength="60" autocomplete="off" value="${esc(m.responsable||'')}" placeholder="Nombre y apellido">
  <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
  <label for="bco">Correo de la persona responsable (opcional)</label><input id="bco" type="email" autocapitalize="none" value="${esc(m.correo||'')}">
@@ -1358,7 +1371,7 @@ V.branch=id=>{
   ${pend.length?`<h4 style="margin:14px 0 6px">Remesas por confirmar</h4>${pend.map(r=>`<div class="item" style="display:block"><b>${esc(r.metodo)}: ${esc(mt(r))}</b><small>${esc(fdate(r.fecha))}${r.nota?' · '+esc(r.nota):''}</small>
    <small style="white-space:pre-wrap;overflow-wrap:anywhere">${r.destino?'Enviada a: '+esc(r.destino):'No indicó a qué cuenta la envió.'}</small>
    <div class="actions"><button class="gold" data-rc="${esc(r.id)}">Me llegó</button><button data-rr="${esc(r.id)}">No me llegó</button></div></div>`).join('')}`:''}
-  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando ella registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(fdate(c.fecha))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
+  ${porAplicar.length?`<h4 style="margin:14px 0 6px">Cobros de pedidos esperando remesa</h4><p class="muted">El cliente ya figura como pagado en su app. Se aplicarán solos a tu factura cuando confirmes una remesa que los cubra. Cuando la sucursal registre su remesa te aparecerá aquí con "Me llegó" y "No me llegó". Si ya los registraste tú a mano, toca "Ya lo apliqué".</p>${porAplicar.map(c=>`<div class="item" style="display:block"><b>${esc(c.nombre||'Cliente')} · pedido ${esc(c.pedido)}</b><small>${usd(c.usd)} · ${esc(c.metodo)} · ${esc(fdate(c.fecha))}</small><div class="actions"><button data-ca="${esc(c.id)}">Ya lo apliqué</button></div></div>`).join('')}`:''}
   ${ya.length?`<h4 style="margin:14px 0 6px">Remesas anteriores</h4>${ya.map(r=>`<div class="row"><span>${esc(fdate(r.fecha))} · ${esc(r.metodo)} · ${esc(r.estado)}${r.destino?`<small>A: ${esc(r.destino)}</small>`:''}</span><span>${esc(mt(r))}</span></div>`).join('')}`:''}
   <details data-lst${lstOpen?' open':''} style="margin-top:14px"><summary><b>Envíos y cobros registrados</b>${(d.envios||[]).length+d.cobros.length?` (${(d.envios||[]).length+d.cobros.length})`:''}</summary>
   <p class="muted">Si algo se registró por error o fue una prueba, anúlalo y el saldo se corrige. Lo anulado se puede restaurar o eliminar para siempre.</p>
@@ -1425,8 +1438,8 @@ V.branch=id=>{
   $('#be').addEventListener('input',cl);
   $('#bcc').onclick=()=>{cl();copyTxt($('#bcl').value,'Enlace copiado.')};
  }
- const send=(pn,tel,name)=>{const link=portal().sucLink||'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
- if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name);
+ const send=(pn,tel,name,sid)=>{const link=sid?sucPanelLink({id:sid},portal().sucLink||''):'';openWa(tel,`Hola, ya está lista tu app de ${name}.\n${link?'Entra aquí: '+link+'\n':''}Teléfono: ${tel}\nPIN: ${pn}\nCuando entres puedes cambiar el PIN en la pestaña Cuenta.`)};
+ if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name,pin.id);
  const tarifasForm=()=>{const c=v=>Math.round(num($(v).value)*100);return {air:{cliente:c('#ta1'),deuda:c('#ta2')},sea:{cliente:c('#tm1'),deuda:c('#tm2')}}};
  const save_=async reset=>{
   const nombre=$('#bn').value.trim(),telefono=$('#bp').value.trim();
@@ -1455,12 +1468,39 @@ V.branch=id=>{
   };
   $('#bdel').onclick=async()=>{
    if(!$('#bdel').dataset.s){$('#bdel').dataset.s=1;$('#bdel').textContent='Toca otra vez para eliminarla';setTimeout(()=>{if($('#bdel')){delete $('#bdel').dataset.s;$('#bdel').textContent='Eliminar sucursal'}},3500);return}
-   try{await reqCall('/api/dueno/sucursal/borrar',{id:x.id});await loadSucs();toast('Sucursal eliminada.');back()}catch(e){$('#bmsg').innerHTML=`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`}
+   try{await reqCall('/api/dueno/sucursal/borrar',{id:x.id});await loadSucs();toast('Sucursal eliminada.');back()}
+   catch(e){
+    if(e instanceof TypeError)return $('#bmsg').innerHTML='<p class="note">No hubo conexión con el servidor.</p>';
+    if(!/todavía tiene/.test(e.message))return $('#bmsg').innerHTML=`<p class="note">${esc(e.message)}</p>`;
+    delClientsPanel(x);
+   }
   };
  }
 };
 /* marca de la sucursal que atiende al cliente: nombre, teléfono, color y logo */
 const brImgs={};
+/* al eliminar una sucursal con clientes: pasarlos a otra sucursal de su provincia, volverlos tuyos o eliminarlos */
+function delClientsPanel(x){
+ const mine=db.clients.filter(c=>c.branch&&c.branch.id===x.id);
+ const cand=sucs.filter(o=>o.id!==x.id&&!o.prueba===!x.prueba).sort((a,b)=>((b.provincias||[]).some(p=>(x.provincias||[]).includes(p))?1:0)-((a.provincias||[]).some(p=>(x.provincias||[]).includes(p))?1:0));
+ const n=mine.length;
+ $('#bmsg').innerHTML=`<div class="line"><b>Esta sucursal todavía tiene ${n||'varios'} cliente${n===1?'':'s'}</b><p class="note">Elige qué pasa con ellos. Sus facturas y su historial se conservan (salvo si eliges eliminarlos).</p>
+  ${cand.length?`<label for="dcd">Pasarlos a otra sucursal</label><select id="dcd">${cand.map(o=>`<option value="${esc(o.id)}">${esc(o.nombre)} · ${esc((o.provincias||[]).join(', '))}</option>`).join('')}</select><div class="actions"><button class="wide" id="dcm">Pasarlos a esa sucursal y eliminar ${esc(x.nombre)}</button></div>`:'<p class="note">No hay otra sucursal a la que pasarlos.</p>'}
+  <div class="actions"><button class="wide" id="dcp">Pasarlos a mí (clientes directos) y eliminar la sucursal</button></div>
+  <p class="note" style="margin:0 0 8px">Al pasarlos a ti se les crea un PIN nuevo y tienes que enviárselo (ficha del cliente > App de clientes).</p>
+  <div class="actions"><button class="del wide" id="dce">Eliminar a los clientes y la sucursal</button><button class="wide" id="dcc">Cancelar</button></div></div>`;
+ $('#bmsg').scrollIntoView({block:'center'});
+ $('#dcc').onclick=()=>$('#bmsg').innerHTML='';
+ const run=(modo,extra,msg,after)=>async ev=>{
+  const b=ev.target;if(!b.dataset.s){b.dataset.s=1;const t=b.textContent;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.s;b.textContent=t},3500);return}
+  b.disabled=true;
+  try{await reqCall('/api/dueno/sucursal/borrar',{id:x.id,clientes:modo,...extra});after();save();await loadSucs();await syncBranchClients(true);toast(msg);back()}
+  catch(e){b.disabled=false;$('#bmsg').insertAdjacentHTML('beforeend',`<p class="note">${esc(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}</p>`)}
+ };
+ if($('#dcm'))$('#dcm').onclick=ev=>{const d=$('#dcd').value,o=sucs.find(s=>s.id===d);run('migrar',{destino:d},'Clientes pasados a '+(o?o.nombre:'la otra sucursal')+'. Sucursal eliminada.',()=>{for(const c of mine)c.branch={id:d,name:o?o.nombre:''};for(const i of db.invoices)if(i.via===x.id)i.via=d})(ev)};
+ $('#dcp').onclick=run('directos',{},'Los clientes ahora son tuyos. Envíales su PIN nuevo.',()=>{for(const c of mine){delete c.branch;c.portal=newPin()}for(const i of db.invoices)if(i.via===x.id)delete i.via});
+ $('#dce').onclick=run('eliminar',{},'Sucursal y clientes eliminados.',()=>{});
+}
 const branchOf=c=>{const b=c&&c.branch&&sucs.find(x=>x.id===c.branch.id);return b||null};
 function brandOf(c){
  const b=branchOf(c),m=b&&b.marca||{};
@@ -1958,7 +1998,7 @@ V.inv=async id=>{
  app.innerHTML=`
  <div class="row" style="align-items:center"><h2 style="margin:0">${kindName(inv)} ${esc(inv.number)}</h2><div style="text-align:right">${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div>
  ${revPanel(inv)}
- ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: ella aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
+ ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: la sucursal aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
  <p>${esc(c.name)}: ${usd(t.total)}${t.paid&&t.due?`, resta ${usd(t.due)}`:''}</p>
  <div id="shs"></div>
  <h3>Cobro</h3>
@@ -2296,7 +2336,8 @@ function linkList(box,rows,key){
 const LINK_HOW='Tu teléfono y tu PIN siguen siendo los mismos. Instálala otra vez (menú del navegador > Añadir a pantalla de inicio) y borra el icono viejo.';
 const slash=u=>!u||/\/$/.test(u)||/[?#]/.test(u)?u:u+'/';
 const linkMsgCli=(c,link)=>[`Hola ${firstName(callName(c))||c.name}, la app de ${db.s.name} cambió de dirección. Ábrela desde este enlace nuevo:`,slash(link),'',LINK_HOW].join('\n');
-const linkMsgSuc=(x,link,cli)=>[`Hola, la app de ${x.nombre} cambió de dirección. Ábrela desde este enlace nuevo:`,slash(link),'',LINK_HOW,...(cli?['','A tus clientes pásales este enlace (al instalar la app saldrá con tu nombre y tu logo):',sucClientLink(x,cli)]:[])].join('\n');
+const sucPanelLink=(x,base)=>{const b=slash(String(base||'').replace(/[?#].*$/,''));return b?b+'?s='+encodeURIComponent(x.id):''};
+const linkMsgSuc=(x,link,cli)=>[`Hola, la app de ${x.nombre} cambió de dirección. Ábrela desde este enlace nuevo:`,sucPanelLink(x,link),'',LINK_HOW,...(cli?['','A tus clientes pásales este enlace (al instalar la app saldrá con tu nombre y tu logo):',sucClientLink(x,cli)]:[])].join('\n');
 const linkMsgGroup=p=>`📲 ${db.s.name}: la app cambió de dirección.\n\nClientes, ábranla desde aquí:\n${slash(p.link)}${p.sucLink?`\n\nSucursales:\n${slash(p.sucLink)}`:''}\n\nSu teléfono y su PIN siguen siendo los mismos. Instálenla otra vez (menú del navegador > Añadir a pantalla de inicio) y borren el icono viejo.`;
 const webAddress=v=>{const a=String(v||'').trim().replace(/\/+$/,'');return a&&!/^https?:\/\//.test(a)?'https://'+a:a};
 const portalPhone=p=>{const d=String(p||'').replace(/\D/g,'');return d.length===10&&d.startsWith('53')?d.slice(2):d};
@@ -2505,7 +2546,7 @@ V.client=id=>{
  const p=id?purchases(id):null;
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
  ${id?`<p class="cname">${esc(c.name)}${c.nick?` <small>(${esc(c.nick)})</small>`:''}</p>`:''}
- ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.</p>`:''}
+ ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.${c.branch.gone?' <b>La sucursal ya lo eliminó.</b> Puedes eliminarlo aquí también.':' Si lo eliminas, la sucursal recibe un aviso con tu motivo.'}</p>`:''}
  ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
  ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
  ${dt('sec-datos','Datos del cliente',`
@@ -2518,7 +2559,7 @@ V.client=id=>{
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
  <div id="vipbox"><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
 `,!id)}
- <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id&&!c.branch?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
+ <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
  ${p?dt('sec-fondo','Fondo',fundBox(id)):''}
  ${p?dt('sec-app','App de clientes','<div id="acc"></div>'):''}
  ${p&&p.n?'<div class="actions"><button class="gold wide" id="sumc">Resumen para el cliente</button></div>':''}
@@ -2551,6 +2592,17 @@ V.client=id=>{
  };
  if(id&&$('#rm'))$('#rm').onclick=e=>{
   const invs=db.invoices.filter(i=>i.clientId===id),exps=db.expenses.filter(x=>x.clientId===id),fnd=db.fund.filter(f=>f.clientId===id);
+  const br=!!(c.branch&&!c.branch.gone);
+  const motivoBox=br?`<label for="rmm">Motivo (la sucursal lo recibe en un aviso)</label><textarea id="rmm" maxlength="200" rows="2" placeholder="Ej.: pidió que lo borraran, datos duplicados…"></textarea>`:'';
+  /* si es cliente de una sucursal viva, primero se avisa al servidor (borra y notifica); si falla, no se borra nada */
+  const gate=async keep=>{
+   if(br){
+    const m=(($('#rmm')||{}).value||'').trim();
+    if(!m){toast('Escribe el motivo: la sucursal lo recibirá.');return}
+    try{await reqCall('/api/dueno/cliente-sucursal/borrar',{id,motivo:m})}catch(err){toast((err&&err.message)||'No se pudo borrar en el servidor. Revisa tu internet.');return}
+   }
+   finish(keep);
+  };
   const finish=keep=>{
    const effs=ledger().filter(x=>invs.includes(x.src.inv)||invs.includes(x.src.o)||exps.includes(x.src.o));
    if(keep)for(const x of effs)db.moves.push({id:uid(),type:x.amount>0?'cobro':'gasto',account:x.account,amount:x.amount,date:x.date,note:`${x.label} · ${x.detail} · cliente eliminado`});
@@ -2563,15 +2615,19 @@ V.client=id=>{
    db.clients=db.clients.filter(x=>x.id!==id);
    save();swap('clients');
   };
-  if(!invs.length&&!exps.length&&!fnd.length)return sure(e.target,()=>finish(true));
+  if(!invs.length&&!exps.length&&!fnd.length){
+   if(!br)return sure(e.target,()=>finish(true));
+   $('#rmcl').innerHTML=`<div class="line"><b>Eliminar a este cliente de la sucursal</b>${motivoBox}<div class="actions"><button class="del wide" id="cln">Eliminar cliente</button><button class="wide" id="clc">Cancelar</button></div></div>`;
+   $('#clc').onclick=()=>$('#rmcl').innerHTML='';$('#cln').onclick=ev=>sure(ev.target,()=>gate(true));return;
+  }
   const parts=[invs.length&&`${invs.length} factura${invs.length>1?'s':''}`,exps.length&&`${exps.length} gasto${exps.length>1?'s':''} o regalo${exps.length>1?'s':''}`,fnd.length&&`${fnd.length} movimiento${fnd.length>1?'s':''} de fondo`].filter(Boolean).join(', ');
   const bal=fundBal(id),owes=fundLine(bal)!=='0.00 USD'?`<p class="note">Tiene ${esc(fundLine(bal))} en el fondo. Se borra con el cliente.</p>`:'';
-  $('#rmcl').innerHTML=`<div class="line"><b>Este cliente tiene datos</b><p>${esc(parts)}. También se eliminan con él.${''}</p>${owes}
+  $('#rmcl').innerHTML=`<div class="line"><b>Este cliente tiene datos</b><p>${esc(parts)}. También se eliminan con él.${''}</p>${owes}${motivoBox}
    <div class="actions"><button class="del wide" id="cly">Eliminar todo y sus movimientos de la Caja (la Caja cambia)</button><button class="wide" id="cln">Eliminar todo y dejar ese dinero en la Caja</button><button class="wide" id="clc">Cancelar</button></div></div>`;
   $('#rmcl').scrollIntoView({block:'center'});
   $('#clc').onclick=()=>$('#rmcl').innerHTML='';
-  $('#cln').onclick=ev=>sure(ev.target,()=>finish(true));
-  $('#cly').onclick=ev=>sure(ev.target,()=>finish(false));
+  $('#cln').onclick=ev=>sure(ev.target,()=>gate(true));
+  $('#cly').onclick=ev=>sure(ev.target,()=>gate(false));
  };
 };
 
@@ -3302,8 +3358,60 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v62';
-async function forceUpdate(){try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+const APP_VER='v63';
+/* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
+const NET={on:navigator.onLine!==false,back:false};
+let netTimer=0,netBusy=false;
+function netEl(){
+ let b=document.getElementById('netbar');
+ if(!b){b=document.createElement('div');b.id='netbar';b.setAttribute('role','status');b.setAttribute('aria-live','polite');b.hidden=true;document.body.appendChild(b)}
+ const h=document.querySelector('header');
+ if(h&&!h.hidden){if(b.parentNode!==h)h.appendChild(b);b.classList.remove('fx')}
+ else{if(b.parentNode!==document.body)document.body.appendChild(b);b.classList.add('fx')}
+ if(h)h.classList.toggle('hasnet',!b.hidden&&b.parentNode===h);
+ return b;
+}
+function netShow(){
+ const b=netEl();clearTimeout(netTimer);
+ if(!NET.on){
+  b.classList.remove('on');b.innerHTML='<span>Sin conexión · ves lo último guardado</span><button id="netre" type="button">Reconectar</button>';b.hidden=false;
+  document.getElementById('netre').onclick=()=>netCheck(true);
+ }else if(NET.back){
+  b.classList.add('on');b.innerHTML='<span>De nuevo en línea</span>';b.hidden=false;
+  netTimer=setTimeout(()=>{NET.back=false;b.hidden=true;netEl()},3000);
+ }else b.hidden=true;
+ netEl();
+}
+function netSet(on,manual){
+ const was=NET.on;NET.on=on;document.body.classList.toggle('off',!on);
+ if(!on){NET.back=false;netShow();if(manual)NET_SAY('Todavía sin conexión.')}
+ else if(!was){NET.back=true;netShow();try{NET_BACK()}catch(e){}}
+ else if(manual)NET_SAY('Conexión correcta.');
+}
+async function netCheck(manual){
+ if(netBusy)return NET.on;netBusy=true;
+ const bt=document.getElementById('netre');if(bt){bt.disabled=true;bt.textContent='Probando…'}
+ let ok=navigator.onLine!==false;const url=NET_PING();
+ if(url){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);const r=await fetch(url+(url.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);ok=r.status<500}catch(e){ok=false}}
+ netBusy=false;netSet(ok,manual);return ok;
+}
+window.addEventListener('offline',()=>netSet(false));
+window.addEventListener('online',()=>netCheck());
+window.addEventListener('hashchange',()=>{if(!NET.on||NET.back)netShow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!NET.on)netCheck()});
+setInterval(()=>{if(!NET.on&&document.visibilityState==='visible')netCheck()},20000);
+if(!NET.on)netShow();
+setInterval(()=>{const b=document.getElementById('netbar');if(b&&!b.hidden)netEl()},800);
+/* una actualización borra la copia guardada: sin internet no se intenta, para no dejar la app sin abrir */
+async function netCanUpdate(){
+ try{
+  if(navigator.onLine===false)throw 0;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),6000),u=NET_PING();
+  /* el service worker contesta desde su copia aunque no haya red: por eso se prueba contra el servidor (o con ?_net, que él deja pasar) */
+  await fetch(u?u+'?_='+Date.now():location.pathname+'?_net=1&_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);return true}
+ catch(e){NET_SAY('Sin conexión: no se puede actualizar ahora. La app sigue funcionando con lo guardado.');const h=document.getElementById('hup');if(h){h.classList.remove('ask');h.textContent='↻'}return false}
+}
+async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
