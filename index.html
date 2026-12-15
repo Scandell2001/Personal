@@ -503,7 +503,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.8';
+const SERVER_NEED='2026-12-14.9';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -545,7 +545,7 @@ function render(){
  $('#bk').hidden=view[0]==='menu';document.querySelector('header').classList.toggle('in',view[0]!=='menu');
  $('#hname').textContent=db.s.name;novBell();
  $('#hlogo').src=myLogo();
- const tab={menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',news:'menu',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',ags:'menu',ag:'menu',settings:'menu'}[view[0]];
+ const tab={reports:'menu',report:'menu',menu:'menu',cash:'cash',archive:'cash',todo:'menu',requests:'menu',request:'menu',branches:'branches',branch:'branches',notices:'branches',news:'menu',summary:'clients',buys:'profit',agency:'profit',new:'home',shipedit:'home',profit:'profit',home:'home',edit:'home',inv:'home',clients:'clients',client:'clients',accounts:'menu',ags:'menu',ag:'menu',settings:'menu'}[view[0]];
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===tab));
  sumCur=null;
  V[view[0]](view[1]);
@@ -626,7 +626,7 @@ const find=id=>db.invoices.find(i=>i.id===id);
  on('[data-dinv]',d=>{const l=p.debts[+d.dinv];if(l.length===1)go('inv',l[0].id);else{backTo=['todo'];go('client',l[0].clientId)}});
  on('[data-rem]',d=>{const l=p.debts[+d.rem];openWa(cli(l[l.length-1]).phone,reminder(l))});
 };
-const ICONS={branches:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-5h13L20 10"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg>',requests:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',cash:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>',todo:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5"/></svg>',home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>',clients:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>',accounts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',new:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
+const ICONS={reports:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8v4M12 13.5v.5"/></svg>',branches:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l1.5-5h13L20 10"/><path d="M5 10v9h14v-9"/><path d="M9 19v-5h6v5"/></svg>',requests:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg>',cash:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="2.8"/><path d="M6.5 9.5v.1M17.5 15.5v.1"/></svg>',todo:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5"/></svg>',home:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',profit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>',clients:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6"/><path d="M16 5a3.500 3.500 0 010 6.500M18 14.500c2 .800 3 2.800 3 5.500"/></svg>',accounts:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>',settings:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>',new:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'};
 
 let sumP=(()=>{try{return localStorage.getItem('scandell-sump')||'dia'}catch(e){return 'dia'}})();
 const SUMP=[['dia','Hoy'],['semana','7 días'],['mes','Mes'],['anio','Año'],['todo','Todo']];
@@ -665,6 +665,7 @@ V.menu=()=>{
  ${tile('home','Facturas',`${n(db.invoices.length,'factura','facturas')}, por cobrar ${usd(owed)}`)}
  ${tile('cash','Caja','Tu dinero, cambios y retiros')}
  ${tile('profit','Ganancias','Cuánto gana tu negocio')}
+ ${tile('reports',(n=>n?`Comentarios (${n})`:'Comentarios')(reps.filter(r=>r.estado==='recibido').length),reps.filter(r=>r.estado==='recibido').length?'Reportes nuevos por atender':'Errores, ideas y quejas',reps.some(r=>r.estado==='recibido')?'gold':'')}
  ${tile('clients','Clientes',`${n(db.clients.length,'cliente','clientes')} y sus compras`)}
  ${tile('branches','Sucursales','Tus sucursales, clientes y tasas')}
  ${tile('settings','Ajustes','Cuentas de pago, tarifas y copia')}
@@ -1055,6 +1056,7 @@ async function reqCall(path,body){
  if(!r.ok||!d.ok)throw new Error(d.error||'El servidor no respondió bien.');
  return d;
 }
+let reps=[],repF={st:'nuevos',cat:'todas',org:'todos'};
 async function loadReqs(quiet){
  const p=portal();
  if(!p.server||!p.key||navigator.onLine===false)return;
@@ -1064,6 +1066,7 @@ async function loadReqs(quiet){
   await syncBranchClients(false);
   const d=await reqCall('/api/dueno/solicitudes');
   try{await loadRevs()}catch(e){}
+  try{const rp=await reqCall('/api/dueno/reportes');reps=rp.reportes}catch(e){}
   try{const pb=await reqCall('/api/dueno/publicaciones');pubs=new Set((pb.publicadas||[]).map(x=>x.cliente+'|'+x.numero))}catch(e){}
   reqs=d.solicitudes;reqErr='';reqAt=new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});novScan();
  }catch(e){reqErr=e instanceof TypeError?'No hubo conexión con el servidor.':e.message}
@@ -1169,6 +1172,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v67',titulo:'v67 · Comentarios y reportes',det:'Nuevo apartado Comentarios en el menú: tus clientes y sucursales te envían errores, sugerencias, quejas o preguntas (con captura opcional, su versión de la app, su dispositivo y la pantalla donde estaban). Los ves con filtros por tipo y origen, respondes dentro de la app y marcas En revisión o Resuelto; ellos ven el estado y pueden valorar tu respuesta con 👍/👎. Llegan a la campana. Máximo 5 por persona al día y se guardan 90 días.'},
  {id:'app:v66',titulo:'v66 · Compensación por demora y tarifas para el cliente',det:'Si un pedido se pasa del tiempo prometido, en su factura te aparece "Compensación por demora": pones el bono y el cliente elige en su app cómo recibirlo (efectivo, fondo, regalo o propina). Tú lo aplicas con un toque: el efectivo sale de la Caja, el fondo no la toca y todo queda como gasto. Además, tus clientes directos ven en su cuenta las tarifas por libra y el tiempo promedio de envío (solo cuando hay 3 envíos o más entregados).'},
  {id:'app:v65',titulo:'v65 · Cambios guiados y cumpleaños',det:'Cuando un cliente pide cambios en una factura, ahora los indica con un formulario (método de pago, cantidad, artículo o nota) y tú los aplicas con un toque en "Aplicar este cambio". Además puedes anotar el cumpleaños de cada cliente en su ficha (los de las sucursales los ponen ellas o el propio cliente): te aviso 7 días antes, un día antes y el mismo día, y en Clientes > Cumpleaños los felicitas por WhatsApp. Además, en las peticiones de anulación de una sucursal ahora puedes "Ver factura" o "Eliminar y avisar" con un toque.'},
  {id:'app:v64',titulo:'v64 · El cliente elige cómo pagar y cargos en pesos',det:'Al pedir, el cliente marca uno o varios métodos de pago y ve la información de su sucursal. Verás "Cómo piensa pagar" en cada solicitud, la factura trae esos métodos marcados (puedes cambiarlos en el editor) y solo muestra las cuentas elegidas. Las sucursales ahora ponen % de cargo en Efectivo CUP y Tarjeta CUP y la factura lo desglosa como línea aparte.'},
@@ -1225,6 +1229,7 @@ function novScan(){
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
  for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
  for(const w of compNovs())want.push(w);
+ for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
@@ -1243,7 +1248,7 @@ function novScan(){
  for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1440,6 +1445,46 @@ async function syncComps(force){
   if(ch){save();novScan();if(view[0]==='inv')render()}
  }catch(e){}
 }
+/* comentarios y reportes de clientes y sucursales */
+const REP_ST={recibido:'Recibido',revision:'En revisión',resuelto:'Resuelto'};
+V.reports=()=>{
+ syncReps();
+ const f=repF,l=reps.filter(r=>(f.st==='todos'||(f.st==='nuevos'?r.estado==='recibido':r.estado===f.st))&&(f.cat==='todas'||r.categoria===f.cat)&&(f.org==='todos'||r.tipo===f.org));
+ const n=s=>reps.filter(r=>s==='todos'||(s==='nuevos'?r.estado==='recibido':r.estado===s)).length;
+ app.innerHTML=`<h2>Comentarios</h2>
+ <div class="seg">${[['nuevos','Nuevos'],['revision','En revisión'],['resuelto','Resueltos'],['todos','Todos']].map(([k,t])=>`<button data-rs="${k}" class="${f.st===k?'on':''}">${t} (${n(k)})</button>`).join('')}</div>
+ <div class="row"><div><label for="rfc">Tipo</label><select id="rfc"><option value="todas">Todos</option>${['Error','Sugerencia','Queja','Pregunta','Otra'].map(c=>`<option ${f.cat===c?'selected':''}>${c}</option>`).join('')}</select></div><div><label for="rfo">De</label><select id="rfo"><option value="todos">Todos</option><option value="cliente" ${f.org==='cliente'?'selected':''}>Clientes</option><option value="sucursal" ${f.org==='sucursal'?'selected':''}>Sucursales</option></select></div></div>
+ ${l.map(r=>`<button class="item" data-rp="${esc(r.id)}"><div><b>${esc(r.categoria)} · ${esc(r.nombre||'Sin nombre')}${r.tipo==='sucursal'?' (sucursal)':''}</b><small>${esc(fdate(r.fecha.slice(0,10)))} · ${esc(REP_ST[r.estado])}${r.captura?' · con captura':''}${r.valor?' · '+(r.valor==='up'?'👍':'👎'):''}</small><small>${esc(r.texto.slice(0,110))}</small></div></button>`).join('')||'<p class="empty">No hay comentarios en esta lista.</p>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ app.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{repF.st=b.dataset.rs;render()});
+ $('#rfc').onchange=e=>{repF.cat=e.target.value;render()};$('#rfo').onchange=e=>{repF.org=e.target.value;render()};
+ app.querySelectorAll('[data-rp]').forEach(b=>b.onclick=()=>{backTo=['reports'];go('report',b.dataset.rp)});
+ $('#back').onclick=back;
+};
+let repAt=0;
+async function syncReps(){
+ const p=portal();if(!p.server||!p.key||navigator.onLine===false||Date.now()-repAt<20000)return;
+ try{const d=await reqCall('/api/dueno/reportes');repAt=Date.now();const a=JSON.stringify(reps.map(r=>[r.id,r.estado,r.valor,r.resp]));reps=d.reportes;novScan();if(a!==JSON.stringify(reps.map(r=>[r.id,r.estado,r.valor,r.resp]))&&view[0]==='reports')render()}catch(e){}
+}
+V.report=id=>{
+ const r=reps.find(x=>x.id===id);if(!r)return swap('reports');
+ app.innerHTML=`<h2>${esc(r.categoria)}</h2>
+ <p class="cname">${esc(r.nombre||'Sin nombre')} <small>(${r.tipo==='sucursal'?'sucursal':'cliente'} · ${esc(r.telefono)})</small></p>
+ <div class="line"><span style="white-space:pre-wrap">${esc(r.texto)}</span><small style="display:block;margin-top:8px">${esc(fdate(r.fecha.slice(0,10)))} · ${esc(REP_ST[r.estado])}</small></div>
+ <div class="line"><small style="display:block">App: ${esc(r.ver||'—')}</small><small style="display:block">Dispositivo: ${esc(r.dispositivo||'—')}</small><small style="display:block">Pantalla donde estaba: ${esc(r.pantalla||'—')}</small></div>
+ ${r.captura?'<div id="rcap"><button id="rcb">Ver captura</button></div>':''}
+ ${r.valor?`<p class="note">El usuario valoró tu respuesta: ${r.valor==='up'?'👍 le sirvió':'👎 no le sirvió'}.</p>`:''}
+ <label for="rrs">Tu respuesta (el usuario la ve en su app)</label><textarea id="rrs" rows="4" maxlength="600">${esc(r.resp)}</textarea>
+ <div class="actions"><button class="gold" id="rok">Responder y marcar resuelto</button><button id="rrv">${r.estado==='revision'?'Ya está en revisión':'Marcar en revisión'}</button></div>
+ <div class="actions"><button id="rwa">Responder por WhatsApp</button><button id="back">Volver</button></div>`;
+ const send=async(estado,resp)=>{try{await reqCall('/api/dueno/reporte/responder',{id,estado,resp});r.estado=estado;if(resp)r.resp=resp;r.visto=true;novScan();toast('Listo.');render()}catch(e){toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}};
+ $('#rok').onclick=()=>{const t=$('#rrs').value.trim();if(!t)return toast('Escribe la respuesta.');send('resuelto',t)};
+ $('#rrv').onclick=()=>send('revision',$('#rrs').value.trim());
+ $('#rwa').onclick=()=>openWa(r.telefono,`Hola ${(r.nombre||'').split(' ')[0]}, te escribo de ${db.s.name} sobre tu comentario: "${r.texto.slice(0,80)}"\n\n${$('#rrs').value.trim()}`);
+ if($('#rcb'))$('#rcb').onclick=async()=>{$('#rcb').disabled=true;try{const d=await reqCall('/api/dueno/reporte/captura',{id});$('#rcap').innerHTML=d.captura?`<img src="${esc(d.captura)}" alt="Captura" style="max-width:100%;border-radius:10px">`:'<p class="empty">No hay captura.</p>'}catch(e){toast('No se pudo cargar la captura.');$('#rcb').disabled=false}};
+ $('#back').onclick=back;
+ if(!r.visto){r.visto=true;novScan();reqCall('/api/dueno/reporte/visto',{id}).catch(()=>{})}
+};
 /* petición de anulación: busca la factura aquí y ofrece revisarla o eliminarla directo */
 const petInv=(p,x)=>{const l=db.invoices.filter(i=>i.number===p.numero);return l.find(i=>{const c=client(i.clientId);return c&&c.branch&&c.branch.id===x.id})||(l.length===1?l[0]:null)};
 const petClean=i=>!(i.payments||[]).length&&!db.invoices.some(o=>o.orderId===i.id)&&!ledger().some(e=>e.src.inv===i||e.src.o===i);
@@ -3517,7 +3562,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v66';
+const APP_VER='v67';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
