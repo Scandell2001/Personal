@@ -1197,6 +1197,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v69',titulo:'v69 · Cargo extra por transferencia',det:'En Cuentas de pago puedes poner un % de cargo extra para la transferencia CUP. Las facturas que la incluyan mostrarán cuánto paga el cliente en CUP con ese cargo ya sumado.'},
  {id:'app:v68',titulo:'v68 · Rediseño',det:'Menú con tarjeta de Atención (lo que requiere tu acción), copia de seguridad en una fila discreta con «Mañana», botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
  {id:'app:v67',titulo:'v67 · Comentarios y reportes',det:'Nuevo apartado Comentarios en el menú: tus clientes y sucursales te envían errores, sugerencias, quejas o preguntas (con captura opcional, su versión de la app, su dispositivo y la pantalla donde estaban). Los ves con filtros por tipo y origen, respondes dentro de la app y marcas En revisión o Resuelto; ellos ven el estado y pueden valorar tu respuesta con 👍/👎. Llegan a la campana. Máximo 5 por persona al día y se guardan 90 días.'},
  {id:'app:v66',titulo:'v66 · Compensación por demora y tarifas para el cliente',det:'Si un pedido se pasa del tiempo prometido, en su factura te aparece "Compensación por demora": pones el bono y el cliente elige en su app cómo recibirlo (efectivo, fondo, regalo o propina). Tú lo aplicas con un toque: el efectivo sale de la Caja, el fondo no la toca y todo queda como gasto. Además, tus clientes directos ven en su cuenta las tarifas por libra y el tiempo promedio de envío (solo cuando hay 3 envíos o más entregados).'},
@@ -1732,10 +1733,12 @@ async function brandLogo(c){
 }
 const PAYSEL=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
 const payKeep=(m,sel)=>!sel||!sel.length||sel.some(s=>m===s||m.startsWith(s));
-function accountLines(c,sel){
+const transferPct=()=>{const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
+function accountLines(c,sel,cup){
  const ct=brandOf(c).contact;
  return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
   a=m_note(a);
+  if(a.m.startsWith('Transferencia')&&transferPct()){const p=transferPct();a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')} %`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
   return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
  });
 }
@@ -1874,7 +1877,7 @@ function drawInvoice(inv,logo,S=1){
   if(db.s.rateNote&&t.due&&!inv.cancelled){y+=34;text(db.s.rateNote,W/2,y,22,400,'#8b8990','center')}
   y+=34;
 
-  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c,inv.payMethods):[];
+  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c,inv.payMethods,num(inv.rate)?dueCup(inv):0):[];
   if(acc.length)card('accounts',top=>{
    y=top+16;block('Formas de pago',L,R-L,30,'#7d6420',700);
    for(const a of acc){y+=14;block(a.m,L,R-L,27,'#16151a',700);block(a.info,L,R-L,27,'#55535a')}
@@ -1952,7 +1955,7 @@ function drawSummary(c,logo,S=1){
   text(cupText(d.cup),R,top+122,28,400,'#d6d3dc','right');
   y=top+176;
   if(hasFund(c.id)){card('credit',()=>block('Tu fondo: '+fundText(fundBal(c.id)),28,'#216b3a',700))}
-  const acc=d.due?accountLines(c):[];
+  const acc=d.due?accountLines(c,undefined,d.cup):[];
   if(acc.length)card('acc',()=>{block('Formas de pago',30,'#7d6420',700);for(const a of acc){y+=10;block(a.m,26,'#16151a',700);block(a.info,26,'#55535a')}},'rgba(255,249,230,.95)');
   y+=40;let ts=34;x.font=font(ts,700,true);while(x.measureText(thanks(c.name)).width>R-L&&ts>20)x.font=font(--ts,700,true);
   text(thanks(c.name),W/2,y,ts,700,'#8a6a12','center',true);
@@ -3583,12 +3586,12 @@ const svcOpts=(agId,sel)=>{const a=agById(agId);return '<option value="">Sin ele
 V.accounts=()=>{
  const hint={'Efectivo USD':'Ej.: Pago al entregar el pedido','Efectivo CUP':'Ej.: Pago al entregar el pedido','Zelle':'Nombre y correo o teléfono de Zelle','PayPal':'Correo o enlace de PayPal','Transferencia CUP (Transfermóvil)':'Número de tarjeta, titular y teléfono a confirmar'};
  app.innerHTML=`<h2>Cuentas de pago</h2><p>Lo que escribas aquí aparece en las facturas con saldo pendiente. Deja vacío lo que no quieras mostrar.</p>`+
-  METHODS.map((m,n)=>`<label for="m${n}">${m}</label><textarea id="m${n}" rows="3" placeholder="${hint[m]}">${esc(db.accounts[m])}</textarea>`).join('')+
+  METHODS.map((m,n)=>`<label for="m${n}">${m}</label><textarea id="m${n}" rows="3" placeholder="${hint[m]}">${esc(db.accounts[m])}</textarea>`+(m.startsWith('Transferencia')?`<label for="tpct">Cargo extra por transferencia (%)</label><input id="tpct" inputmode="decimal" maxlength="5" placeholder="Ej.: 10 (vacío = sin cargo)" value="${esc(db.s.transferPct||'')}"><small>Se suma automáticamente en las facturas con saldo en CUP que incluyan transferencia: verás cuánto paga el cliente con ese cargo.</small>`:'')).join('')+
   `<div class="actions"><button class="pri wide" id="ok">Guardar cuentas</button></div>`;
- $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
+ $('#ok').onclick=()=>{const tp=($('#tpct').value||'').trim().replace(',','.');if(tp&&!(/^\d+(\.\d+)?$/.test(tp)&&+tp<=100))return toast('El cargo debe ser un número entre 0 y 100.');METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());db.s.transferPct=tp&&+tp>0?tp:'';if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v68';
+const APP_VER='v69';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
