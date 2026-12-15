@@ -318,7 +318,7 @@ function calc(inv){
 }
 const has=v=>v!==undefined&&String(v).trim()!=='';
 /* saldo a favor: dinero del cliente que aún no se ha usado */
-const FUND_KIND={deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste'};
+const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste'};
 /* el fondo conserva la moneda en que se depositó */
 const fundBal=id=>{const r={USD:0,CUP:0};for(const f of db.fund)if(f.clientId===id)r[f.cur]+=f.amount;r.USD=Math.round(r.USD*100)/100;r.CUP=Math.round(r.CUP*100)/100;return r};
 const hasFund=id=>{const b=fundBal(id);return b.USD>0||b.CUP>0};
@@ -503,7 +503,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.7';
+const SERVER_NEED='2026-12-14.8';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -675,7 +675,7 @@ V.menu=()=>{
  }
  {const bl=bdList(7);if(bl.length)app.insertAdjacentHTML('afterbegin',`<div class="note" id="bdn"><b>🎂 Cumpleaños cerca</b>${bl.slice(0,4).map(({c,b})=>`<small style="display:block">${esc(c.name)} · ${bdWhen(b.days)}</small>`).join('')}<div class="actions" style="margin:10px 0 0"><button id="bdo">Ver cumpleaños</button></div></div>`),$('#bdo').onclick=()=>go('bday')}
  app.querySelectorAll('[data-to]').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.to)});
-  syncCumples(false);
+  syncCumples(false);syncComps(false);
 };
 
 let invLim=80;
@@ -1046,7 +1046,7 @@ async function aplicarRemesas(suc,d){
  for(const id of marcar){try{await reqCall('/api/dueno/cobro-aplicado',{id})}catch(e){}}
  return {nr,nc};
 }
-const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true)}catch(e){}};
+const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true);syncComps(true)}catch(e){}};
 async function reqCall(path,body){
  const p=portal();
  let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
@@ -1169,6 +1169,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v66',titulo:'v66 · Compensación por demora y tarifas para el cliente',det:'Si un pedido se pasa del tiempo prometido, en su factura te aparece "Compensación por demora": pones el bono y el cliente elige en su app cómo recibirlo (efectivo, fondo, regalo o propina). Tú lo aplicas con un toque: el efectivo sale de la Caja, el fondo no la toca y todo queda como gasto. Además, tus clientes directos ven en su cuenta las tarifas por libra y el tiempo promedio de envío (solo cuando hay 3 envíos o más entregados).'},
  {id:'app:v65',titulo:'v65 · Cambios guiados y cumpleaños',det:'Cuando un cliente pide cambios en una factura, ahora los indica con un formulario (método de pago, cantidad, artículo o nota) y tú los aplicas con un toque en "Aplicar este cambio". Además puedes anotar el cumpleaños de cada cliente en su ficha (los de las sucursales los ponen ellas o el propio cliente): te aviso 7 días antes, un día antes y el mismo día, y en Clientes > Cumpleaños los felicitas por WhatsApp. Además, en las peticiones de anulación de una sucursal ahora puedes "Ver factura" o "Eliminar y avisar" con un toque.'},
  {id:'app:v64',titulo:'v64 · El cliente elige cómo pagar y cargos en pesos',det:'Al pedir, el cliente marca uno o varios métodos de pago y ve la información de su sucursal. Verás "Cómo piensa pagar" en cada solicitud, la factura trae esos métodos marcados (puedes cambiarlos en el editor) y solo muestra las cuentas elegidas. Las sucursales ahora ponen % de cargo en Efectivo CUP y Tarjeta CUP y la factura lo desglosa como línea aparte.'},
  {id:'app:v63',titulo:'v63 · Aviso sin conexión, borrar clientes de sucursal y lenguaje neutro',det:'Si te quedas sin internet aparece una franja "Sin conexión" con botón Reconectar y la app sigue mostrando lo último guardado (sin conexión solo se lee). Ahora puedes eliminar a un cliente de una sucursal indicando el motivo (la sucursal recibe un aviso), y al eliminar una sucursal con clientes eliges: pasarlos a otra sucursal, quedártelos tú o eliminarlos. Textos en lenguaje neutro y enlace de acceso con ?s= para cada sucursal.'},
@@ -1217,11 +1218,13 @@ V.bday=()=>{
  $('#back').onclick=back;
  syncCumples(false);
 };
+function compNovs(){const o=[];for(const i of db.invoices){const c=(i.order||{}).comp;if(c&&c.state==='propuesta'&&c.choice)o.push({id:'cmp:'+i.id+':'+c.choice,t:'cmp',titulo:'Compensación: '+cli(i).name+' eligió '+(COMP_K[c.choice]||c.choice).split(' (')[0].toLowerCase(),det:'Pedido '+i.number+' · '+usd(Math.round(num(c.usd)*100))+' · aplícala desde la factura',go:['inv',i.id]})}return o}
 function novScan(){
  const first=!read(NOVK);
  const want=[];
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
  for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
+ for(const w of compNovs())want.push(w);
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
@@ -1240,7 +1243,7 @@ function novScan(){
  for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1389,6 +1392,54 @@ V.branches=async()=>{
  $('#lns').onclick=()=>{const q=portal(),link=webAddress($('#sl').value)||q.sucLink;if(!link)return toast('Primero escribe el enlace de la app de las sucursales.');setPortal({sucLink:link});linkList($('#lnsl'),sucs.map(x=>({id:x.id,name:x.nombre,phone:x.telefono,text:linkMsgSuc(x,link,q.link)})),'suc|'+link)};
 };
 let brSt={},lstOpen=false;
+/* compensación por demora: ofrezco un bono, el cliente elige cómo recibirlo y yo lo aplico */
+const COMP_K={efectivo:'En efectivo (sale de la Caja)',fondo:'A su fondo (no toca la Caja)',regalo:'Un regalo (se anota como gasto)',propina:'Propina para el negocio (sin gasto)'};
+function compBox(ord){
+ const t=agTime(ord),c=(ord.order||{}).comp;
+ if(!c&&!(t&&t.late))return '';
+ if(!c)return `<div class="line" id="cmpb"><b>Compensación por demora</b><small style="display:block;margin:4px 0 8px">Lleva ${t.late} día${t.late===1?'':'s'} de retraso. Ofrécele un bono: el cliente elige cómo recibirlo en su app.</small><label for="cmv">Bono (USD)</label><input id="cmv" inputmode="decimal" placeholder="Ej: 2.00"><div class="actions"><button class="gold" id="cmo">Ofrecer al cliente</button></div></div>`;
+ const m=usd(Math.round(num(c.usd)*100));
+ if(c.state==='aplicada')return `<div class="line" id="cmpb"><b>Compensación por demora: ${m}</b><small style="display:block">Aplicada${c.applied?': '+esc(COMP_K[c.applied]):''}${c.date?' · '+fdate(c.date):''}.</small></div>`;
+ const k=c.choice||'efectivo';
+ return `<div class="line" id="cmpb"><b>Compensación por demora: ${m}</b><small style="display:block;margin:4px 0 8px">${c.choice?'El cliente eligió: <b>'+esc(COMP_K[c.choice])+'</b>.':'Esperando que el cliente elija (puedes aplicarla tú sin esperar).'}</small>
+ <label for="cmk">Cómo se aplica</label><select id="cmk">${Object.entries(COMP_K).map(([v,t])=>`<option value="${v}" ${v===k?'selected':''}>${t}</option>`).join('')}</select>
+ <div id="cmwb"><label for="cmw">Sale de</label><select id="cmw">${walletOptions('Efectivo USD',WALLETS.filter(w=>!inCup(w)))}</select></div>
+ <div class="actions"><button class="gold" id="cmap">Aplicar</button><button id="cmq">Quitar oferta</button></div></div>`;
+}
+function compBind(ord){
+ const o=ord.order||{};
+ if($('#cmo'))$('#cmo').onclick=()=>{
+  const v=num($('#cmv').value);if(!(v>0))return toast('Escribe el bono en USD.');
+  o.comp={usd:String(v),state:'propuesta',date:today()};save();render();toast('Oferta publicada: el cliente la verá en su app.');
+ };
+ if($('#cmq'))$('#cmq').onclick=e=>sure(e.target,()=>{delete o.comp;save();render()});
+ if(!$('#cmap'))return;
+ const sw=()=>$('#cmwb').hidden=$('#cmk').value!=='efectivo';sw();$('#cmk').onchange=sw;
+ $('#cmap').onclick=e=>sure(e.target,()=>{
+  const c=o.comp,k=$('#cmk').value,v=num(c.usd),base={id:uid(),clientId:ord.clientId,type:'Compensación por demora',desc:'Pedido '+ord.number,date:today(),usdCents:Math.round(v*100)};
+  if(k==='efectivo')db.expenses.push({...base,account:$('#cmw').value,amount:v});
+  else if(k==='fondo'){db.expenses.push({...base,account:'',amount:0});db.fund.push({id:uid(),clientId:ord.clientId,cur:'USD',amount:v,kind:'compensacion',date:today(),note:'Compensación por demora '+ord.number})}
+  else if(k==='regalo')db.expenses.push({...base,account:'',amount:0,desc:'Regalo por demora · pedido '+ord.number});
+  c.state='aplicada';c.applied=k;c.date=today();
+  if(save()){render();toast('Compensación aplicada.');
+   if(portal().server&&portal().key)reqCall('/api/dueno/compensacion',{cliente:ord.clientId,numero:ord.number}).catch(()=>{})}
+ });
+}
+/* trae lo que los clientes eligieron */
+let cmAt=0;
+async function syncComps(force){
+ const p=portal();
+ if(!p.server||!p.key||navigator.onLine===false||!db.invoices.some(i=>(i.order||{}).comp))return;
+ if(!force&&Date.now()-cmAt<45000)return;
+ try{
+  const d=await reqCall('/api/dueno/compensaciones');cmAt=Date.now();let ch=false;
+  for(const x of d.compensaciones){
+   const i=db.invoices.find(k=>k.clientId===x.cliente&&k.number===x.numero&&!isShip(k)),c=i&&i.order&&i.order.comp;
+   if(c&&c.state==='propuesta'&&x.opcion&&c.choice!==x.opcion){c.choice=x.opcion;ch=true}
+  }
+  if(ch){save();novScan();if(view[0]==='inv')render()}
+ }catch(e){}
+}
 /* petición de anulación: busca la factura aquí y ofrece revisarla o eliminarla directo */
 const petInv=(p,x)=>{const l=db.invoices.filter(i=>i.number===p.numero);return l.find(i=>{const c=client(i.clientId);return c&&c.branch&&c.branch.id===x.id})||(l.length===1?l[0]:null)};
 const petClean=i=>!(i.payments||[]).length&&!db.invoices.some(o=>o.orderId===i.id)&&!ledger().some(e=>e.src.inv===i||e.src.o===i);
@@ -2115,6 +2166,7 @@ V.inv=async id=>{
  <div class="row"><div><label for="oag">Agencia</label><select id="oag">${agOpts(o.agencyId)}</select></div><div><label for="osv">Servicio</label><select id="osv">${svcOpts(o.agencyId,o.service)}</select></div></div>
  ${stepOf(ord)>=3||o.inAgency?`<label for="oin">Llegó a la agencia el</label><input id="oin" type="date" value="${esc(o.inAgency||'')}">`:''}
  <p class="note${agTime(ord)&&agTime(ord).late?' bad':''}" id="otm"${agTimeText(ord)?'':' hidden'}>${esc(agTimeText(ord))}</p>
+ ${compBox(ord)}
  <label for="ot">Número de rastreo (opcional)</label><input id="ot" value="${esc(o.tracking)}">
  <label for="on">Detalle para el cliente (opcional)</label><input id="on" value="${esc(o.note)}">
  <div class="actions"><button class="wide" id="owa">Enviar estado del pedido con la foto de la factura</button></div>`:''}
@@ -2275,6 +2327,7 @@ V.inv=async id=>{
   const sv=$('#osv');if(sv)sv.innerHTML=svcOpts(o.agencyId,o.service);
   const n=$('#otm'),tx=agTimeText(ord),tm=agTime(ord);n.hidden=!tx;n.textContent=tx;n.classList.toggle('bad',!!(tm&&tm.late));
  };
+ compBind(ord);syncComps(true);
  const agSave=()=>{if(o.arrived){delete o.pMin;delete o.pMax;freezeProm(ord)}save();agRefresh()};
  $('#oag').onchange=e=>{o.agencyId=e.target.value;agSave()};
  $('#osv').onchange=e=>{o.service=e.target.value;agSave()};
@@ -2484,7 +2537,7 @@ function portalData(c){
  let closed=0;
  const list=orders.filter(o=>open(o)||closed++<20).map(o=>{
   const e=shipOf(o),tr=o.order||{},n=days(o.date,tr.arrived);
-  return {...(o.via?{via:o.via}:{}),...((o.payMethods||[]).length?{metodos:o.payMethods}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
+  return {...(o.via?{via:o.via}:{}),...((o.payMethods||[]).length?{metodos:o.payMethods}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,...(tr.comp?{comp:{monto:usd(Math.round(num(tr.comp.usd)*100)),estado:tr.comp.state}}:{}),rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
  });
  /* envíos cuyo pedido ya no existe */
  for(const e of mine.filter(i=>isShip(i)&&!i.cancelled&&!orders.some(o=>o.id===i.orderId)).sort(newest))list.push({factura:null,envio:portalInvoice(e)});
@@ -2496,7 +2549,15 @@ function portalData(c){
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
-const portalStore=()=>({nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
+/* tarifas por libra y tiempo promedio medido (solo con 3 o más envíos entregados; nada de la agencia sale de aquí) */
+function envioInfo(){
+ return ['express','air','sea'].map(k=>{
+  if(!num(db.s[k]))return null;
+  const ns=db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!isTestInv(i)&&(i.order||{}).service===k).map(i=>agTime(i)).filter(t=>t&&!t.open&&t.n>0).map(t=>t.n);
+  return {k,nombre:SVC_NAME[k],precio:String(db.s[k]),dias:ns.length>=3?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0};
+ }).filter(Boolean);
+}
+const portalStore=()=>({envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -3456,7 +3517,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v65';
+const APP_VER='v66';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
