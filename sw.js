@@ -1,5 +1,5 @@
 // Cambia el número de versión cada vez que publiques cambios
-const V='scandell-v74';
+const V='scandell-v75';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 const OPT=['logo.png']; // si falta en el repositorio, la app se instala igual
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(async c=>{await c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})));await Promise.all(OPT.map(f=>c.add(new Request(f,{cache:'reload'})).catch(()=>{})))}).then(()=>self.skipWaiting())));

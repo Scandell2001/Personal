@@ -525,7 +525,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-15.3';
+const SERVER_NEED='2026-12-15.5';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -1050,7 +1050,7 @@ async function loadPagos(){
  for(const x of ult.values()){
   const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);
   if(!iv)continue;
-  const nv={id:x.id,metodo:x.metodo,fecha:x.fecha,nota:x.nota,estado:x.estado};
+  const nv={id:x.id,metodo:x.metodo,fecha:x.fecha,nota:x.nota,estado:x.estado,motivo:x.motivo||'pagado',detalle:x.detalle||null};
   if(JSON.stringify(iv.payClaim)!==JSON.stringify(nv)){iv.payClaim=nv;ch=true}
  }
  if(ch)save();
@@ -1262,6 +1262,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v75',titulo:'v75 · Resumen de pago del cliente',det:'Cuando el cliente avisa de un pago ahora cuenta cuánto pagó por cada método y qué hacer con lo que sobra o falta. En la factura ves la tabla y confirmas con un toque (registra el pago, la propina o el fondo), corriges los montos o pides una aclaración. También puede dejar una propina o pedir cancelar la factura.'},
  {id:'app:v74',titulo:'v74 · Mensajes de cobro corregidos',det:'En el mensaje de WhatsApp el total de la transferencia ya sale en negrita limpia y el cargo en su propia línea. Los clientes directos ahora ven tu cargo extra por transferencia (%) al elegir ese método.'},
  {id:'app:v73',titulo:'v73 · Confirmar pagos con el cliente',det:'En cada factura con saldo: mensaje de cobro por WhatsApp, su app, SMS o correo, con los datos del método que eligió (cada uno en su bloque). Cuando el cliente toca "Ya hice el pago" te llega una alerta; al registrar el cobro puedes enviarle el comprobante de recibido. Plantillas editables en Ajustes y titular en Cuentas de pago.'},
  {id:'app:v72',titulo:'v72 · Grupo de WhatsApp e invitar amigos',det:'Tu enlace de grupo está en Ajustes y lo ven tus clientes directos. Cada sucursal pone el suyo y los clientes pueden pedirlo. Tus clientes pueden ampliar el logo e invitar amigos. En facturas de Envío hay filtro por tipo de envío y agencia. Los métodos que marcas en la factura de envío son los que acepta el cliente, y en Cobro solo salen los que él eligió (botones: Añadir pago / Pagada (Completa)).'},
@@ -1903,6 +1904,21 @@ function sendAppMsg(clientId,text){
  c.appMsgs=(c.appMsgs||[]).concat({id:uid(),t:String(text).slice(0,1500),f:new Date().toISOString()}).slice(-10);
  save();syncSoon(500);return true;
 }
+/* lo que el cliente dijo en "Resumen de mi pago": tabla por método, diferencia y qué quiere hacer con ella */
+const CL_SOBRA={propina:'dejarlo como propina',fondo:'añadirlo a su fondo',devolver:'que se lo devuelvas',otra:'otra cosa (mira la nota)'};
+const CL_FALTA={despues:'pagará el resto después',fondo:'completar con su fondo',ahora:'pagará la diferencia ahora',ajuste:'pide un ajuste (mira la nota)'};
+function claimCard(inv){
+ const c=inv.payClaim;
+ if(inv.cancelled&&c&&c.motivo!=='cancelar'||!c||c.estado!=='pendiente')return '';
+ const nm=esc(firstName(cli(inv).name)||'El cliente'),d=c.detalle||{},ls=d.lineas||[],mt=c.motivo||'pagado';
+ const title=mt==='cancelar'?`🗑️ ${nm} pide cancelar esta factura`:mt==='propina'?`🎁 ${nm} quiere dejar una propina`:`💰 ${nm} avisó que ya pagó${c.metodo?' con '+esc(c.metodo):''}`;
+ const money=l=>l.cur==='CUP'?Math.round(l.monto).toLocaleString('en-US')+' CUP':l.monto.toFixed(2)+' USD';
+ const tab=ls.length&&mt!=='cancelar'?`<div style="margin:8px 0">${ls.map(l=>`<div class="row"><span>${esc(l.metodo)}</span><b>${money(l)}</b></div>${l.cur==='CUP'&&l.base&&l.base!==l.monto?`<div class="row"><small>Sin el cargo extra</small><small>${Math.round(l.base).toLocaleString('en-US')} CUP</small></div>`:''}`).join('')}
+  ${mt!=='propina'?`<div class="row"><span>Declara ≈</span><b>${(d.usd||0).toFixed(2)} USD</b></div><div class="row"><span>Debe</span><b>${usd(calc(inv).due)}</b></div>${d.dif>=0.01?`<div class="row"><span>Le sobra</span><b>${d.dif.toFixed(2)} USD</b></div><small>Quiere: ${esc(CL_SOBRA[d.destino]||'—')}</small>`:d.dif<=-0.01?`<div class="row"><span>Le falta</span><b>${(-d.dif).toFixed(2)} USD</b></div><small>Quiere: ${esc(CL_FALTA[d.destino]||'—')}${d.destino==='despues'&&d.fechaResto?' ('+esc(d.fechaResto)+')':''}</small>`:'<small>✅ Justo lo que debe</small>'}`:`<div class="row"><span>Propina ≈</span><b>${(d.usd||0).toFixed(2)} USD</b></div>`}</div>`:'';
+ const acts=mt==='cancelar'?`<button class="del" id="cfc">Aprobar cancelación</button><button id="cfr">Rechazar</button><button id="cfa">Responder</button>`
+  :ls.length?`<button class="pri" id="${mt==='propina'?'cfp':'cfr2'}">${mt==='propina'?'Registrar propina':'Confirmar y registrar'}</button>${mt==='propina'?'':'<button id="cfx">Corregir montos</button>'}<button id="cfa">Pedir aclaración</button>`:`<button id="cfa">Pedir aclaración</button>`;
+ return `<div class="card" id="pclaim" style="border:2px solid var(--gold)"><b>${title}</b><small>${fdate(String(c.fecha).slice(0,10))}${c.nota?' · «'+esc(c.nota)+'»':''}. ${mt==='cancelar'?'Si el pedido ya está en marcha, mejor rechazar.':'Verifica que te llegó antes de registrarlo.'}</small>${tab}<div class="actions">${acts}</div><div id="cfbox" hidden><label for="cft">Mensaje para el cliente</label><textarea id="cft" rows="3" maxlength="400"></textarea><button class="pri wide" id="cfs">Enviar por la app</button></div></div>`;
+}
 /* botones: WhatsApp, app, SMS, correo y llamada */
 function sendRow(prefix,inv,mk){
  const c=cli(inv),has=!!c.phone;
@@ -2396,6 +2412,7 @@ V.inv=async id=>{
  ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: la sucursal aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
  <p>${esc(c.name)}: ${usd(t.total)}${t.paid&&t.due?`, resta ${usd(t.due)}`:''}</p>
  <div id="shs"></div>
+ ${claimCard(inv)}
  <h3>Cobro</h3>
  ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}${p.viaSuc?` · vía ${esc(p.viaSuc)}`:''}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
  ${(inv.payments||[]).length&&!inv.cancelled&&(cli(inv).phone||cli(inv).email)?`<h4 style="margin:12px 0 4px">Enviar comprobante de recibido</h4>${sendRow('rcp',inv)}`:''}
@@ -2407,7 +2424,6 @@ V.inv=async id=>{
   <div id="over"></div>
   <div class="actions"><button id="addp">Añadir pago</button><button class="pri" id="full">Pagada (Completa)</button>${hasFund(inv.clientId)?`<button class="gold wide" id="usec">Aplicar Fondo (${fundText(fundBal(inv.clientId))})</button>`:''}</div><div id="fapp"></div>`:''}
  ${!inv.cancelled&&t.due&&(cli(inv).phone||cli(inv).email)?`<h3>Confirmar el pago con el cliente</h3>
- ${inv.payClaim&&inv.payClaim.estado==='pendiente'?`<div class="card" id="pclaim" style="border:2px solid var(--gold)"><b>💰 ${esc(firstName(cli(inv).name)||'El cliente')} avisó que ya pagó${inv.payClaim.metodo?' con '+esc(inv.payClaim.metodo):''}</b><small>${fdate(String(inv.payClaim.fecha).slice(0,10))}${inv.payClaim.nota?' · «'+esc(inv.payClaim.nota)+'»':''}. Verifica que te llegó y regístralo en Cobro.</small></div>`:''}
  <p class="muted">Le envías el total y los datos de pago de lo que eligió${(inv.payMethods||[]).length?' ('+esc(inv.payMethods.join(', '))+')':''}.</p>
  ${sendRow('pcf',inv)}`:''}
 <h3>Tu ganancia (privado)</h3>
@@ -2427,6 +2443,11 @@ V.inv=async id=>{
  <div class="actions"><button id="edit">Editar</button><button id="void">${inv.cancelled?'Reactivar':'Cancelar factura'}</button><button class="del wide" id="rm">Eliminar factura</button></div><div id="rmbox"></div>`;
  /* la vista previa se dibuja solo cuando la pides y se abre en pantalla completa */
  sendBind('pcf',inv,ch=>payMsg(inv,ch));sendBind('rcp',inv,ch=>rcptMsg(inv,ch));
+ const tellClaim=txt=>{if(!sendAppMsg(inv.clientId,txt)){toast('Este cliente no usa la app.');return false}toast('Mensaje enviado por la app.');return true};
+ if($('#cfa'))$('#cfa').onclick=()=>{$('#cfbox').hidden=!$('#cfbox').hidden;if(!$('#cfbox').hidden)$('#cft').focus()};
+ if($('#cfs'))$('#cfs').onclick=()=>{const t=$('#cft').value.trim();if(!t)return toast('Escribe el mensaje.');if(tellClaim(t)){$('#cft').value='';$('#cfbox').hidden=true}};
+ if($('#cfc'))$('#cfc').onclick=e=>sure(e.target,()=>{inv.cancelled=true;claimDone();tellClaim('La tienda aprobó cancelar la factura '+inv.number+'.');save();render()});
+ if($('#cfr'))$('#cfr').onclick=()=>{claimDone();tellClaim('Por ahora no podemos cancelar la factura '+inv.number+' porque el pedido ya está en marcha. Escríbenos si tienes dudas.');save();render()};
  $('#pvb').onclick=async()=>{
   const b=$('#pvb');b.disabled=true;
   try{
@@ -2545,6 +2566,21 @@ V.inv=async id=>{
   };
   $('#addp').onclick=()=>register(false);
   $('#full').onclick=()=>register(true);
+  /* el aviso del cliente: confirmar con un toque, corregir o pedir aclaración */
+  const cl=inv.payClaim,cld=(cl&&cl.detalle)||{};
+  const claimRows=()=>(cld.lineas||[]).map(l=>({m:METHODS.find(x=>x.startsWith(l.metodo))||MM[0],a:String(l.base||l.monto)}));
+  const sendTxt=txt=>{if(!sendAppMsg(inv.clientId,txt))return toast('Este cliente no usa la app.');toast('Mensaje enviado por la app.');return true};
+  if($('#cfr2'))$('#cfr2').onclick=()=>{
+   rows=claimRows();draw();register(false);
+   if(cld.destino==='propina'&&$('#o3'))$('#o3').click();
+   else if(cld.destino==='fondo'&&$('#o2'))$('#o2').click();
+  };
+  if($('#cfx'))$('#cfx').onclick=()=>{rows=claimRows();draw();$('#prows').scrollIntoView({block:'center'})};
+  if($('#cfp'))$('#cfp').onclick=()=>{
+   const out=(cld.lineas||[]).map(l=>{const m=METHODS.find(x=>x.startsWith(l.metodo))||l.metodo,r=l.cur==='CUP'?num(inv.rate):1;return r?{id:uid(),usdCents:0,method:m,amount:l.base||l.monto,got:l.base||l.monto,cur:l.cur,rate:l.cur==='CUP'?r:undefined,date:today(),tip:Math.round((l.base||l.monto)/r*100)}:null});
+   if(out.some(x=>!x))return toast('Escribe la tasa de este cobro.');
+   payAll(out);
+  };
   if($('#usec'))$('#usec').onclick=()=>{
    const b=fundBal(inv.clientId),due=calc(inv).due,rate=num(inv.rate);
    const u0=Math.min(b.USD,due/100),rest=due-Math.round(u0*100);
@@ -3797,7 +3833,7 @@ V.tpls=()=>{
  $('#rs').onclick=()=>{db.s.tpl={};if(save()){toast('Plantillas restauradas.');render()}};
 };
 
-const APP_VER='v74';
+const APP_VER='v75';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
