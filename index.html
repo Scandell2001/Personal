@@ -487,19 +487,22 @@ function lock(recover=false){
  };
  $('#li').focus();
 }
-/* vuelve a pedir el PIN tras un minuto fuera de la app */
+/* vuelve a pedir el PIN al volver a la app, pasado el tiempo que elijas (por defecto 1 minuto) */
 let hiddenAt=0;
+const lockSecs=()=>{let v=null;try{v=localStorage.getItem('scandell-locksecs')}catch(e){}return v===null||v===''||isNaN(+v)?60:+v};
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)hiddenAt=Date.now();
- else if(hiddenAt&&Date.now()-hiddenAt>60000&&$('#lock').hidden)lock();
+ else if(hiddenAt&&lockSecs()>0&&Date.now()-hiddenAt>lockSecs()*1000&&$('#lock').hidden)lock();
 });
 function securityBox(){
  const box=$('#sec');
  if(pinData()){
-  box.innerHTML=`<p>El PIN está activado. Se pide al abrir la app y tras un minuto fuera de ella.</p>
+  box.innerHTML=`<p>El PIN está activado. Se pide al abrir la app y cuando vuelves a ella pasado el tiempo que elijas.</p>
+  <label for="lks">Pedir mi PIN cuando vuelvo a la app</label><select id="lks">${[[0,'Nunca'],[30,'A los 30 segundos'],[60,'Al minuto'],[300,'A los 5 minutos'],[900,'A los 15 minutos']].map(([v,t])=>`<option value="${v}" ${lockSecs()===v?'selected':''}>${t}</option>`).join('')}</select>
   <label for="po">PIN actual (para quitarlo o cambiarlo)</label><input id="po" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
   <div class="actions"><button class="del" id="poff">Quitar PIN</button><button id="pnow">Bloquear ahora</button></div>`;
   $('#pnow').onclick=()=>lock();
+  $('#lks').onchange=e=>{try{localStorage.setItem('scandell-locksecs',e.target.value)}catch(x){}toast('Listo. Se aplicará la próxima vez que salgas de la app.')};
   $('#poff').onclick=async()=>{const d=pinData();if(await hash(d.salt,$('#po').value)!==d.pin)return toast('Ese no es tu PIN actual.');write(PIN_KEY,null);securityBox();toast('PIN quitado.')};
   return;
  }
@@ -522,7 +525,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-15.2';
+const SERVER_NEED='2026-12-15.3';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -1038,6 +1041,20 @@ async function loadRevs(){
  }
  if(ch)save();
 }
+/* "Ya hice el pago": avisos del cliente que el dueño verifica y confirma */
+let pagosAv=[];
+async function loadPagos(){
+ const d=await reqCall('/api/dueno/pagos-aviso');pagosAv=d.pagos||[];
+ let ch=false;const ult=new Map();
+ for(const x of pagosAv){const k=x.cliente+'|'+x.numero;if(!ult.has(k))ult.set(k,x)}
+ for(const x of ult.values()){
+  const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);
+  if(!iv)continue;
+  const nv={id:x.id,metodo:x.metodo,fecha:x.fecha,nota:x.nota,estado:x.estado};
+  if(JSON.stringify(iv.payClaim)!==JSON.stringify(nv)){iv.payClaim=nv;ch=true}
+ }
+ if(ch)save();
+}
 /* el cambio que pidió el cliente, ordenado, y cómo aplicarlo con un toque */
 const CAMBIO_T={pago:'💳 Cambiar el pago',articulo:'🛍️ Artículo',cantidad:'🔢 Cantidad',otro:'💬 Otro'};
 function cambioResumen(c){
@@ -1138,6 +1155,7 @@ async function loadReqs(quiet){
   await syncBranchClients(false);
   const d=await reqCall('/api/dueno/solicitudes');
   try{await loadRevs()}catch(e){}
+  try{await loadPagos()}catch(e){}
   try{const rp=await reqCall('/api/dueno/reportes');reps=rp.reportes}catch(e){}
   try{const pb=await reqCall('/api/dueno/publicaciones');pubs=new Set((pb.publicadas||[]).map(x=>x.cliente+'|'+x.numero))}catch(e){}
   reqs=d.solicitudes;reqErr='';reqAt=new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});novScan();
@@ -1244,6 +1262,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v73',titulo:'v73 · Confirmar pagos con el cliente',det:'En cada factura con saldo: mensaje de cobro por WhatsApp, su app, SMS o correo, con los datos del método que eligió (cada uno en su bloque). Cuando el cliente toca "Ya hice el pago" te llega una alerta; al registrar el cobro puedes enviarle el comprobante de recibido. Plantillas editables en Ajustes y titular en Cuentas de pago.'},
  {id:'app:v72',titulo:'v72 · Grupo de WhatsApp e invitar amigos',det:'Tu enlace de grupo está en Ajustes y lo ven tus clientes directos. Cada sucursal pone el suyo y los clientes pueden pedirlo. Tus clientes pueden ampliar el logo e invitar amigos. En facturas de Envío hay filtro por tipo de envío y agencia. Los métodos que marcas en la factura de envío son los que acepta el cliente, y en Cobro solo salen los que él eligió (botones: Añadir pago / Pagada (Completa)).'},
  {id:'app:v71',titulo:'v71 · Facturas por pasos y envío con confirmación',det:'Crear una factura ahora es por pasos. La vista previa es un botón arriba a la derecha. La factura de envío también la puede aceptar, pedir cambios o rechazar el cliente, y elige cómo pagará.'},
  {id:'app:v70',titulo:'v70 · Las alertas ya no desaparecen',det:'Cuando atiendes algo desde una alerta de la campana, ahora pasa leída al Archivo (30 días) en vez de borrarse.'},
@@ -1305,6 +1324,7 @@ function novScan(){
  const want=[];
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
  for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
+ for(const x of pagosAv){if(x.visto||x.estado!=='pendiente')continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv||iv.cancelled)continue;want.push({id:'pay:'+x.id,t:'pay',titulo:cli(iv).name+' avisó de su pago',det:'Factura '+iv.number+(x.metodo?' · '+x.metodo:'')+' · verifica y confirma',go:['inv',iv.id]})}
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
@@ -1327,7 +1347,7 @@ function novScan(){
  for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={pay:'💰',rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
@@ -1788,13 +1808,117 @@ const payKeep=(m,sel)=>!sel||!sel.length||sel.some(s=>m===s||m.startsWith(s));
 const transferPct=()=>{const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
 function accountLines(c,sel,cup){
  const ct=brandOf(c).contact;
- return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
+ return METHODS.map(m=>({m,info:((db.accounts[m]||'').trim()+(((db.s.holders||{})[m]||'').trim()?'\nTitular: '+db.s.holders[m].trim():'')).trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
   a=m_note(a);
   if(a.m.startsWith('Transferencia')&&transferPct()){const p=transferPct();a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')} %`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
   return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
  });
 }
 function m_note(a){const n=(db.s.transferNote||'').trim();return a.m.startsWith('Transferencia')&&n&&!a.info.includes(n)?{...a,info:a.info+'\n'+n}:a}
+
+
+/* ---------- mensajes para confirmar y comprobar pagos (WhatsApp, SMS, correo, app) ---------- */
+const TPL_DEF={
+ wa:{hi:'Hola {nombre} 👋\nSoy de *{tienda}*.',bye:'Gracias por tu confianza 🙏',note:'📲 _No olvides actualizar tus movimientos en tu aplicación._'},
+ sms:{hi:'Hola {nombre}, soy de {tienda}.',bye:'Gracias.',note:'Actualiza tus movimientos en la app.'},
+ mail:{hi:'Hola {nombre},',bye:'Un saludo,\n{tienda}',note:'Por favor, no olvides actualizar tus movimientos en tu aplicación.'}
+};
+const TPL_NAME={wa:'WhatsApp y mensaje en la app',sms:'SMS',mail:'Correo'};
+const tplGet=(ch,k)=>{const t=((db.s.tpl||{})[ch]||{})[k];return typeof t==='string'&&t.trim()?t.trim():TPL_DEF[ch][k]};
+const tplFill=(t,inv)=>t.replace(/\{nombre\}/g,firstName(callName(cli(inv)))||cli(inv).name||'').replace(/\{tienda\}/g,db.s.name||'');
+const chOf=ch=>ch==='app'?'wa':ch;
+const plain=t=>t.replace(/```/g,'').replace(/[*_~]/g,'');
+const mNice=m=>m.replace(' (Transfermóvil)','');
+const M_EMO={'Zelle':'💸','PayPal':'🅿️','Efectivo USD':'💵','Efectivo CUP':'💵','Transferencia CUP (Transfermóvil)':'💳'};
+/* los métodos de esta factura: los que eligió el cliente (o, si no eligió, los que tienen cuenta) */
+function payInfo(inv){
+ const t=calc(inv),rate=num(inv.rate),sel=inv.payMethods||[];
+ const ms=METHODS.filter(m=>sel.length?payKeep(m,sel):!!(db.accounts[m]||'').trim());
+ return ms.map(m=>{
+  const cup=m.includes('CUP'),pct=m.startsWith('Transferencia')?transferPct():0;
+  let monto='';
+  if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);monto=pct?`${cupText(base)} + ${String(pct).replace('.',',')} % de cargo = ${cupText(tot)}`:cupText(base);var total=cupText(tot)}else monto='(falta la tasa)'}
+  else{monto=usd(t.due);var total=usd(t.due)}
+  return {m,nombre:mNice(m),emo:M_EMO[m]||'💰',addr:(db.accounts[m]||'').trim(),holder:((db.s.holders||{})[m]||'').trim(),monto,total,efectivo:m.startsWith('Efectivo'),cup};
+ });
+}
+function payMsg(inv,ch){
+ const c0=chOf(ch),t=calc(inv),rate=num(inv.rate),ps=payInfo(inv),ct=brandOf(cli(inv)).contact;
+ const hi=tplFill(tplGet(c0,'hi'),inv),bye=tplFill(tplGet(c0,'bye'),inv),note=tplFill(tplGet(c0,'note'),inv);
+ const tot=usd(t.due)+(rate?' ('+cupText(dueCup(inv))+', tasa '+rate+')':'');
+ let out;
+ if(c0==='wa'){
+  const L=[hi,'',`🧾 *FACTURA ${inv.number}*`,`Total a pagar: *${tot}*`,''];
+  L.push(ps.length>1?`Elegiste pagar con ${ps.length} métodos. Aquí van los datos de cada uno 👇`:ps.length?'Aquí van los datos para tu pago 👇':'Escríbeme y coordinamos tu pago.');
+  ps.forEach((p,n)=>{
+   L.push('','━━━━━━━━━━━━━━',`${p.emo} *${ps.length>1?'PAGO '+(n+1)+' · ':''}${p.nombre.toUpperCase()}*`);
+   if(p.efectivo)L.push(p.addr?p.addr:'Pagas en efectivo al entregar.',`Monto: \`\`\`${p.monto}\`\`\``);
+   else{
+    L.push(`Monto: \`\`\`${p.monto}\`\`\``);
+    if(p.cup&&p.total&&p.monto.includes('cargo'))L.push(`Total a transferir: *\`\`\`${p.total}\`\`\`*`);
+    if(p.addr)L.push(`${p.m==='Zelle'||p.m==='PayPal'?'Enviar a':'Cuenta'}: \`\`\`${p.addr.replace(/\n+/g,' · ')}\`\`\``);
+    if(p.holder)L.push(`Titular: \`\`\`${p.holder}\`\`\``);
+   }
+  });
+  L.push('','━━━━━━━━━━━━━━','✅ Cuando pagues, envíame el *comprobante* y te confirmo.','_Avísame después de hacer cada pago._','',note,'',bye);
+  out=L.join('\n');
+ }else if(c0==='sms'){
+  const L=[hi,`Factura ${inv.number}: ${tot}.`];
+  ps.forEach(p=>{if(p.efectivo)L.push(`${p.nombre}: ${p.monto}.`);else L.push(`${p.nombre}: ${p.cup&&p.monto.includes('=')?p.total:p.monto}${p.addr?' a '+p.addr.replace(/\n+/g,' '):''}${p.holder?' (titular '+p.holder+')':''}.`)});
+  L.push('Envía el comprobante al pagar.',note,bye);
+  out=L.join('\n');
+ }else{
+  const L=[hi,'',`Te escribo por tu factura ${inv.number}. Total a pagar: ${tot}.`,''];
+  L.push(ps.length>1?`Elegiste pagar con ${ps.length} métodos:`:ps.length?'Datos para tu pago:':'Escríbeme y coordinamos tu pago.');
+  ps.forEach((p,n)=>{
+   L.push('',(ps.length>1?`PAGO ${n+1} · `:'')+p.nombre.toUpperCase(),`  Monto: ${p.monto}`);
+   if(p.cup&&p.total&&p.monto.includes('cargo'))L.push(`  Total a transferir: ${p.total}`);
+   if(p.addr)L.push(`  ${p.efectivo?'Nota':p.m==='Zelle'||p.m==='PayPal'?'Enviar a':'Cuenta'}: ${p.addr.replace(/\n+/g,' · ')}`);
+   if(p.holder)L.push(`  Titular: ${p.holder}`);
+  });
+  L.push('','Cuando pagues, envíame el comprobante y te confirmo. Avísame después de hacer cada pago.','',note,'',bye);
+  out=L.join('\n');
+ }
+ if(ch==='app')out=plain(out).replace(/━+/g,'──────────');
+ return {text:out,subject:`Tu factura ${inv.number} · ${db.s.name}`};
+}
+/* comprobante de pago recibido */
+function rcptMsg(inv,ch,pay){
+ const c0=chOf(ch),t=calc(inv),p=pay||(inv.payments||[]).slice(-1)[0];
+ if(!p)return null;
+ const hi=tplFill(tplGet(c0,'hi'),inv),bye=tplFill(tplGet(c0,'bye'),inv),note=tplFill(tplGet(c0,'note'),inv);
+ const got=p.cur==='CUP'?`${Math.round(p.amount).toLocaleString('en-US')} CUP`:usd(p.usdCents);
+ const full=!t.due,st=full?'Pagada':'Pago parcial';
+ let out;
+ if(c0==='wa')out=[ '✅ *PAGO RECIBIDO*',hi,'',`🧾 Factura: *${inv.number}*`,`${M_EMO[p.method]||'💰'} Método: ${mNice(p.method)}`,`Monto recibido: \`\`\`${got}\`\`\``,`📅 Fecha: ${fdate(p.date)}`,'',`*Estado de la factura:* ${st}${full?' ✅':''}`,full?'_Sin saldo pendiente._':`_Saldo pendiente: ${usd(t.due)}${num(inv.rate)?' ('+cupText(dueCup(inv))+')':''}_`,'',note,'',bye].join('\n');
+ else if(c0==='sms')out=[hi,`Recibimos tu pago de ${got} (${mNice(p.method)}) de la factura ${inv.number}.`,full?'Quedó pagada.':`Saldo pendiente: ${usd(t.due)}.`,note,bye].join('\n');
+ else out=[hi,'',`Confirmo que recibí tu pago de la factura ${inv.number}.`,'',`  Método: ${mNice(p.method)}`,`  Monto recibido: ${got}`,`  Fecha: ${fdate(p.date)}`,`  Estado de la factura: ${st}`,full?'':`  Saldo pendiente: ${usd(t.due)}`,'',note,'',bye].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n');
+ if(ch==='app')out=plain(out);
+ return {text:out,subject:`Pago recibido · factura ${inv.number}`};
+}
+/* mensaje dentro de su app: se publica con sus datos y le sale en Novedades */
+function sendAppMsg(clientId,text){
+ const c=client(clientId);if(!c||!c.id)return false;
+ c.appMsgs=(c.appMsgs||[]).concat({id:uid(),t:String(text).slice(0,1500),f:new Date().toISOString()}).slice(-10);
+ save();syncSoon(500);return true;
+}
+/* botones: WhatsApp, app, SMS, correo y llamada */
+function sendRow(prefix,inv,mk){
+ const c=cli(inv),has=!!c.phone;
+ return `<div class="actions">${has?`<button class="gold" data-${prefix}="wa">WhatsApp</button><button data-${prefix}="app">En su app</button><button data-${prefix}="sms">SMS</button>`:''}${c.email?`<button data-${prefix}="mail">Correo</button>`:''}${has?`<button data-${prefix}="call">Llamar</button>`:''}</div>`;
+}
+function sendBind(prefix,inv,mk){
+ const c=cli(inv),n='+'+waPhone(c.phone);
+ app.querySelectorAll('[data-'+prefix+']').forEach(b=>b.onclick=()=>{
+  const ch=b.dataset[prefix];
+  if(ch==='call')return void(location.href='tel:'+n);
+  const m=mk(ch);if(!m)return toast('Aún no hay un pago registrado.');
+  if(ch==='wa')openWa(c.phone,m.text);
+  else if(ch==='sms')location.href='sms:'+n+'?body='+encodeURIComponent(m.text);
+  else if(ch==='mail')location.href='mailto:'+c.email+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.text);
+  else if(ch==='app'){if(sendAppMsg(inv.clientId,m.text))toast('Mensaje enviado a su app.');else toast('Este cliente no tiene la app.')}
+ });
+}
 
 function drawInvoice(inv,logo,S=1){
  const W=1080,M=36,L=76,R=W-76,t=calc(inv),c=cli(inv),st=status(inv),ship=isShip(inv),B=brandOf(c);
@@ -2273,6 +2397,7 @@ V.inv=async id=>{
  <div id="shs"></div>
  <h3>Cobro</h3>
  ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}${p.viaSuc?` · vía ${esc(p.viaSuc)}`:''}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
+ ${(inv.payments||[]).length&&!inv.cancelled&&(cli(inv).phone||cli(inv).email)?`<h4 style="margin:12px 0 4px">Enviar comprobante de recibido</h4>${sendRow('rcp',inv)}`:''}
  ${!inv.cancelled&&t.due?`
   <div id="prows"></div>
   <button class="wide" id="padd">+ Añadir otra forma de pago</button>
@@ -2280,7 +2405,11 @@ V.inv=async id=>{
   <p class="eq" id="pt"></p>
   <div id="over"></div>
   <div class="actions"><button id="addp">Añadir pago</button><button class="pri" id="full">Pagada (Completa)</button>${hasFund(inv.clientId)?`<button class="gold wide" id="usec">Aplicar Fondo (${fundText(fundBal(inv.clientId))})</button>`:''}</div><div id="fapp"></div>`:''}
- <h3>Tu ganancia (privado)</h3>
+ ${!inv.cancelled&&t.due&&(cli(inv).phone||cli(inv).email)?`<h3>Confirmar el pago con el cliente</h3>
+ ${inv.payClaim&&inv.payClaim.estado==='pendiente'?`<div class="card" id="pclaim" style="border:2px solid var(--gold)"><b>💰 ${esc(firstName(cli(inv).name)||'El cliente')} avisó que ya pagó${inv.payClaim.metodo?' con '+esc(inv.payClaim.metodo):''}</b><small>${fdate(String(inv.payClaim.fecha).slice(0,10))}${inv.payClaim.nota?' · «'+esc(inv.payClaim.nota)+'»':''}. Verifica que te llegó y regístralo en Cobro.</small></div>`:''}
+ <p class="muted">Le envías el total y los datos de pago de lo que eligió${(inv.payMethods||[]).length?' ('+esc(inv.payMethods.join(', '))+')':''}.</p>
+ ${sendRow('pcf',inv)}`:''}
+<h3>Tu ganancia (privado)</h3>
  ${isShip(inv)?'':storeCost(inv).shared?`<p>Tu parte en las compras en tienda: ${usd(storeCost(inv).cents)}</p>`:`<label for="cs">Lo que te cobró la tienda (USD)</label><input id="cs" inputmode="decimal" value="${esc(inv.costStore)}">`}
  <p class="note" id="gain"></p>
  ${ord?`<div class="actions">${isShip(inv)?`<button class="wide" id="goo">Ver pedido ${esc(ord.number)}</button>`:sh?`<button class="wide" id="gos">Ver factura de envío ${esc(sh.number)}</button>`:inv.cancelled?'':'<button class="gold wide" id="mks">Crear factura de envío</button>'}</div>`:''}
@@ -2296,6 +2425,7 @@ V.inv=async id=>{
  <div class="actions"><button class="wide" id="owa">Enviar estado del pedido con la foto de la factura</button></div>`:''}
  <div class="actions"><button id="edit">Editar</button><button id="void">${inv.cancelled?'Reactivar':'Cancelar factura'}</button><button class="del wide" id="rm">Eliminar factura</button></div><div id="rmbox"></div>`;
  /* la vista previa se dibuja solo cuando la pides y se abre en pantalla completa */
+ sendBind('pcf',inv,ch=>payMsg(inv,ch));sendBind('rcp',inv,ch=>rcptMsg(inv,ch));
  $('#pvb').onclick=async()=>{
   const b=$('#pvb');b.disabled=true;
   try{
@@ -2319,17 +2449,20 @@ V.inv=async id=>{
   ['Imagen (PNG)',async()=>{toast('Preparando…');download(await hi.png(),base+'.png');toast('Imagen guardada en Descargas.')}]
  ]);
  hi.warm();revBind(inv);
+ /* el aviso "Ya hice el pago" del cliente queda confirmado al registrar el cobro */
+ const claimDone=()=>{if(inv.payClaim&&inv.payClaim.estado==='pendiente'){inv.payClaim.estado='confirmado';reqCall('/api/dueno/pago-aviso',{id:inv.payClaim.id,estado:'confirmado'}).catch(()=>{})}};
  const pay=(cents_,method,amount,cur,rate,extra={})=>{
   inv.payments=inv.payments||[];
   const p={id:uid(),usdCents:cents_,method,amount,cur,rate,date:today(),...extra};
-  inv.payments.push(p);save();
+  inv.payments.push(p);claimDone();save();
   app.querySelectorAll('button').forEach(b=>b.disabled=true);
   render();
   return p;
  };
  if($('#prows')){
   const okM=(inv.payMethods||[]).length?METHODS.filter(m=>inv.payMethods.some(x=>m.startsWith(x))):[],MM=okM.length?okM:METHODS;
-  let rows=[{m:MM[0],a:''}];
+  const clm=inv.payClaim&&inv.payClaim.estado==='pendiente'?MM.find(m=>m.startsWith(inv.payClaim.metodo)):null;
+  let rows=[{m:clm||MM[0],a:''}];
   const isCupM=m=>m.includes('CUP'),rateNow=()=>num($('#pr').value);
   const amt=r=>isCupM(r.m)?cupNum(r.a):num(r.a);
   /* lo que falta, en la moneda del cobro */
@@ -2353,9 +2486,10 @@ V.inv=async id=>{
   const mk=(l,extra={})=>({id:uid(),usdCents:l.c,method:l.m,amount:l.a,cur:l.cur,rate:l.cur==='CUP'?rateNow():undefined,date:today(),...extra});
   const payAll=list=>{
    inv.payments=inv.payments||[];
-   inv.payments.push(...list);save();
+   inv.payments.push(...list);
+   claimDone();save();
    app.querySelectorAll('button').forEach(b=>b.disabled=true);
-   render();
+   render();toast('Pago registrado. Abajo puedes enviarle el comprobante.');
   };
   const register=full=>{
    const due=calc(inv).due,rate=rateNow();
@@ -2681,6 +2815,7 @@ function portalData(c){
  return {nombre:firstName(callName(c))||callName(c),compras:purchases(c.id).n,fondo:portalFund(c.id),
   vip:vs?{desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
+  mensajes:(c.appMsgs||[]).slice(-10),
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
@@ -3647,12 +3782,21 @@ const svcOpts=(agId,sel)=>{const a=agById(agId);return '<option value="">Sin ele
 V.accounts=()=>{
  const hint={'Efectivo USD':'Ej.: Pago al entregar el pedido','Efectivo CUP':'Ej.: Pago al entregar el pedido','Zelle':'Nombre y correo o teléfono de Zelle','PayPal':'Correo o enlace de PayPal','Transferencia CUP (Transfermóvil)':'Número de tarjeta, titular y teléfono a confirmar'};
  app.innerHTML=`<h2>Cuentas de pago</h2><p>Lo que escribas aquí aparece en las facturas con saldo pendiente. Deja vacío lo que no quieras mostrar.</p>`+
-  METHODS.map((m,n)=>`<label for="m${n}">${m}</label><textarea id="m${n}" rows="3" placeholder="${hint[m]}">${esc(db.accounts[m])}</textarea>`+(m.startsWith('Transferencia')?`<label for="tpct">Cargo extra por transferencia (%)</label><input id="tpct" inputmode="decimal" maxlength="5" placeholder="Ej.: 10 (vacío = sin cargo)" value="${esc(db.s.transferPct||'')}"><small>Se suma automáticamente en las facturas con saldo en CUP que incluyan transferencia: verás cuánto paga el cliente con ese cargo.</small>`:'')).join('')+
+  METHODS.map((m,n)=>`<label for="m${n}">${m}</label><textarea id="m${n}" rows="3" placeholder="${hint[m]}">${esc(db.accounts[m])}</textarea>`+(m.startsWith('Efectivo')?'':`<label for="h${n}">Titular de ${m.replace(' (Transfermóvil)','')} (opcional)</label><input id="h${n}" maxlength="60" placeholder="Nombre de quien recibe" value="${esc((db.s.holders||{})[m]||'')}">`)+(m.startsWith('Transferencia')?`<label for="tpct">Cargo extra por transferencia (%)</label><input id="tpct" inputmode="decimal" maxlength="5" placeholder="Ej.: 10 (vacío = sin cargo)" value="${esc(db.s.transferPct||'')}"><small>Se suma automáticamente en las facturas con saldo en CUP que incluyan transferencia: verás cuánto paga el cliente con ese cargo.</small>`:'')).join('')+
   `<div class="actions"><button class="pri wide" id="ok">Guardar cuentas</button></div>`;
- $('#ok').onclick=()=>{const tp=($('#tpct').value||'').trim().replace(',','.');if(tp&&!(/^\d+(\.\d+)?$/.test(tp)&&+tp<=100))return toast('El cargo debe ser un número entre 0 y 100.');METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());db.s.transferPct=tp&&+tp>0?tp:'';if(save())toast('Cuentas guardadas.')};
+ $('#ok').onclick=()=>{const tp=($('#tpct').value||'').trim().replace(',','.');if(tp&&!(/^\d+(\.\d+)?$/.test(tp)&&+tp<=100))return toast('El cargo debe ser un número entre 0 y 100.');METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());db.s.holders={};METHODS.forEach((m,n)=>{const h=$('#h'+n);if(h&&h.value.trim())db.s.holders[m]=h.value.trim()});db.s.transferPct=tp&&+tp>0?tp:'';if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v72';
+/* plantillas de los mensajes de cobro y de comprobante: saludo, nota y cierre por canal */
+V.tpls=()=>{
+ app.innerHTML=`<h2>Plantillas de mensajes</h2><p class="muted">Cambia el saludo, la nota y el cierre de los mensajes de cobro y de comprobante. Usa <b>{nombre}</b> (nombre del cliente) y <b>{tienda}</b> (tu negocio). Si dejas un campo vacío se usa el texto por defecto.</p>`+
+ ['wa','sms','mail'].map(ch=>`<h3>${TPL_NAME[ch]}</h3>`+[['hi','Saludo'],['note','Nota'],['bye','Cierre']].map(([k,l])=>`<label for="t_${ch}_${k}">${l}</label><textarea id="t_${ch}_${k}" rows="${k==='hi'||k==='bye'?2:2}" maxlength="300" placeholder="${esc(TPL_DEF[ch][k])}">${esc(((db.s.tpl||{})[ch]||{})[k]||'')}</textarea>`).join('')).join('')+
+ `<p class="muted">En WhatsApp puedes usar *negrita*, _cursiva_ y \`\`\`monoespaciado\`\`\`.</p><div class="actions"><button class="pri wide" id="ok">Guardar plantillas</button><button class="wide" id="rs">Volver a lo de fábrica</button></div>`;
+ $('#ok').onclick=()=>{db.s.tpl={};for(const ch of ['wa','sms','mail']){db.s.tpl[ch]={};for(const k of ['hi','note','bye']){const v=$('#t_'+ch+'_'+k).value.trim();if(v)db.s.tpl[ch][k]=v}}if(save())toast('Plantillas guardadas.')};
+ $('#rs').onclick=()=>{db.s.tpl={};if(save()){toast('Plantillas restauradas.');render()}};
+};
+
+const APP_VER='v73';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
@@ -3711,7 +3855,7 @@ V.settings=()=>{
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
  const op=id=>setOpen.includes(id)?' open':'';
  app.innerHTML=`<h2>Ajustes</h2>
- <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button id="gosuc">Sucursales</button><button id="goag">Agencias</button></div>
+ <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button class="wide" id="gotpl">Plantillas de mensajes</button><button id="gosuc">Sucursales</button><button id="goag">Agencias</button></div>
  <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small><small id="srvver" style="display:block;margin-top:4px;color:var(--muted)"></small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
  <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
  <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
@@ -3761,6 +3905,7 @@ V.settings=()=>{
  checkServer();
  $('#space').textContent='Espacio usado en este teléfono: '+spaceTxt()+'.';
  $('#goacc').onclick=()=>go('accounts');
+ $('#gotpl').onclick=()=>go('tpls');
  $('#gosuc').onclick=()=>go('branches');
  $('#goag').onclick=()=>{agD=null;go('ags')};
  $('#imp').onchange=async e=>{
