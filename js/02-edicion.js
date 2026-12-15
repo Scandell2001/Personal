@@ -1,0 +1,733 @@
+V.new=()=>{
+ const open=db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!shipOf(i)).reverse();
+ app.innerHTML=`<h2>Nueva factura</h2>
+ <button class="gold wide" id="np">Factura de Pedido</button>
+ <p>Artículos y taxes, al tomar el pedido.</p>
+ <h3>Factura de Envío</h3><p>Se cobra por el peso. Elige el pedido que llegó:</p>
+ ${open.map(i=>`<button class="item" data-o="${esc(i.id)}"><div>${esc(cli(i).name)}${brTag(client(i.clientId))}<small>${esc(i.number)}, ${fdate(i.date)}</small></div><div class="r">${usd(calc(i).total)}</div></button>`).join('')||'<p class="empty">No hay pedidos pendientes de factura de envío.</p>'}`;
+ $('#np').onclick=()=>{draft=null;swap('edit')};
+ app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>newShip(b.dataset.o));
+};
+function newShip(orderId){draft=null;(view[0]==='new'?swap:go)('shipedit',{orderId})}
+
+V.shipedit=({orderId,id})=>{
+ const old=db.invoices.find(i=>i.id===id);
+ const order=db.invoices.find(i=>i.id===(old?old.orderId:orderId));
+ if(!order&&!old)return swap('home');
+ const c=order?(db.clients.find(x=>x.id===order.clientId)||cli(order)):cli(old);
+ const price=m=>c.vip?(has(c[m+'Price'])?c[m+'Price']:has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]):db.s[m];
+ const oo=(order&&order.order)||{};
+ const svc0=SVC.includes(oo.service)?oo.service:'air',ag0=(agById(oo.agencyId)||agDefault()||{}).id||'';
+ const key='ship:'+(id||orderId);
+ if(!draft||draft._for!==key){
+  draft=old?JSON.parse(JSON.stringify(old)):{kind:'envio',orderId,clientId:order.clientId,date:today(),dueDate:'',method:svc0,svcName:SVC_NAME[svc0],agencyId:ag0,weight:'',priceLb:price(svc0),costLb:agCostFor(ag0,svc0),delivery:false,deliveryFeeCup:db.s.deliveryCup,deliveryCostCup:'',discount:'',rate:db.s.rate,note:'',showAccounts:true,items:[],payments:[]};
+  draft._for=key;edStep=1;
+  if(!old)draft.payMethods=((order&&order.payMethods)||[]).slice();
+  /* convierte a CUP el Delivery de facturas antiguas */
+  for(const k of ['deliveryFee','deliveryCost'])if(draft[k+'Cup']===undefined){draft[k+'Cup']=num(draft[k])?String(Math.round(num(draft[k])*num(draft.rate))):'';delete draft[k]}
+  draft.arrived=(order&&order.order&&order.order.arrived)||today();
+ }
+ const d=draft,cc=db.clients.find(x=>x.id===(order?order.clientId:old.clientId));
+ const f=(k,label,type='text')=>`<div><label for="${k}">${label}</label><input id="${k}" data-k="${k}" type="${type}" ${type==='text'?'inputmode="decimal"':''} value="${esc(d[k])}"></div>`;
+ app.innerHTML=`<h2>${old?'Editar '+esc(old.number):'Factura de Envío'}</h2>
+ ${stepHead(['Paquete','Cargos','Pago'])}
+ <section class="stp" data-s="1">
+ <p>${esc(c.name)}${c.vip?' (VIP)':''}${order?`, pedido ${esc(order.number)} del ${fdate(order.date)}`:''}</p>
+ ${c&&c.nick?`<label><input type="checkbox" id="un" ${(d.useNick??c.useNick)?'checked':''}>Usar su apodo (${esc(c.nick)}) en la factura</label>`:''}
+ <div class="row">${f('date','Fecha','date')}${f('arrived','Recibido el','date')}</div>
+ <p class="note" id="delay"></p>
+ <div class="row"><div><label for="mt">Servicio</label><select id="mt">${SVC.map(k=>`<option value="${k}" ${k===d.method?'selected':''}>${SVC_NAME[k]}</option>`).join('')}</select></div><div><label for="mag">Agencia</label><select id="mag">${agList().filter(a=>!a.off||a.id===d.agencyId).map(a=>`<option value="${esc(a.id)}" ${a.id===d.agencyId?'selected':''}>${esc(a.name)}</option>`).join('')||'<option value="">Sin agencias</option>'}</select></div></div>
+ <p class="note" id="agnote" hidden></p>
+ ${f('weight','Peso del paquete (lb)')}
+ <div class="row">${f('priceLb','Cobras por lb (USD)')}${f('costLb','Agencia cobra por lb')}</div>
+ </section><section class="stp" data-s="2">
+ <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
+ <div class="row" id="dvbox"><div>${f('deliveryFeeCup','Tarifa al cliente (CUP)')}<small class="eq" id="eqf"></small></div><div>${f('deliveryCostCup','Pagas al mensajero (CUP)')}<small class="eq" id="eqc"></small></div></div>
+ <div class="row">${f('discount','Descuento o cupón')}${f('rate','Tasa CUP por USD')}</div>
+ ${f('dueDate','Vence (opcional)','date')}
+ </section><section class="stp" data-s="3">
+ ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??!old)?'checked':''}>Que el cliente la acepte, rechace o pida cambios (y diga cómo pagará)</label>`:''}
+ <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
+ <label><input type="checkbox" id="sa" ${d.showAccounts?'checked':''}>Incluir mis datos de pago en la factura</label>
+ <label>Métodos de pago que aceptas <small>(el cliente solo podrá elegir entre los que marques; si no marcas ninguno, podrá elegir cualquiera)</small></label>
+ <div class="paysel">${PAYSEL.map(m=>`<label><input type="checkbox" data-pm="${m}" ${(d.payMethods||[]).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
+ </section>
+ <div class="sum" id="sum"></div>
+ ${stepBar()}`;
+ const sum=()=>{
+  const t=calc(d),m=money(d),n=days(order&&order.date,d.arrived);
+  $('#delay').textContent=n===null?'Sin fecha de recibido.':n<0?'La fecha de recibido es anterior al pedido.':`El pedido demoró ${dayText(n)}.`;
+  $('#dvbox').hidden=!d.delivery;
+  const ga=agById(d.agencyId),gn=$('#agnote');gn.hidden=!(ga&&!agOffers(ga,d.method));gn.textContent=`${ga?ga.name:'La agencia'} no tiene tarifa para ${SVC_NAME[d.method]}. Escribe lo que te cobra por libra o ponla en Ajustes > Agencias.`;
+  const eq=v=>cupNum(v)&&num(d.rate)?'≈ '+usd(toUsd(v,d.rate)):'';
+  $('#eqf').textContent=eq(d.deliveryFeeCup);$('#eqc').textContent=eq(d.deliveryCostCup);
+  $('#sum').innerHTML=`<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cupText(totalCup(d))}</span></div>`:''}<div><span>Tu ganancia (solo tú la ves)</span><span>${signed(m.profit)}</span></div>`;
+ };
+ sum();
+ app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ $('#mt').onchange=e=>{d.method=e.target.value;d.svcName=SVC_NAME[d.method];d.priceLb=price(d.method);d.costLb=agCostFor(d.agencyId,d.method);render()};
+ if($('#mag'))$('#mag').onchange=e=>{d.agencyId=e.target.value;d.costLb=agCostFor(d.agencyId,d.method);render()};
+ $('#dv').onchange=e=>{d.delivery=e.target.checked;sum()};
+ $('#sa').onchange=e=>d.showAccounts=e.target.checked;
+ app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
+ if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
+ if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
+ stepsRun(3,null,()=>{draft=null;back()});
+ $('#ok').onclick=()=>{
+  if(!num(d.weight))return toast('Escribe el peso del paquete.');
+  if(!/^\d*([.,]\d{0,2})?$/.test(String(d.weight).trim()))return toast('El peso admite hasta dos decimales, por ejemplo 3.25.');
+  if(!num(d.priceLb)||!num(d.costLb))return toast('Faltan las tarifas por libra.');
+  if(d.delivery&&!cupNum(d.deliveryFeeCup))return toast('Escribe la tarifa del Delivery.');
+  if(!num(d.rate))return toast('Escribe la tasa de cambio de hoy.');
+  if(old&&calc(d).total<calc(d).paid)return toast('El total no puede ser menor que lo ya pagado.');
+  const inv={...d};delete inv._for;delete inv.arrived;
+  if(!old&&inv.review===undefined&&cc&&(cc.portal||cc.branch))inv.review=true;
+  if(inv.review&&!(cc&&(cc.portal||cc.branch)))inv.review=false;
+  inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};
+  inv.useNick=d.useNick??!!(c.useNick&&c.nick);
+  if(order){
+   const o=order.order||(order.order={status:ORDER[0],tracking:'',note:''});
+   o.arrived=d.arrived;
+   if(d.arrived&&ORDER.indexOf(o.status)<5)o.status=ORDER[5];
+   if(d.agencyId)o.agencyId=d.agencyId;
+   o.service=d.method;
+   if(d.arrived){delete o.pMin;delete o.pMax;freezeProm(order)}
+  }
+  db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
+  if(old)db.invoices[db.invoices.indexOf(old)]=inv;
+  else{inv.id=uid();inv.number='E-'+String(db.s.nextShip++).padStart(4,'0');db.invoices.push(inv)}
+  if(save()){draft=null;old?back():swap('inv',inv.id)}
+ };
+};
+
+let draft=null,previewUrl='',edStep=1;
+/* pasos del editor de facturas: muestra una sección a la vez; los datos viven en 'draft', así que no se pierde nada al moverse */
+const stepHead=names=>`<ol class="stepper" aria-label="Pasos">${names.map((t,i)=>`<li><button type="button" data-gs="${i+1}">${i+1} · ${t}</button></li>`).join('')}</ol>`;
+const stepBar=()=>`<div class="stepbar"><button id="sbk">Atrás</button><button class="pri" id="nx">Siguiente</button><button class="pri" id="ok" hidden>Guardar factura</button></div>`;
+function stepsRun(total,check,cancel){
+ const show=()=>{app.querySelectorAll('.stp').forEach(x=>x.hidden=+x.dataset.s!==edStep);app.querySelectorAll('[data-gs]').forEach(b=>{const n=+b.dataset.gs;b.parentNode.className=n<edStep?'done':n===edStep?'now':'';b.setAttribute('aria-current',n===edStep?'step':'false')});$('#sbk').textContent=edStep>1?'Atrás':'Cancelar';$('#nx').hidden=edStep>=total;$('#ok').hidden=edStep<total;window.scrollTo(0,0)};
+ const to=n=>{if(n>edStep&&check){const e=check(edStep);if(e)return toast(e)}edStep=Math.max(1,Math.min(total,n));show()};
+ app.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>to(+b.dataset.gs));
+ $('#nx').onclick=()=>to(edStep+1);
+ $('#sbk').onclick=()=>edStep>1?to(edStep-1):cancel();
+ show();
+}
+V.edit=id=>{
+ const old=db.invoices.find(i=>i.id===id);
+ if(!draft||draft._for!==(id||'new')){
+  draft=old?JSON.parse(JSON.stringify(old)):{kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:'',items:[{desc:'',qty:'1',price:''}],discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''}};
+  draft._for=id||'new';edStep=old?2:1;
+ }
+ const d=draft;
+ const cc=db.clients.find(x=>x.id===d.clientId);
+ const field=(k,label,type='text',extra='')=>`<div><label for="${k}">${label}</label><input id="${k}" data-k="${k}" type="${type}" ${extra} value="${esc(d[k])}"></div>`;
+ const dec='inputmode="decimal"';
+ app.innerHTML=`
+ <h2>${old?'Editar '+esc(old.number):'Factura de Pedido'}</h2>
+ ${stepHead(['Cliente','Artículos','Cargos','Pago'])}
+ <section class="stp" data-s="1">
+ <label for="cl">Cliente</label>
+ <div class="row"><select id="cl" style="flex:3"><option value="">Elegir cliente</option>${db.clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="addc">Nuevo</button></div>
+ ${cc&&cc.nick?`<label><input type="checkbox" id="un" ${(d.useNick??cc.useNick)?'checked':''}>Usar su apodo (${esc(cc.nick)}) en la factura</label>`:''}
+ ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??true)?'checked':''}>Que el cliente la acepte, rechace o pida cambios</label>`:''}
+ <div class="row">${field('date','Fecha','date')}${field('dueDate','Vence (opcional)','date')}</div>
+ </section><section class="stp" data-s="2">
+ <h3>Artículos</h3>
+ <div id="items">${d.items.map((it,n)=>`<div class="line" data-n="${n}">
+  <input data-i="desc" aria-label="Artículo" placeholder="Artículo" value="${esc(it.desc)}">
+  <div class="row spadd" style="margin-top:6px;align-items:stretch"><select data-spk="${n}" aria-label="Tipo de especificación" style="flex:1.2">${['Talla','Color','Modelo','Medida','Tamaño','Nota'].map(k=>`<option>${k}</option>`).join('')}</select><input data-spv="${n}" aria-label="Especificación" placeholder="Especificación" maxlength="60" style="flex:2"><button data-spok="${n}" aria-label="Confirmar especificación" style="flex:0 0 46px;padding:0;margin:0;font-size:18px">✅</button></div>
+  ${it.link?`<details class="lk"><summary>Enlace del cliente</summary><div>${safeUrl(it.link)?`<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.link)}</a>`:esc(it.link)}</div></details>`:''}
+  ${/^data:image\/jpeg;base64,/.test(it.foto||'')?`<div class="ph"><img src="${it.foto}" alt="Foto del artículo" data-zoom><small>Foto que envió el cliente (toca para ampliar)</small></div>`:''}
+  <div class="row" style="margin-top:8px;align-items:center">
+   <select data-i="store" aria-label="Tienda">${['',...STORES,'Otra'].map(st=>`<option value="${st}" ${st===(it.store||'')?'selected':''}>${st||'Tienda'}</option>`).join('')}</select>
+   ${it.store==='Otra'?`<input data-i="storeName" aria-label="Nombre de la tienda" maxlength="30" placeholder="Nombre de la tienda (opcional)" value="${esc(it.storeName||'')}">`:''}
+  </div>
+  ${it.store?`<div class="row" style="margin-top:6px;gap:16px;flex-wrap:wrap;justify-content:flex-start"><label class="chk"><input type="checkbox" data-i="local" ${it.local?'checked':''}>${it.store==='Amazon'?'Cobra envío':'Envío local'}</label>${!it.local&&d.items.some(x=>x!==it&&x.local&&storeKey(x)===storeKey(it))?`<label class="chk"><input type="checkbox" data-i="joint" ${it.joint?'checked':''}>Envío conjunto (sin cobro)</label>`:''}</div>`:''}
+  <div class="row" style="margin-top:8px">
+   <input data-i="qty" aria-label="Cantidad" placeholder="Cant." inputmode="decimal" value="${esc(it.qty)}">
+   <input data-i="price" aria-label="Precio unitario en USD" placeholder="Precio USD" inputmode="decimal" value="${esc(it.price)}" style="flex:2">
+   <button class="del" data-rm="${n}" aria-label="Quitar artículo" style="flex:0">✕</button>
+  </div></div>`).join('')}</div>
+ <button id="addi">+ Añadir artículo</button>
+ <div id="fees"></div>
+ </section><section class="stp" data-s="3">
+ <h3>Cargos y descuento (USD)</h3>
+ <label for="tax">Taxes (0.50 hasta 5 USD, 10 % por encima)</label>
+ <div class="row"><input id="tax" inputmode="decimal" value="${esc(d.taxManual?d.tax:'')}"><button id="auto" style="flex:0 0 auto">Automático</button></div>
+ <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
+ ${field('rate','Tasa de cambio (CUP por 1 USD)','text',dec)}
+ ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
+ </section><section class="stp" data-s="4">
+ <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
+ <label><input type="checkbox" id="sa" ${d.showAccounts?'checked':''}>Incluir mis datos de pago en la factura</label>
+ <label>Métodos de pago que muestra la factura <small>(los que eligió el cliente; si no marcas ninguno se muestran todos)</small></label>
+ <div class="paysel">${PAYSEL.map(m=>`<label><input type="checkbox" data-pm="${m}" ${(d.payMethods||[]).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
+ </section>
+ <div class="sum" id="sum"></div>
+ ${stepBar()}`;
+ const sum=()=>{const t=calc(d);if(!d.taxManual)$('#tax').value=(t.tax/100).toFixed(2);$('#sum').innerHTML=`<div><span>Subtotal</span><span>${usd(t.sub)}</span></div><div><span>Taxes${d.taxManual?' (ajustado)':''}</span><span>${usd(t.tax)}</span></div>${t.fees.map(f=>`<div><span>${f.label}</span><span>${usd(f.cents)}</span></div>`).join('')}<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cup(t.total,d.rate)}</span></div>`:''}`};
+ sum();
+ if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
+ if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
+ app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ const fees=()=>{
+  const rows=[];let n=0;
+  for(const st of storeKeys(d.items)){
+   n++;
+   const mine=d.items.filter(i=>storeKey(i)===st),base=STORES.includes(st);
+   const v=(d.storeFees||{})[st]||{},locals=mine.filter(i=>i.local),rest=mine.filter(i=>!i.local&&!(i.joint&&locals.length)),joint=mine.filter(i=>i.joint&&!i.local&&locals.length);
+   const min=base?cents(db.s['min'+st]):0,got=lineSum(rest);
+   rows.push(`<div class="line"><b>${esc(storeShow(st))}</b>
+    ${locals.length?`<label for="fl_${n}">Envío local por artículo (USD)</label><input id="fl_${n}" data-fee="${esc(st)}:local" inputmode="decimal" placeholder="${base?'':'Escribe cuánto cobras'}" value="${esc(v.local??(base?db.s['fee'+st]:''))}">${!base&&!cents(v.local)?'<small class="eq">Sin valor no se cobra envío local.</small>':''}`:''}
+    ${joint.length?`<small class="eq">Envío conjunto (sin cobro): ${esc(names(joint))}.</small>`:''}
+    ${base&&rest.length?`<label for="fm_${n}">Envío por no llegar al mínimo (solo si compras este pedido solo)</label><input id="fm_${n}" data-fee="${esc(st)}:min" inputmode="decimal" value="${esc(v.min)}">`:''}
+    ${base&&rest.length&&min&&got<min?`<small class="eq">Este cliente lleva ${usd(got)}; el mínimo es ${usd(min)}.</small>`:''}</div>`);
+  }
+  $('#fees').innerHTML=rows.length?'<h3>Envío de las tiendas</h3>'+rows.join(''):'';
+  app.querySelectorAll('[data-fee]').forEach(e=>e.oninput=()=>{const s=e.dataset.fee,i=s.lastIndexOf(':'),st=s.slice(0,i),k=s.slice(i+1);d.storeFees=d.storeFees||{};(d.storeFees[st]=d.storeFees[st]||{})[k]=e.value;sum()});
+ };
+ fees();
+ app.querySelectorAll('[data-i]').forEach(e=>e.oninput=()=>{
+  const k=e.dataset.i,it=d.items[e.closest('.line').dataset.n];
+  it[k]=e.type==='checkbox'?e.checked:e.value;
+  if(k==='store'){it.joint=false;if(!it.store)it.local=false;if(it.store!=='Otra')delete it.storeName;return render()}
+  if(k==='local'||k==='joint'){if(it[k])it[k==='local'?'joint':'local']=false;return render()}
+  fees();sum();
+ });
+ const specAdd=n=>{const v=app.querySelector('[data-spv="'+n+'"]').value.trim(),k=app.querySelector('[data-spk="'+n+'"]').value,it=d.items[n];if(!v)return toast('Escribe la especificación primero.');
+  const t=(k==='Nota'?'':k+': ')+v;it.desc=String(it.desc||'').trim()+(/ - /.test(it.desc||'')?' · ':(it.desc?' - ':''))+t;render();toast('Añadida: '+t)};
+ app.querySelectorAll('[data-spok]').forEach(b=>b.onclick=()=>specAdd(+b.dataset.spok));
+ app.querySelectorAll('[data-spv]').forEach(e=>e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();specAdd(+e.dataset.spv)}});
+ app.querySelectorAll('[data-i="storeName"]').forEach(e=>e.onchange=()=>render());
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{d.items.splice(+b.dataset.rm,1);if(!d.items.length)d.items.push({desc:'',qty:'1',price:''});render()});
+ app.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>im.classList.toggle('big'));
+ $('#addi').onclick=()=>{const last=d.items[d.items.length-1]||{};d.items.push({desc:'',qty:'1',price:'',store:last.store||'',...(last.store==='Otra'&&last.storeName?{storeName:last.storeName}:{})});render()};
+ $('#tax').oninput=e=>{d.taxManual=true;d.tax=e.target.value;sum()};
+ $('#auto').onclick=()=>{d.taxManual=false;d.tax='';sum()};
+ $('#cl').onchange=e=>d.clientId=e.target.value;
+ $('#sa').onchange=e=>d.showAccounts=e.target.checked;
+ app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
+ $('#addc').onclick=()=>{backTo=view.slice();go('client')};
+ stepsRun(4,n=>n===1&&!d.clientId?'Elige el cliente.':'',()=>{draft=null;back()});
+ $('#ok').onclick=()=>{
+  const items=d.items.filter(i=>i.desc.trim()||num(i.price));
+  if(!d.clientId)return toast('Elige un cliente.');
+  if(!items.length)return toast('Añade al menos un artículo con precio.');
+  if(items.some(i=>!i.desc.trim()||!num(i.qty)||!num(i.price)))return toast('Cada artículo necesita nombre, cantidad y precio.');
+  if(!num(d.rate))return toast('Escribe la tasa de cambio de hoy.');
+  if(old&&calc({...d,items}).total<calc(d).paid)return toast('El total no puede ser menor que lo ya pagado.');
+  const inv={...d,items};delete inv._for;delete inv._req;if(d._req)inv.reqId=d._req;
+  if(!inv.taxManual)inv.tax=(autoTax(items)/100).toFixed(2);
+  /* fija la tarifa usada para que cambiar Ajustes no altere facturas hechas */
+  const used={};
+  for(const st of storeKeys(items)){const v=(d.storeFees||{})[st]||{};used[st]={local:v.local??(STORES.includes(st)?db.s['fee'+st]:''),min:v.min||''}}
+  inv.storeFees=used;
+  const c=db.clients.find(c=>c.id===d.clientId);
+  /* pedidos de clientes de una sucursal: la factura pasa primero por la sucursal para que aplique sus cargos */
+  if(!old&&!inv.via&&inv.kind==='pedido'&&c&&c.branch&&c.branch.id)inv.via=c.branch.id;
+  if(!old&&inv.kind==='pedido'&&inv.review===undefined&&c&&(c.portal||c.branch))inv.review=true;
+  if(inv.review&&!(c&&(c.portal||c.branch)))inv.review=false;
+  if(c){inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};inv.useNick=d.useNick??!!(c.useNick&&c.nick)}
+  db.s.rate=d.rate;
+  if(old)db.invoices[db.invoices.indexOf(old)]=inv;
+  else{inv.id=uid();inv.number='F-'+String(db.s.next++).padStart(4,'0');db.invoices.push(inv)}
+  if(save()){if(d._req)resolveReq(d._req,'aprobada','');draft=null;old?back():swap('inv',inv.id)}
+ };
+};
+
+/* solicitudes de pedido que envían los clientes desde su app */
+const REQQ='scandell-reqq';
+let revs=new Map();
+const revOf=i=>revs.get(i.clientId+'|'+i.number);
+/* estado de la revisión del cliente: null = no aplica */
+function revInfo(i){
+ if(!i.review||i.cancelled&&!revOf(i))return null;
+ const r=revOf(i);if(!r)return {k:'esp',t:'⏳ Sin revisar'};
+ if(r.ver!==curVer(i))return {k:'old',t:'🔄 Cambió: que la revise otra vez',r};
+ return r.estado==='aceptada'?{k:'ok',t:'✅ Aceptada',r}:r.estado==='cambios'?{k:'cam',t:'✏️ Pide cambios',r}:{k:'rej',t:'⛔ Rechazada',r};
+}
+async function loadRevs(){
+ const d=await reqCall('/api/dueno/revisiones');
+ revs=new Map((d.revisiones||[]).map(r=>[r.cliente+'|'+r.numero,r]));
+ let ch=false;
+ /* envío aceptado: el cliente dice cómo pagará y la factura muestra solo esos métodos */
+ for(const r of revs.values()){
+  if(r.estado!=='aceptada'||!(r.metodos||[]).length)continue;
+  const iv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);
+  if(iv&&isShip(iv)&&r.ver===curVer(iv)&&iv.payFromRev!==r.id){iv.payMethods=r.metodos.slice();iv.payFromRev=r.id;ch=true}
+ }
+ for(const r of revs.values()){
+  if(r.estado!=='rechazada'||r.aplicada)continue;
+  const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);
+  if(!inv||inv.cancelled||r.ver!==curVer(inv))continue;
+  /* factura de envío rechazada: no se cancela nada solo, decide el dueño */
+  if(isShip(inv)){if(!inv.revAlert){inv.revAlert=true;ch=true}continue}
+  /* rechazo: se cancela el pedido solo, salvo que ya haya pagos o compra */
+  if((inv.payments||[]).length||stepOf(inv)>=1){inv.revAlert=true;ch=true;continue}
+  inv.cancelled=true;inv.revNote='Rechazada por el cliente'+(r.mensaje?': «'+String(r.mensaje).slice(0,120)+'»':'');ch=true;
+  try{await reqCall('/api/dueno/revision',{id:r.id,visto:false,aplicada:true})}catch(e){}
+ }
+ if(ch)save();
+}
+/* "Ya hice el pago": avisos del cliente que el dueño verifica y confirma */
+let pagosAv=[];
+async function loadPagos(){
+ const d=await reqCall('/api/dueno/pagos-aviso');pagosAv=d.pagos||[];
+ let ch=false;const ult=new Map();
+ for(const x of pagosAv){const k=x.cliente+'|'+x.numero;if(!ult.has(k))ult.set(k,x)}
+ for(const x of ult.values()){
+  const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);
+  if(!iv)continue;
+  const nv={id:x.id,metodo:x.metodo,fecha:x.fecha,nota:x.nota,estado:x.estado,motivo:x.motivo||'pagado',detalle:x.detalle||null};
+  if(iv.payClaim&&iv.payClaim.id===nv.id&&iv.payClaim.hechas)nv.hechas=iv.payClaim.hechas;
+  if(JSON.stringify(iv.payClaim)!==JSON.stringify(nv)){iv.payClaim=nv;ch=true}
+ }
+ if(ch)save();
+}
+/* el cambio que pidió el cliente, ordenado, y cómo aplicarlo con un toque */
+const CAMBIO_T={pago:'💳 Cambiar el pago',articulo:'🛍️ Artículo',cantidad:'🔢 Cantidad',otro:'💬 Otro'};
+function cambioResumen(c){
+ if(!c)return '';
+ const li=[];
+ if(c.tipo==='pago')li.push(['Métodos de pago',c.metodos.join(', ')]);
+ else if(c.tipo==='cantidad')li.push(['Artículo',c.articulo],['Cantidad nueva',String(c.cantidad)]);
+ else if(c.tipo==='articulo'&&c.accion==='anadir')li.push(['Añadir','Artículo nuevo'],['Nombre',c.nombre],['Cantidad',String(c.cantidad)],...(c.especificaciones?[['Especificaciones',c.especificaciones]]:[]),...(c.enlace?[['Enlace',c.enlace]]:[]));
+ else if(c.tipo==='articulo')li.push(['Artículo',c.articulo],...(c.nombre?[['Nombre nuevo',c.nombre]]:[]),...(c.especificaciones?[['Especificaciones nuevas',c.especificaciones]]:[]),...(c.enlace?[['Enlace nuevo',c.enlace]]:[]));
+ else li.push(['Pide',c.texto]);
+ return `<div class="cmb"><b>${CAMBIO_T[c.tipo]||'Cambio'}${c.tipo==='articulo'?' · '+(c.accion==='anadir'?'añadir uno nuevo':'cambiar uno'):''}</b>${li.map(([k,v])=>`<div class="row"><small>${esc(k)}</small><span>${esc(v)}</span></div>`).join('')}</div>`;
+}
+/* aplica el cambio a la factura; devuelve un texto con lo que hizo o null si no pudo */
+function aplicarCambio(inv,c){
+ const find=a=>inv.items.find(it=>it.desc===a)||inv.items.find(it=>a&&(it.desc||'').indexOf(a)===0);
+ if(c.tipo==='pago'){inv.payMethods=c.metodos.slice();return 'Los métodos de pago quedaron como los pidió.'}
+ if(c.tipo==='cantidad'){const it=find(c.articulo);if(!it)return null;it.qty=String(c.cantidad);return 'Cantidad cambiada a '+c.cantidad+'.'}
+ if(c.tipo==='articulo'&&c.accion==='anadir'){inv.items.push({desc:[c.nombre,c.especificaciones].filter(Boolean).join(' - '),qty:String(c.cantidad||1),price:'',store:'Otra',link:c.enlace||''});return 'Artículo añadido: ponle el precio.'}
+ if(c.tipo==='articulo'){const it=find(c.articulo);if(!it)return null;const p=String(it.desc||'').split(' - '),name=c.nombre||p[0],det=c.especificaciones||p.slice(1).join(' - ');it.desc=[name,det].filter(Boolean).join(' - ');if(c.enlace)it.link=c.enlace;return 'Artículo actualizado.'}
+ return '';
+}
+function revPanel(inv){
+ const x=revInfo(inv);if(!x)return '';
+ const r=x.r,c=cli(inv);
+ const msg=r&&r.mensaje?`<p class="note" style="margin:8px 0">“${esc(r.mensaje)}”</p>`:'';
+ const who=esc(c.name);
+ const body=x.k==='esp'?`<small>${who} aún no la ha revisado. Cuando responda te aviso en la campana.</small>`
+  :x.k==='old'?`<small>Cambiaste artículos, precios o cantidades después de su respuesta. Se borró su aceptación y debe revisarla otra vez.</small>`
+  :x.k==='ok'?`<small>${who} aceptó la factura${r?' el '+fdate(r.fecha.slice(0,10)):''}.${r&&r.metodos&&r.metodos.length?' Pagará con: '+esc(r.metodos.join(', '))+'.':''}</small>`
+  :x.k==='cam'?`${r.cambio?cambioResumen(r.cambio)+(r.mensaje&&/ Nota: /.test(r.mensaje)?`<p class="note" style="margin:8px 0">${esc(r.mensaje.split(' Nota: ')[1])}</p>`:''):msg}${r.cambio?(r.aplicada?'<small>✔ Ya lo aplicaste.</small>':`<div class="actions"><button class="gold wide" id="rvap">${r.cambio.tipo==='otro'?'Marcar como atendido':'Aplicar este cambio'}</button></div>`):''}<small>${who} pide cambios. ${r.cambio&&r.cambio.tipo!=='otro'&&!r.aplicada?'Aplícalo con un toque, revisa precios y guarda: se le avisa que debe revisarla de nuevo.':'Edítala (precios, artículos) y se le avisa que debe revisarla de nuevo.'}</small>`
+  :`${msg}<small>${who} rechazó la factura.${isShip(inv)?' Es una factura de envío: no se canceló nada solo, habla con el cliente.':''}${inv.cancelled?' El pedido se canceló solo.':inv.revAlert?' No se canceló solo porque ya hay pagos o compra: decide tú.':''}</small>`;
+ const reply=r&&r.estado!=='aceptada'&&x.k!=='old'?`<div id="rvr"><label for="rvt">Tu respuesta al cliente (opcional)</label><textarea id="rvt" maxlength="300" placeholder="Ej.: Listo, ya corregí el precio">${esc(r.resp||'')}</textarea><div class="actions"><button id="rvs">Guardar respuesta</button><button id="rvw2">Responder por WhatsApp</button></div></div>`:'';
+ return `<div class="card" style="margin:10px 0"><b>Revisión del cliente · ${x.t}</b>${body}${reply}</div>`;
+}
+function revBind(inv){
+ const x=revInfo(inv);if(!x||!x.r)return;
+ const r=x.r;
+ if($('#rvap'))$('#rvap').onclick=async()=>{
+  const m=aplicarCambio(inv,r.cambio);
+  if(m===null)return toast('No encontré ese artículo en la factura. Edítala a mano.');
+  try{await reqCall('/api/dueno/revision',{id:r.id,visto:true,aplicada:true});r.aplicada=true}catch(e){}
+  save();toast(m||'Marcado como atendido.');
+  if(r.cambio.tipo==='articulo'&&r.cambio.accion==='anadir'||r.cambio.tipo==='cantidad'||r.cambio.tipo==='articulo'){go('edit',inv.id)}else go('inv',inv.id)
+ };
+ if(!r.visto)reqCall('/api/dueno/revision',{id:r.id,visto:true}).then(()=>{r.visto=true;novScan()}).catch(()=>{});
+ if($('#rvs'))$('#rvs').onclick=async()=>{try{await reqCall('/api/dueno/revision',{id:r.id,visto:true,resp:$('#rvt').value.trim()});r.resp=$('#rvt').value.trim();toast('Respuesta guardada: el cliente la verá.')}catch(e){toast(e.message)}};
+ if($('#rvw2'))$('#rvw2').onclick=()=>{const t=$('#rvt').value.trim()||`Hola ${cli(inv).name.split(' ')[0]}, vi tu respuesta sobre la factura ${inv.number}.`;openWa(cli(inv).phone,t)};
+}
+let pubs=null;
+const enSuc=i=>!!(pubs&&i&&i.via&&!i.cancelled&&!pubs.has(i.clientId+'|'+i.number));
+let reqs=[],reqErr='',reqAt='';
+const shortLink=u=>{const t=String(u||'').replace(/^https?:\/\//i,'');return t.length>34?t.slice(0,34)+'…':t};
+const safeUrl=u=>/^https?:\/\//i.test(u)?u:'';
+/* remesa confirmada: el dinero entra a la Caja y los cobros de pedidos que cubre se aplican solos a tus facturas (sin duplicar en la Caja) */
+async function aplicarRemesas(suc,d){
+ if(suc.prueba||d.prueba)return {nr:0,nc:0};
+ db.sucRem=db.sucRem||[];db.sucCred=db.sucCred||{};
+ let nr=0,nc=0,dirty=false;
+ const rems=(d.remesas||[]).filter(r=>r.estado==='confirmada'&&!db.sucRem.includes(r.id)).reverse();
+ for(const r of rems){
+  const cup=r.metodo==='Transferencia CUP';
+  db.moves.push({id:uid(),type:'ingreso',account:cup?'Tarjeta CUP':r.metodo,amount:cup?Math.round(r.monto*100)/100:r.usd/100,date:today(),note:'Remesa · '+suc.name,remId:r.id});
+  db.sucRem.push(r.id);db.sucCred[suc.id]=(db.sucCred[suc.id]||0)+r.usd;nr++;dirty=true;
+ }
+ const todos=db.invoices.flatMap(i=>(i.payments||[]).map(p=>p.cobroId).filter(Boolean));
+ const pend=(d.cobros||[]).filter(c=>!c.aplicado&&!c.anulado).reverse();
+ const marcar=[];
+ for(const c of pend){
+  if(todos.includes(c.id)){marcar.push(c.id);continue}
+  const inv=db.invoices.find(i=>i.number===c.pedido&&!i.cancelled);
+  if(!inv||(db.sucCred[suc.id]||0)<c.usd)continue;
+  const cents=Math.min(c.usd,calc(inv).due);
+  if(cents<=0){marcar.push(c.id);continue}
+  inv.payments=inv.payments||[];
+  inv.payments.push({id:uid(),usdCents:cents,method:'Zelle',amount:cents/100,cur:'USD',date:today(),noCaja:true,viaSuc:suc.name,cobroId:c.id});
+  db.sucCred[suc.id]-=c.usd;marcar.push(c.id);nc++;dirty=true;
+ }
+ if(dirty)save();
+ for(const id of marcar){try{await reqCall('/api/dueno/cobro-aplicado',{id})}catch(e){}}
+ return {nr,nc};
+}
+const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true);syncComps(true)}catch(e){}};
+async function reqCall(path,body){
+ const p=portal();
+ let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
+ if(!NET.on)netSet(true);
+ const d=await r.json();
+ if(!r.ok||!d.ok)throw new Error(d.error||'El servidor no respondió bien.');
+ return d;
+}
+let reps=[],repF={st:'nuevos',cat:'todas',org:'todos'};
+/* pedidos que el cliente escondió de su lista */
+let ocultos=new Map();
+const ocInfo=i=>{const m=ocultos.get(i.clientId+'|'+i.number);return m?(m==='quitado'?'🙈 El cliente lo quitó de su lista':'🙈 El cliente lo archivó'):''};
+async function loadReqs(quiet){
+ const p=portal();
+ if(!p.server||!p.key||navigator.onLine===false)return;
+ try{
+  let q=JSON.parse(read(REQQ)||'[]');
+  while(q.length){await reqCall('/api/dueno/resolver',q[0]);q.shift();write(REQQ,JSON.stringify(q))}
+  await syncBranchClients(false);
+  const d=await reqCall('/api/dueno/solicitudes');
+  try{await loadRevs()}catch(e){}
+  try{await loadPagos()}catch(e){}
+  try{const oc=await reqCall('/api/dueno/ocultos');ocultos=new Map((oc.ocultos||[]).map(x=>[x.cliente+'|'+x.numero,x.modo]))}catch(e){}
+  try{const rp=await reqCall('/api/dueno/reportes');reps=rp.reportes}catch(e){}
+  try{const pb=await reqCall('/api/dueno/publicaciones');pubs=new Set((pb.publicadas||[]).map(x=>x.cliente+'|'+x.numero))}catch(e){}
+  reqs=d.solicitudes;reqErr='';reqAt=new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});novScan();
+ }catch(e){reqErr=e instanceof TypeError?'No hubo conexión con el servidor.':e.message}
+ if(!quiet&&view[0]==='menu')render();
+}
+async function resolveReq(id,estado,motivo){
+ reqs=reqs.filter(x=>x.id!==id);
+ const item={id,estado,motivo:motivo||''};
+ try{await reqCall('/api/dueno/resolver',item)}catch(e){
+  const q=JSON.parse(read(REQQ)||'[]');q.push(item);write(REQQ,JSON.stringify(q));
+  toast('No se pudo avisar al cliente ahora. Se intentará otra vez.');
+ }
+}
+const reqClient=r=>db.clients.find(c=>c.id===r.cliente);
+const reqName=r=>{const c=reqClient(r);return c?c.name:(r.clienteNombre||'Cliente que ya no está')};
+const reqFrom=r=>r.sucursal?(r.sucursal.nombre||'sucursal')+(r.provincia?' ('+r.provincia+')':''):(r.provincia||'');
+V.requests=async()=>{
+ app.innerHTML='<h2>Solicitudes de pedido</h2><p class="empty">Buscando solicitudes…</p>';
+ await loadReqs(true);
+ if(view[0]!=='requests')return;
+ const p=portal();
+ app.innerHTML=`<h2>Solicitudes de pedido</h2>
+ ${!p.server||!p.key?'<p class="note">Configura "App de clientes" en Ajustes.</p>':''}
+ ${reqErr?`<p class="note">${esc(reqErr)}</p>`:''}
+ ${reqs.map(r=>{const c=reqClient(r),a=r.articulos||[];return `<button class="item" data-r="${esc(r.id)}"><div>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${fdate(r.fecha)}, ${a.length} artículo${a.length===1?'':'s'}</small>${reqFrom(r)?`<small>${r.sucursal?'Reenviada por ':'Desde '}${esc(reqFrom(r))}</small>`:''}<small>${esc(a.slice(0,2).map(x=>x.nombre||x.detalle||shortLink(x.enlace)).join(', '))}</small></div><div class="r">›</div></button>`}).join('')||'<p class="empty">No hay solicitudes esperando.</p>'}
+ <div class="actions"><button class="wide" id="rld">Actualizar</button></div>`;
+ app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>go('request',b.dataset.r));
+ $('#rld').onclick=()=>render();
+};
+V.request=id=>{
+ const r=reqs.find(x=>x.id===id);
+ if(!r)return swap('requests');
+ const c=reqClient(r),a=r.articulos||[];
+ const rs=x=>x.tienda==='Otra'&&x.otra?x.otra:(x.tienda||'Otra');
+ const groups=[...new Set(a.map(rs))].map(st=>[st,a.filter(x=>rs(x)===st)]);
+ app.innerHTML=`<h2>${esc(reqName(r))}${c&&c.vip?' <span class="chip Pendiente">VIP</span>':''}</h2>
+ <p class="muted">${fdate(r.fecha)} · ${a.length} artículo${a.length===1?'':'s'}</p>
+ ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
+ ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
+ ${(r.metodos||[]).length?`<h3>Cómo piensa pagar</h3><p>${r.metodos.map(esc).join(', ')}</p>`:''}
+ ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
+ <div class="actions"><button class="gold" id="rap">Aprobar</button><button id="rno">Rechazar</button></div>
+ <div id="rjb"></div>`;
+ app.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>im.classList.toggle('big'));
+ $('#rno').onclick=()=>{
+  $('#rjb').innerHTML='<div class="line"><label for="rmt">Motivo (opcional)</label><input id="rmt" maxlength="200" placeholder="Ej: no se puede enviar"><div class="actions"><button class="del wide" id="rny">Confirmar rechazo</button></div></div>';
+  $('#rmt').focus();
+  $('#rny').onclick=async()=>{await resolveReq(r.id,'rechazada',$('#rmt').value.trim());swap('requests')};
+ };
+ $('#rap').onclick=async()=>{
+  let cl=c;
+  if(!cl&&r.deSucursal){await syncBranchClients(true);cl=reqClient(r)}
+  if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
+  draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
+   items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
+   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
+  go('edit');
+ };
+};
+
+/* clientes que crean las sucursales: llegan aquí solo para leerlos y hacerles facturas */
+let sucAt=0;
+async function syncBranchClients(force){
+ const p=portal();
+ if(!p.server||!p.key||navigator.onLine===false)return;
+ if(!force&&Date.now()-sucAt<15000)return;
+ try{
+  const d=await reqCall('/api/dueno/clientes-sucursal');sucAt=Date.now();
+  let changed=false;const ids=new Set();
+  for(const x of d.clientes){
+   ids.add(x.id);
+   const br={id:x.sucursal,name:x.sucursalNombre||''},c=db.clients.find(k=>k.id===x.id);
+   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',branch:br});changed=true}
+   else if(c.branch&&(c.name!==x.nombre||c.phone!==x.telefono||c.branch.id!==br.id||c.branch.name!==br.name)){c.name=x.nombre;c.phone=x.telefono;c.branch=br;changed=true}
+  }
+  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&(c.birthday||'')!==(x.cumple||'')){c.birthday=x.cumple||'';changed=true}}
+  const before=db.clients.length;
+  db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
+  if(db.clients.length!==before)changed=true;
+  /* si la sucursal lo eliminó pero tiene facturas aquí, se queda marcado y tú decides qué hacer con sus facturas */
+  for(const c of db.clients)if(c.branch&&!ids.has(c.id)&&!c.branch.gone){c.branch={...c.branch,gone:true};changed=true}
+  if(changed)save();
+ }catch(e){}
+}
+
+/* sucursales: la lista vive en el servidor; aquí solo se guarda una copia para verla sin internet */
+const SUCK='scandell-suc';
+const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
+let sucs=[],sucErr='',sucPin=null,brOpen=[],avNuevos=0;
+try{sucs=JSON.parse(read(SUCK)||'[]')}catch(e){}
+async function loadSucs(){
+ const p=portal();
+ if(!p.server||!p.key){sucErr='';return}
+ try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;write(SUCK,JSON.stringify(sucs));sucErr='';novScan();fixSucs()}
+ catch(e){sucErr=(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)+' Se muestra la última lista guardada.'}
+}
+/* ---- Novedades del dueño (campana del encabezado) ---- */
+const NOVK='scandell-novs';
+let novs=[],novSeen={},novF='nuevas';
+try{const d=JSON.parse(read(NOVK)||'{}');novs=d.l||[];novSeen=d.s||{}}catch(e){}
+const novSave=()=>{write(NOVK,JSON.stringify({l:novs.slice(-200),s:novSeen}))};
+const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
+function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
+/* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
+const APP_NEWS=[
+ {id:'app:0.10.0',titulo:'0.10.0 (beta) · Nuevo número de versión y más fluidez',det:'Las apps pasan a un solo número de versión (0.10.0 beta). Ahora la app guarda de forma agrupada (más ágil), no trabaja en segundo plano cuando está oculta y en Ajustes ves cuánto espacio usa tu información. El cliente solo puede quitar de su app lo que ya terminó. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Si eliminas la factura de un pedido que vino de una solicitud, esa solicitud desaparece sola del cliente a las 24 horas (puede archivarla); al eliminar un envío te pregunto si eliminas también el pedido. Cobro: en Transferencia CUP con cargo escribes lo que llegó a tu tarjeta (el cargo se queda en la tarjeta y la factura se abona con la base). Los avisos de pago se confirman método por método. La cabecera de la factura muestra total y resta también en CUP.'},
+ {id:'app:v75',titulo:'v75 · Resumen de pago del cliente',det:'Cuando el cliente avisa de un pago ahora cuenta cuánto pagó por cada método y qué hacer con lo que sobra o falta. En la factura ves la tabla y confirmas con un toque (registra el pago, la propina o el fondo), corriges los montos o pides una aclaración. También puede dejar una propina o pedir cancelar la factura.'},
+ {id:'app:v74',titulo:'v74 · Mensajes de cobro corregidos',det:'En el mensaje de WhatsApp el total de la transferencia ya sale en negrita limpia y el cargo en su propia línea. Los clientes directos ahora ven tu cargo extra por transferencia (%) al elegir ese método.'},
+ {id:'app:v73',titulo:'v73 · Confirmar pagos con el cliente',det:'En cada factura con saldo: mensaje de cobro por WhatsApp, su app, SMS o correo, con los datos del método que eligió (cada uno en su bloque). Cuando el cliente toca "Ya hice el pago" te llega una alerta; al registrar el cobro puedes enviarle el comprobante de recibido. Plantillas editables en Ajustes y titular en Cuentas de pago.'},
+ {id:'app:v72',titulo:'v72 · Grupo de WhatsApp e invitar amigos',det:'Tu enlace de grupo está en Ajustes y lo ven tus clientes directos. Cada sucursal pone el suyo y los clientes pueden pedirlo. Tus clientes pueden ampliar el logo e invitar amigos. En facturas de Envío hay filtro por tipo de envío y agencia. Los métodos que marcas en la factura de envío son los que acepta el cliente, y en Cobro solo salen los que él eligió (botones: Añadir pago / Pagada (Completa)).'},
+ {id:'app:v71',titulo:'v71 · Facturas por pasos y envío con confirmación',det:'Crear una factura ahora es por pasos. La vista previa es un botón arriba a la derecha. La factura de envío también la puede aceptar, pedir cambios o rechazar el cliente, y elige cómo pagará.'},
+ {id:'app:v70',titulo:'v70 · Las alertas ya no desaparecen',det:'Cuando atiendes algo desde una alerta de la campana, ahora pasa leída al Archivo (30 días) en vez de borrarse.'},
+ {id:'app:v69',titulo:'v69 · Cargo extra por transferencia',det:'En Cuentas de pago puedes poner un % de cargo extra para la transferencia CUP. Las facturas que la incluyan mostrarán cuánto paga el cliente en CUP con ese cargo ya sumado.'},
+ {id:'app:v68',titulo:'v68 · Rediseño',det:'Menú con tarjeta de Atención (lo que requiere tu acción), copia de seguridad en una fila discreta con «Mañana», botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
+ {id:'app:v67',titulo:'v67 · Comentarios y reportes',det:'Nuevo apartado Comentarios en el menú: tus clientes y sucursales te envían errores, sugerencias, quejas o preguntas (con captura opcional, su versión de la app, su dispositivo y la pantalla donde estaban). Los ves con filtros por tipo y origen, respondes dentro de la app y marcas En revisión o Resuelto; ellos ven el estado y pueden valorar tu respuesta con 👍/👎. Llegan a la campana. Máximo 5 por persona al día y se guardan 90 días.'},
+ {id:'app:v66',titulo:'v66 · Compensación por demora y tarifas para el cliente',det:'Si un pedido se pasa del tiempo prometido, en su factura te aparece "Compensación por demora": pones el bono y el cliente elige en su app cómo recibirlo (efectivo, fondo, regalo o propina). Tú lo aplicas con un toque: el efectivo sale de la Caja, el fondo no la toca y todo queda como gasto. Además, tus clientes directos ven en su cuenta las tarifas por libra y el tiempo promedio de envío (solo cuando hay 3 envíos o más entregados).'},
+ {id:'app:v65',titulo:'v65 · Cambios guiados y cumpleaños',det:'Cuando un cliente pide cambios en una factura, ahora los indica con un formulario (método de pago, cantidad, artículo o nota) y tú los aplicas con un toque en "Aplicar este cambio". Además puedes anotar el cumpleaños de cada cliente en su ficha (los de las sucursales los ponen ellas o el propio cliente): te aviso 7 días antes, un día antes y el mismo día, y en Clientes > Cumpleaños los felicitas por WhatsApp. Además, en las peticiones de anulación de una sucursal ahora puedes "Ver factura" o "Eliminar y avisar" con un toque.'},
+ {id:'app:v64',titulo:'v64 · El cliente elige cómo pagar y cargos en pesos',det:'Al pedir, el cliente marca uno o varios métodos de pago y ve la información de su sucursal. Verás "Cómo piensa pagar" en cada solicitud, la factura trae esos métodos marcados (puedes cambiarlos en el editor) y solo muestra las cuentas elegidas. Las sucursales ahora ponen % de cargo en Efectivo CUP y Tarjeta CUP y la factura lo desglosa como línea aparte.'},
+ {id:'app:v63',titulo:'v63 · Aviso sin conexión, borrar clientes de sucursal y lenguaje neutro',det:'Si te quedas sin internet aparece una franja "Sin conexión" con botón Reconectar y la app sigue mostrando lo último guardado (sin conexión solo se lee). Ahora puedes eliminar a un cliente de una sucursal indicando el motivo (la sucursal recibe un aviso), y al eliminar una sucursal con clientes eliges: pasarlos a otra sucursal, quedártelos tú o eliminarlos. Textos en lenguaje neutro y enlace de acceso con ?s= para cada sucursal.'},
+ {id:'app:v62',titulo:'v62 · Novedades más simples y nombre en la ficha',det:'En Novedades, al marcar una como leída pasa sola a "Archivo (Leídas)"; ya no hay botón Archivar, solo Marcar como leída y Eliminar, más "Marcar todas como leídas". En la ficha del cliente, su nombre aparece justo debajo del título.'},
+ {id:'app:v61',titulo:'v61 · Facturas de la agencia con cargos adicionales',det:'"Pagos a la agencia" ahora es "Facturas de la agencia". Dentro de cada una puedes añadir aranceles o cargos extras, marcando el pedido y los artículos que los trajeron. Si decides pasarlos al cliente, salen al costo en su factura de envío (sin nombrar a la agencia) y tu ganancia no cambia; si no, los absorbes tú y se ve en la diferencia. Solo se actualiza la app del dueño.'},
+ {id:'app:v60',titulo:'v60 · Los clientes aceptan, piden cambios o rechazan',det:'En cada factura de pedido el cliente puede aceptar, pedir cambios (con mensaje) o rechazar. Lo ves en la campana y en la factura, donde puedes responderle. Si rechaza y no hay pagos, el pedido se cancela solo; si hay pagos, te aviso para que decidas. Si cambias artículos o precios, la aceptación se borra y debe revisarla otra vez. Solo se actualizan las apps (servidor sin cambios).'},
+ {id:'app:v59',titulo:'v59 · WhatsApp sin contacto, enlace y fotos en la factura',det:'Compartir > "WhatsApp por número" abre el chat del cliente aunque no lo tengas en contactos y guarda la imagen para adjuntarla. En la factura de pedido, el enlace del cliente se despliega y contrae, y la foto del artículo se queda guardada en tu factura (el servidor ya las borra al resolver la solicitud). Botones de Pedidos del cliente rediseñados.'},
+ {id:'app:v58',titulo:'v58 · La factura pasa primero por la sucursal',det:'Las facturas de pedido de una sucursal llegan primero a la sucursal para aplicar sus cargos; el cliente las ve cuando las publica. Verás "En la sucursal" hasta entonces. Pega servidor.js 2026-12-14.2.'},
+ {id:'app:v57',titulo:'v57 · Ajustes de sucursales y pendientes',det:'Responsable de cada sucursal (nombre en su encabezado), "Pendientes de hoy" con secciones plegables, cliente puede elegir sucursal, cobro automático en facturas y texto de factura sin cortes.'},
+ {id:'app:v56',titulo:'v56 · Peticiones de anulación',det:'La sucursal puede pedirte anular una factura de pedido; la ves en la campana y en su ficha.'}
+];
+/* cumpleaños de clientes: 'MM-DD' o 'AAAA-MM-DD' (año opcional) */
+const BD_MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const bdParse=v=>{const m=/^(?:(\d{4})-)?(\d{2})-(\d{2})$/.exec(v||'');return m?{y:m[1]?+m[1]:0,m:+m[2],d:+m[3]}:null};
+function bdDays(v,now=new Date()){
+ const p=bdParse(v);if(!p)return null;
+ const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());let yr=t0.getFullYear();
+ const mk=y=>new Date(y,p.m-1,p.m===2&&p.d===29&&!(y%4===0&&(y%100!==0||y%400===0))?28:p.d);
+ let n=mk(yr);if(n<t0)n=mk(++yr);
+ return {days:Math.round((n-t0)/864e5),age:p.y?yr-p.y:null,year:yr};
+}
+const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de '+p.y:''):''};
+const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
+const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
+let bdAt=0;
+async function syncCumples(force){
+ const p=portal();
+ if(!p.server||!p.key||navigator.onLine===false)return;
+ if(!force&&Date.now()-bdAt<60000)return;
+ try{
+  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();let ch=false;
+  for(const x of d.cumples){const c=db.clients.find(k=>k.id===x.id);if(c&&c.birthday!==x.cumple){c.birthday=x.cumple;ch=true}}
+  if(ch){save();if(view[0]==='bday'||view[0]==='menu')render()}
+ }catch(e){}
+}
+const bdPicker=v=>{const p=bdParse(v)||{};return `<div class="bdrow"><select id="bdd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option ${p.d===i+1?'selected':''}>${i+1}</option>`).join('')}</select><select id="bdm" aria-label="Mes"><option value="">Mes</option>${BD_MES.map((m,i)=>`<option value="${i+1}" ${p.m===i+1?'selected':''}>${m}</option>`).join('')}</select><input id="bdy" inputmode="numeric" maxlength="4" placeholder="Año (opcional)" aria-label="Año" value="${p.y||''}"></div>`};
+const bdRead=()=>{const d=$('#bdd').value,m=$('#bdm').value,y=$('#bdy').value.trim();if(!d&&!m&&!y)return '';if(!d||!m)return null;if(y&&!/^\d{4}$/.test(y))return null;return (y?y+'-':'')+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
+const bdWish=c=>`¡Feliz cumpleaños, ${callName(c).split(' ')[0]}! 🎂 De parte de todos en ${db.s.name} te deseamos un día lleno de alegría.`;
+V.bday=()=>{
+ const l=bdList(31);
+ app.innerHTML=`<h2>Cumpleaños</h2><p class="muted">Clientes que cumplen años en los próximos 30 días.</p>
+ ${l.map(({c,b},i)=>`<div class="line"><b>${esc(c.name)}</b><small style="display:block">${b.days===0?'¡Hoy!':esc(bdText(c.birthday).replace(/ de \d{4}$/,''))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small><div class="actions"><button data-bw="${i}">Felicitar por WhatsApp</button><button data-bc="${esc(c.id)}">Ver ficha</button></div></div>`).join('')||'<div class="line">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños en la ficha de cada cliente.</div>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ app.querySelectorAll('[data-bw]').forEach(b=>b.onclick=()=>{const c=l[+b.dataset.bw].c;openWa(c.phone,bdWish(c))});
+ app.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{backTo=['bday'];go('client',b.dataset.bc)});
+ $('#back').onclick=back;
+ syncCumples(false);
+};
+function compNovs(){const o=[];for(const i of db.invoices){const c=(i.order||{}).comp;if(c&&c.state==='propuesta'&&c.choice)o.push({id:'cmp:'+i.id+':'+c.choice,t:'cmp',titulo:'Compensación: '+cli(i).name+' eligió '+(COMP_K[c.choice]||c.choice).split(' (')[0].toLowerCase(),det:'Pedido '+i.number+' · '+usd(Math.round(num(c.usd)*100))+' · aplícala desde la factura',go:['inv',i.id]})}return o}
+function novScan(){
+ const first=!read(NOVK);
+ const want=[];
+ for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
+ for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
+ for(const x of pagosAv){if(x.visto||x.estado!=='pendiente')continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv||iv.cancelled)continue;want.push({id:'pay:'+x.id,t:'pay',titulo:cli(iv).name+' avisó de su pago',det:'Factura '+iv.number+(x.metodo?' · '+x.metodo:'')+' · verifica y confirma',go:['inv',iv.id]})}
+ for(const w of compNovs())want.push(w);
+ for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
+ for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
+ for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
+ if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
+ let ch=false;const ids=new Set(want.map(w=>w.id)),n0=novs.length;
+ for(const a of APP_NEWS)if(!novSeen[a.id]){novSeen[a.id]=1;novs.push({leido:false,arch:false,ts:Date.now(),t:'app',id:a.id,titulo:a.titulo,det:a.det,go:['settings']});ch=true}
+ /* una alerta automática que ya no aplica NO se borra: pasa leída al Archivo (se conserva 30 días) */
+ for(const n of novs)if(n.auto&&!ids.has(n.id)&&!n.done){n.done=true;n.leido=true;n.arch=true;n.dts=Date.now();ch=true}
+ novs=novs.filter(n=>!(n.done&&Date.now()-(n.dts||n.ts)>30*864e5));if(novs.length!==n0)ch=true;
+ const add=(o)=>{novs.push({leido:false,arch:false,ts:Date.now(),...o});ch=true};
+ for(const w of want){if(novs.some(n=>n.id===w.id)||novSeen[w.id])continue;novSeen[w.id]=1;add({...w,auto:true})}
+ const gn=[];for(const c of db.clients)if(c.branch&&c.branch.gone){const id='gone:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)gn.push(c)}}
+ const nc=[];for(const c of db.clients)if(c.branch){const id='cli:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)nc.push(c)}}
+ for(const c of gn)add({id:'gone:'+c.id,t:'cli',titulo:(c.branch.name||'La sucursal')+' eliminó a '+c.name,det:'Sigue aquí porque tiene facturas. Puedes eliminarlo desde su ficha.',go:['client',c.id]});
+ if(nc.length>5)add({id:'cli:lote:'+Date.now(),t:'cli',titulo:nc.length+' clientes nuevos de sucursales',det:'Ya están en tu lista de Clientes',go:['clients']});
+ else for(const c of nc)add({id:'cli:'+c.id,t:'cli',titulo:'Cliente nuevo: '+c.name,det:'De '+(c.branch.name||'una sucursal'),go:['client',c.id]});
+ for(const i of db.invoices){if(i.cancelled||isTestInv(i)||status(i)!=='Vencida')continue;const id='ven:'+i.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ven',titulo:'Factura vencida '+i.number,det:client(i.clientId).name+' · debe '+usd(calc(i).due),go:['inv',i.id]})}
+ for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
+ for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
+ if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
+}
+const NOVI={pay:'💰',rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
+let novDel=null;
+V.news=()=>{
+ const arch=novF==='arch';
+ if(novs.some(n=>n.leido&&!n.arch)){novs.forEach(n=>{if(n.leido)n.arch=true});novSave()}
+ const nN=novs.filter(n=>!n.arch).length,nA=novs.filter(n=>n.arch).length;
+ const list=novs.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
+ app.innerHTML=`<h2>Novedades</h2>
+ <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivo (Leídas) (${nA})</button></div>
+ ${list.length?`<div class="nvtop">${arch?'<button id="nvac">Vaciar el archivo</button>':'<button id="nall">Marcar todas como leídas</button>'}</div>`:''}
+ ${list.map(n=>`<div class="nv${n.leido?'':' un'}"><button class="nvm" data-o="${esc(n.id)}"><i>${NOVI[n.t]||'🔔'}</i><div><b>${esc(n.titulo)}</b><small>${esc(n.det||'')}</small><small>${hace(n.ts)}</small></div></button>
+  <div class="nva">${n.arch?'':`<button data-t="${esc(n.id)}">Marcar como leída</button>`}<button data-d="${esc(n.id)}">${novDel===n.id?'¿Seguro?':'Eliminar'}</button></div></div>`).join('')||`<p class="empty">${arch?'No hay novedades leídas.':'No hay novedades. Cuando pase algo (solicitudes, remesas, respuestas a tus avisos, clientes nuevos o facturas vencidas) te aviso con la campana.'}</p>`}`;
+ const sv=()=>{novSave();novBell();render()};
+ const by=id=>novs.find(n=>n.id===id);
+ app.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{novF=b.dataset.nf;novDel=null;render()});
+ app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.o);if(!n)return;n.leido=true;n.arch=true;novSave();novBell();backTo=['news'];go(...n.go)});
+ app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.t);n.leido=true;n.arch=true;sv()});
+ app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const id=b.dataset.d;if(novDel!==id){novDel=id;render();return}novs=novs.filter(n=>n.id!==id);novDel=null;sv()});
+ const al=$('#nall');if(al)al.onclick=()=>{novs.forEach(n=>{n.leido=true;n.arch=true});sv()};
+ const vc=$('#nvac');if(vc)vc.onclick=()=>{novs=novs.filter(n=>!n.arch);sv()};
+};
+let avF='todos',avO='recientes',avOpenC=null;
+V.notices=async()=>{
+ app.innerHTML='<h2>Avisos a las sucursales</h2><p class="empty">Cargando…</p>';
+ await loadSucs();
+ let list=[],err='',first=true;
+ const call=async b=>{try{const d=await reqCall('/api/dueno/avisos',b);list=d.avisos;err=''}catch(e){err=e.message}};
+ await call({accion:'listar'});
+ if(view[0]!=='notices')return;
+ if(!err){reqCall('/api/dueno/avisos',{accion:'visto'}).then(()=>{avNuevos=0}).catch(()=>{})}
+ const nm=id=>id?((sucs.find(x=>x.id===id)||{}).nombre||'Una sucursal'):'Todas las sucursales';
+ const FIL=[['todos','Todos'],['sinleer','Sin leer'],['leidos','Leídos'],['si','👍'],['no','👎'],['msj','Con mensaje']];
+ const pasa=q=>avF==='todos'||(avF==='sinleer'&&!q.leido)||(avF==='leidos'&&q.leido)||q.voto===avF||(avF==='msj'&&q.mensaje);
+ const CAN={app:'la app',whatsapp:'WhatsApp',sms:'SMS',llamada:'llamada',correo:'correo'};
+ const cnt=(a,f)=>a.respuestas.filter(f).length;
+ const draw=()=>{
+  let l=list.filter(a=>avF==='todos'||a.respuestas.some(pasa));
+  const ord={recientes:(x,y)=>String(y.fecha).localeCompare(String(x.fecha)),antiguos:(x,y)=>String(x.fecha).localeCompare(String(y.fecha)),
+   leidos:(x,y)=>cnt(y,q=>q.leido)-cnt(x,q=>q.leido),positivos:(x,y)=>cnt(y,q=>q.voto==='si')-cnt(x,q=>q.voto==='si'),negativos:(x,y)=>cnt(y,q=>q.voto==='no')-cnt(x,q=>q.voto==='no')}[avO];
+  l=l.slice().sort(ord);
+  app.innerHTML=`<h2>Avisos a las sucursales</h2>
+  <p>Escribe un mensaje y llegará a la pestaña Avisos de la app de la sucursal. Ellas pueden marcarlo como leído, votar 👍 o 👎 y escribirte.</p>
+  ${err?`<p class="note">${esc(err)}</p>`:''}
+  <details id="avnew" ${list.length?'':'open'}><summary>Escribir un aviso nuevo</summary>
+  <label for="avd">Para</label><select id="avd"><option value="">Todas las sucursales</option>${sucs.map(x=>`<option value="${esc(x.id)}">${esc(x.nombre)}</option>`).join('')}</select>
+  <label for="avt">Título</label><input id="avt" maxlength="80" placeholder="Ej.: Cambio de tarifas">
+  <label for="avm">Mensaje</label><textarea id="avm" rows="4" maxlength="1000" placeholder="Escribe el aviso"></textarea>
+  <div class="actions" style="margin-top:12px"><button class="gold wide" id="avs">Enviar aviso</button></div></details>
+  <div class="actions"><button id="avk">Volver</button></div>
+  <h3>Enviados</h3>
+  <div class="seg" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${FIL.map(([v,t])=>`<button data-f="${v}" class="${avF===v?'on':''}" style="flex:none;padding:10px 14px;min-height:40px;font-size:13px">${t}</button>`).join('')}</div>
+  <label for="avo">Ordenar por</label><select id="avo">${[['recientes','Más recientes'],['antiguos','Más antiguos'],['leidos','Más leídos'],['positivos','Más 👍'],['negativos','Más 👎']].map(([v,t])=>`<option value="${v}" ${avO===v?'selected':''}>${t}</option>`).join('')}</select>
+  ${l.map(a=>{const lei=cnt(a,q=>q.leido),si=cnt(a,q=>q.voto==='si'),no=cnt(a,q=>q.voto==='no'),ms=cnt(a,q=>q.mensaje),nu=cnt(a,q=>q.nueva);
+   const rows=a.respuestas.filter(pasa);
+   return `<article class="avc"><div class="avh"><div><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(a.fecha)}</small></div>${nu?`<span class="chip Pendiente">${nu} nueva${nu>1?'s':''}</span>`:''}</div>
+   <p class="avt">${esc(a.texto)}</p>
+   <div class="avs"><div><span>Leído</span><b>${lei}/${a.total}</b></div><div><span>👍</span><b>${si}</b></div><div><span>👎</span><b>${no}</b></div><div><span>Mensajes</span><b>${ms}</b></div></div>
+   <details${no||ms||nu?' open':''}><summary>Respuestas</summary>${rows.map(q=>{const k=a.id+'|'+q.suc;return `<div style="padding:9px 0;border-top:1px solid var(--line)${q.nueva?';background:#fff8e1':''}">
+    <div class="row" style="align-items:center"><b>${esc(q.nombre)}</b><span>${q.voto==='si'?'👍':q.voto==='no'?'👎':q.leido?'Leído':'Sin leer'}</span></div>
+    ${q.fecha?`<small>${fdate(q.fecha)}${q.canal?' · contactó por '+CAN[q.canal]:''}</small>`:''}
+    ${q.mensaje?`<p style="white-space:pre-wrap;margin:4px 0 0">«${esc(q.mensaje)}»</p>`:''}
+    ${q.voto==='no'||q.mensaje?`<button data-c="${esc(k)}" style="margin-top:6px">${q.voto==='no'?'Comunicarse con ':'Responder a '}${esc(q.nombre)}</button>`:''}
+    ${avOpenC===k?`<div class="actions" style="margin-top:6px"><button data-m="${esc(k)}">Mensaje interno</button><button data-w="${esc(k)}">WhatsApp</button><button data-sms="${esc(k)}">SMS</button><button data-ll="${esc(k)}">Llamada</button>${q.correo?`<button data-co="${esc(k)}">Correo</button>`:''}</div>`:''}</div>`}).join('')||'<p class="muted">Ninguna coincide con el filtro.</p>'}</details>
+   <button data-d="${esc(a.id)}" style="margin-top:8px">Borrar</button></article>`}).join('')||'<p class="empty">No hay avisos que coincidan.</p>'}`;
+  $('#avk').onclick=back;
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{avF=b.dataset.f;draw()});
+  $('#avo').onchange=e=>{avO=e.target.value;draw()};
+  $('#avs').onclick=async()=>{
+   const t=$('#avt').value.trim(),m=$('#avm').value.trim();
+   if(!t||!m)return toast('Escribe el título y el mensaje.');
+   $('#avs').disabled=true;
+   await call({accion:'crear',suc:$('#avd').value,titulo:t,texto:m});
+   if(err)toast(err);else toast('Aviso enviado.');
+   draw();
+  };
+  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.s;b.textContent='Borrar'}},3000);return}await call({accion:'borrar',id:b.dataset.d});draw()});
+  const find=k=>{const [aid,sid]=k.split('|'),a=list.find(x=>x.id===aid);return {a,q:a&&a.respuestas.find(r=>r.suc===sid)}};
+  const txt=(a,q)=>`Hola ${q.nombre}, sobre el aviso «${a.titulo}»: `;
+  app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{avOpenC=avOpenC===b.dataset.c?null:b.dataset.c;draw()});
+  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.m);avOpenC=null;draw();$('#avnew').open=true;$('#avd').value=q.suc;$('#avt').value='Sobre el aviso: '+a.titulo;$('#avm').focus();$('#avnew').scrollIntoView({behavior:'smooth'})});
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.w);openWa(q.telefono,txt(a,q))});
+  app.querySelectorAll('[data-sms]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.sms);location.href='sms:+'+waPhone(q.telefono)+'?body='+encodeURIComponent(txt(a,q))});
+  app.querySelectorAll('[data-ll]').forEach(b=>b.onclick=()=>{const {q}=find(b.dataset.ll);location.href='tel:+'+waPhone(q.telefono)});
+  app.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{const {a,q}=find(b.dataset.co);location.href='mailto:'+q.correo+'?subject='+encodeURIComponent('Sobre el aviso: '+a.titulo)+'&body='+encodeURIComponent(txt(a,q))});
+ };
+ draw();
+};
+V.branches=async()=>{
+ app.innerHTML='<h2>Sucursales</h2><p class="empty">Cargando…</p>';
+ await loadSucs();
+ if(view[0]!=='branches')return;
+ const p=portal();
+ const rp=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0);
+ const rq=reqs.filter(r=>r.sucursal).length;
+ const al=[];
+ const pp=sucs.reduce((a,x)=>a+((x.peticiones||[]).length),0);
+ if(pp)al.push(`<button class="item" data-al="pet"><div><b>${pp} petición${pp>1?'es':''} de anulación</b><small>Una sucursal quiere que anules una factura de pedido</small></div><div class="r">›</div></button>`);
+ if(rp)al.push(`<button class="item" data-al="pay"><div><b>${rp} remesa${rp>1?'s':''} por confirmar</b><small>Entra a la sucursal para decir si te llegó</small></div><div class="r">›</div></button>`);
+ if(avNuevos)al.push(`<button class="item" data-al="av"><div><b>${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos</b><small>Lecturas, votos y mensajes de las sucursales</small></div><div class="r">›</div></button>`);
+ if(rq)al.push(`<button class="item" data-al="req"><div><b>${rq} solicitud${rq>1?'es':''} de sucursales</b><small>Esperan tu respuesta</small></div><div class="r">›</div></button>`);
+ const cardS=x=>{const c=x.cuenta||{},col=((x.marca||{}).color)||'#d6336c';return `<button class="item" data-s="${esc(x.id)}" style="display:block;width:100%;border-left:5px solid ${esc(col)}">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(x.nombre)}${x.prueba?' <span class="chip" style="background:#ece8fb;color:#4b3aa6">PRUEBA</span>':''}</b>${c.remesasPendientes?`<span class="chip Pendiente">${c.remesasPendientes} por confirmar</span>`:''}</div>
+  <small>${esc(x.provincias.join(', ')||'Sin provincias')} · ${esc(x.telefono)}</small>
+  ${x.tasa?`<small>1 USD = ${esc(String(x.tasa))} CUP</small>`:''}
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:left">
+   <div><small>Te debe</small><b>${usd(c.saldo||0)}</b></div>
+   <div><small>Clientes</small><b>${x.nClientes||0}</b></div>
+   <div><small>Ganancia</small><b>${usd((x.envios&&x.envios.ganancia)||0)}</b></div></div></button>`};
+ app.innerHTML=`<h2>Sucursales</h2>
+ ${!p.server||!p.key?'<p class="note">Primero configura "App de clientes" en Ajustes.</p>':''}
+ ${sucErr?`<p class="note">${esc(sucErr)}</p>`:''}
+ ${al.length?`<h3 style="margin-top:6px">Para atender</h3>${al.join('')}`:''}
+ <h3>Tus sucursales</h3>
+ ${sucs.map(cardS).join('')||'<p class="empty">Todavía no tienes sucursales.</p>'}
+ <div class="actions"><button class="gold wide" id="sn">+ Nueva sucursal</button><button class="wide" id="sav">Enviar un aviso</button></div>
+ <p class="muted">Los avisos llegan a la pestaña Avisos de cada sucursal. Ahí ves quién los leyó, quién votó 👍 o 👎 y sus mensajes.</p>
+ <details data-b="pv"${brOpen.includes('pv')?' open':''}><summary>Provincias con servicio</summary>
+  <p class="muted">Los clientes solo podrán elegir las provincias con servicio: las tuyas y las de cada sucursal. Las "próximamente" salen como aviso.</p>
+  <details class="line"><summary>Provincias que atiendo yo (${provCfg().propias.length})</summary><div id="pp">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().propias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details>
+  <details class="line"><summary>Próximamente (${provCfg().pronto.length})</summary><div id="pq">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${provCfg().pronto.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div></details></details>
+ <details data-b="ap"${brOpen.includes('ap')?' open':''}><summary>App de las sucursales</summary>
+  <label for="sl">Enlace de la app de las sucursales</label><input id="sl" inputmode="url" autocapitalize="none" placeholder="https://scandell2001.github.io/Sucursales/" value="${esc(p.sucLink||'')}">
+  <p class="muted">Es la dirección donde publicaste la app de la sucursal. Se usa para enviarle su acceso por WhatsApp.</p>
+  <div class="actions"><button class="wide" id="lns">Avisar del enlace nuevo a las sucursales</button></div><div id="lnsl"></div></details>`;
+ app.querySelectorAll('details[data-b]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.b;brOpen=brOpen.filter(x=>x!==k);if(d.open)brOpen.push(k)});
+ app.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go('branch',b.dataset.s));
+ app.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{if(b.dataset.al==='req')return go('requests');if(b.dataset.al==='av')return go('notices');const x=b.dataset.al==='pet'?sucs.find(k=>(k.peticiones||[]).length):sucs.find(k=>k.cuenta&&k.cuenta.remesasPendientes);if(x)go('branch',x.id)});
+ $('#sn').onclick=()=>go('branch');
+ $('#sav').onclick=()=>go('notices');
+ /* resumen de las sucursales: vive en la barra fija de esta pestaña */
+ let sresD=null;
+ const sresHtml=()=>{
+  if(!sresD)return '<p class="muted">Cargando…</p>';
+  const rows=sresD.map(x=>({id:x.id,n:x.nombre,r:x.resumen[sumP]})),sum=k=>rows.reduce((a,x)=>a+x.r[k],0);
+  if(!rows.length)return '<p class="muted">Todavía no hay sucursales reales con movimiento.</p>';
+  const line=(n,r,b,id)=>`<div class="line${id?' lkr':''}"${id?` data-bs="${esc(id)}" role="button" tabindex="0"`:''} style="${b?'border-top:2px solid var(--line,#ddd)':''}"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b>${esc(n)}</b><b>${usd(r.facturado)}</b></div><small>${r.envios} envío${r.envios===1?'':'s'} · ${Math.round(r.libras*100)/100} lb · cobrado ${usd(r.cobrado)} · la sucursal gana ${usd(r.ganancia)} · pedidos cobrados ${usd(r.cobrosPedido)}</small></div>`;
+  const tot={envios:sum('envios'),libras:sum('libras'),facturado:sum('facturado'),cobrado:sum('cobrado'),ganancia:sum('ganancia'),cobrosPedido:sum('cobrosPedido')};
+  return `<div class="sp">${SUMP.map(([k,l])=>`<button data-sp2="${k}" class="${k===sumP?'on':''}">${l}</button>`).join('')}</div>${rows.map(x=>line(x.n,x.r,0,x.id)).join('')}${rows.length>1?line('Total',tot,1):''}<p class="muted">Facturado = envíos por peso que emitió cada sucursal. No incluye las sucursales de prueba.</p>`;
+ };
+ sumCur={label:'Resumen de las sucursales',html:sresHtml,bind:pn=>{pn.querySelectorAll('[data-sp2]').forEach(b=>b.onclick=()=>{sumP=b.dataset.sp2;try{localStorage.setItem('scandell-sump',sumP)}catch(e){}renderSum()});pn.querySelectorAll('[data-bs]').forEach(b=>b.onclick=()=>go('branch',b.dataset.bs))}};
+ renderSum();
+ reqCall('/api/dueno/resumen-sucursales',{hoy:today(),tz:new Date().getTimezoneOffset()}).then(d=>{sresD=d.sucursales;if(view[0]==='branches')renderSum()}).catch(()=>{sresD=[];if(view[0]==='branches')renderSum()});
+ const saveProv=()=>{setPortal({propias:[...app.querySelectorAll('#pp input:checked')].map(i=>i.value),pronto:[...app.querySelectorAll('#pq input:checked')].map(i=>i.value)});syncSoon();toast('Guardado.')};
+ app.querySelectorAll('#pp input,#pq input').forEach(i=>i.onchange=saveProv);
+ $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
+ $('#lns').onclick=()=>{const q=portal(),link=webAddress($('#sl').value)||q.sucLink;if(!link)return toast('Primero escribe el enlace de la app de las sucursales.');setPortal({sucLink:link});linkList($('#lnsl'),sucs.map(x=>({id:x.id,name:x.nombre,phone:x.telefono,text:linkMsgSuc(x,link,q.link)})),'suc|'+link)};
+};

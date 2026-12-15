@@ -1,0 +1,150 @@
+async function netCheck(manual){
+ if(netBusy)return NET.on;netBusy=true;
+ const bt=document.getElementById('netre');if(bt){bt.disabled=true;bt.textContent='Probando…'}
+ let ok=navigator.onLine!==false;const url=NET_PING();
+ if(url){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),6000);const r=await fetch(url+(url.includes('?')?'&':'?')+'_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);ok=r.status<500}catch(e){ok=false}}
+ netBusy=false;netSet(ok,manual);return ok;
+}
+window.addEventListener('offline',()=>netSet(false));
+window.addEventListener('online',()=>netCheck());
+window.addEventListener('hashchange',()=>{if(!NET.on||NET.back)netShow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!NET.on)netCheck()});
+setInterval(()=>{if(!NET.on&&document.visibilityState==='visible')netCheck()},20000);
+if(!NET.on)netShow();
+setInterval(()=>{const b=document.getElementById('netbar');if(b&&!b.hidden&&!document.hidden)netEl()},800);
+/* una actualización borra la copia guardada: sin internet no se intenta, para no dejar la app sin abrir */
+async function netCanUpdate(){
+ try{
+  if(navigator.onLine===false)throw 0;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),6000),u=NET_PING();
+  /* el service worker contesta desde su copia aunque no haya red: por eso se prueba contra el servidor (o con ?_net, que él deja pasar) */
+  await fetch(u?u+'?_='+Date.now():location.pathname+'?_net=1&_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);return true}
+ catch(e){NET_SAY('Sin conexión: no se puede actualizar ahora. La app sigue funcionando con lo guardado.');const h=document.getElementById('hup');if(h){h.classList.remove('ask');h.textContent='↻'}return false}
+}
+async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+V.settings=()=>{
+ const s=db.s;
+ const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
+ const op=id=>setOpen.includes(id)?' open':'';
+ app.innerHTML=`<h2>Ajustes</h2>
+ <div class="actions" style="margin-top:4px"><button class="gold wide" id="goacc">Cuentas de pago</button><button class="wide" id="gotpl">Plantillas de mensajes</button><button id="gosuc">Sucursales</button><button id="goag">Agencias</button></div>
+ <div style="margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px"><div class="row" style="align-items:center"><div><b>Versión ${APP_VER}</b><small style="display:block;color:var(--muted)">Si subiste una versión nueva y no la ves, actualiza.</small><small id="srvver" style="display:block;margin-top:4px;color:var(--muted)"></small><small style="display:block;margin-top:4px;color:var(--muted)">Espacio usado: ${((dbSize||JSON.stringify(db).length)/1048576).toFixed(1)} MB de unos 5 MB</small></div><button id="upd" class="gold" style="flex:none">Actualizar</button></div></div>
+ <details data-o="neg"${op('neg')}><summary>Mi negocio</summary>
+ <label for="n">Nombre del negocio</label><input id="n" value="${esc(s.name)}">
+ <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
+ <label for="em">Correo del negocio (opcional, para que las sucursales te escriban)</label><input id="em" type="email" autocapitalize="none" value="${esc(s.email||'')}">
+ <label for="lg">Logo</label><input id="lg" type="file" accept="image/*">
+ <label for="r_rateNote">Aviso de la tasa en la factura (déjalo vacío para quitarlo)</label><input id="r_rateNote" data-r="rateNote" maxlength="60" value="${esc(s.rateNote)}">
+ <label for="r_transferNote">Aviso en la cuenta de transferencia (déjalo vacío para quitarlo)</label><input id="r_transferNote" data-r="transferNote" maxlength="80" value="${esc(s.transferNote)}">
+ <label for="r_groupLink">Enlace de tu grupo de WhatsApp (lo ven tus clientes directos en Cuenta; vacío = sin grupo)</label><input id="r_groupLink" data-r="groupLink" inputmode="url" autocapitalize="none" maxlength="80" placeholder="https://chat.whatsapp.com/…" value="${esc(s.groupLink)}">
+ </details>
+ <details data-o="tar"${op('tar')}><summary>Tarifas por libra</summary>
+ <p class="muted">Lo que cobras a tus clientes por libra. Lo que te cobra cada agencia va en Ajustes > Agencias.</p>
+ <div class="row">${rateBox('express','Aéreo Express: cobras')}${rateBox('vipExpress','VIP Express')}</div>
+ <div class="row">${rateBox('air','Aéreo Carga: cobras')}${rateBox('vipAir','VIP Carga')}</div>
+ <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('vipSea','VIP Marítimo')}</div>
+ <label for="r_vipPerks">Ventajas VIP que verá el cliente (una por línea)</label><textarea id="r_vipPerks" data-r="vipPerks" rows="4">${esc(s.vipPerks)}</textarea>
+ ${rateBox('deliveryCup','Tarifa habitual de Delivery (CUP)')}
+ </details>
+ <details data-o="tie"${op('tie')}><summary>Tiendas</summary>
+ ${STORES.map(st=>`<div class="row">${rateBox('fee'+st,st+': envío'+(st==='Amazon'?'':' local'))}${rateBox('min'+st,st+': mínimo')}</div>`).join('')}
+ </details>
+ <div class="actions"><button class="pri wide" id="ok">Guardar ajustes</button></div>
+ <details data-o="cli"${op('cli')}><summary>App de clientes</summary><div id="port"></div></details>
+ <details data-o="seg"${op('seg')}><summary>Seguridad</summary><div id="sec"></div></details>
+ <details data-o="cop"${op('cop')}><summary>Copia de seguridad</summary>
+ <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
+ <p style="color:var(--muted);font-size:13px" id="space"></p>
+ <div class="actions"><button id="exp">Compartir copia</button><button id="dl">Guardar copia</button></div>
+ <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
+ <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
+ app.querySelectorAll('details[data-o]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.o;setOpen=setOpen.filter(x=>x!==k);if(d.open)setOpen.push(k)});
+ $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();s.email=$('#em').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
+ $('#lg').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const url=URL.createObjectURL(f),img=await loadImg(url);URL.revokeObjectURL(url);
+  if(!img)return toast('No se pudo leer esa imagen.');
+  const k=Math.min(1,320/Math.max(img.width,img.height)),cv=document.createElement('canvas');
+  cv.width=Math.round(img.width*k);cv.height=Math.round(img.height*k);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+  const old=s.logo;s.logo=cv.toDataURL('image/png');
+  if(save()){$('#hlogo').src=myLogo();toast('Logo guardado.')}else s.logo=old;
+ };
+ $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
+ $('#exp').onclick=async()=>{if(await makeBackup())securityBox()};
+ $('#dl').onclick=()=>{download(new Blob([JSON.stringify(db)],{type:'application/json'}),backupName()+'.json');write(BACKUP_KEY,today());toast('Copia guardada en Descargas.')};
+ securityBox();
+ portalSettings();
+ checkServer();
+ $('#space').textContent='Espacio usado en este teléfono: '+spaceTxt()+'.';
+ $('#goacc').onclick=()=>go('accounts');
+ $('#gotpl').onclick=()=>go('tpls');
+ $('#gosuc').onclick=()=>go('branches');
+ $('#goag').onclick=()=>{agD=null;go('ags')};
+ $('#imp').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+   const d=JSON.parse(await f.text());
+   if(!d.s||!Array.isArray(d.clients)||!Array.isArray(d.invoices)||!d.invoices.every(i=>i&&Array.isArray(i.items)))throw 0;
+   if(d.s.logo&&!String(d.s.logo).startsWith('data:image/'))d.s.logo='';
+   const b=$('#restore');b.hidden=false;
+   b.onclick=()=>{db={...blank(),...d,s:{...DEF,...d.s}};upgrade();if(save()){go('home');toast('Copia restaurada.')}};
+  }catch(err){toast('Ese archivo no es una copia válida.')}
+ };
+};
+
+/* deslizar a los lados cambia de pestaña (solo en las pantallas principales) */
+const TABS=[...document.querySelectorAll('nav button')].map(b=>b.dataset.go);
+let sw=null;
+const sideScroll=el=>{for(;el&&el!==document.body;el=el.parentElement){const o=getComputedStyle(el).overflowX;if((o==='auto'||o==='scroll')&&el.scrollWidth>el.clientWidth)return true}return false};
+addEventListener('touchstart',e=>{
+ sw=null;
+ const t=e.touches[0];
+ if(e.touches.length!==1||!TABS.includes(view[0])||$('#lock')&&!$('#lock').hidden&&getComputedStyle($('#lock')).display!=='none')return;
+ if(t.clientX<28||t.clientX>innerWidth-28||e.target.closest('input,select,textarea,table,#preview')||sideScroll(e.target))return;
+ sw={x:t.clientX,y:t.clientY,t:Date.now()};
+},{passive:true});
+addEventListener('touchend',e=>{
+ if(!sw)return;
+ const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y,ok=Date.now()-sw.t<700;
+ sw=null;
+ if(!ok||Math.abs(dx)<90||Math.abs(dy)>45||Math.abs(dx)<Math.abs(dy)*2.5)return;
+ const n=TABS.indexOf(view[0])+(dx<0?1:-1);
+ if(n<0||n>=TABS.length)return;
+ draft=null;nextDir=dx<0?1:-1;go(TABS[n]);
+},{passive:true});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{draft=null;go(b.dataset.go)});
+$('#bk').onclick=back;
+$('#hnov').onclick=()=>go('news');
+$('#hset').onclick=()=>{draft=null;go('settings')};
+(()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
+
+if(fixLinks(atNew()))setTimeout(()=>toast('Enlaces de las apps actualizados a los nombres nuevos.'),1800);
+history.replaceState({v:view,n:0},'');
+render();
+lock();
+if(damaged)setTimeout(()=>toast('Tus datos guardados estaban dañados y la app abrió vacía. Dejé una copia aparte para intentar recuperarlos.'),1200);
+addEventListener('online',()=>syncSoon(500));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncSoon(500);loadReqs()}});
+setTimeout(loadReqs,1200);setTimeout(()=>{novScan();loadSucs().then(novScan)},2500);setInterval(()=>{if(!document.hidden)novScan()},60000);
+setInterval(()=>{if(!document.hidden)sync()},60000);
+syncSoon(1500);
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+
+/* Primera letra en mayúscula en los textos de la pantalla */
+(()=>{
+ const LIM='input:not([maxlength]):not([type=number]):not([type=date]):not([type=file]):not([type=color]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=password]),textarea:not([maxlength])';
+ const lim=root=>{const l=root.matches&&root.matches(LIM)?[root,...root.querySelectorAll(LIM)]:[...(root.querySelectorAll?root.querySelectorAll(LIM):[])];for(const e of l)e.maxLength=e.tagName==='TEXTAREA'?2000:1000};
+ lim(document.body);
+ const SKIP=/^\s*([a-z]\d|lb\b|kg\b|cm\b|usd\b|cup\b|https?:|www\.)/,TAGS='h2,h3,h4,h5,small,span,b,strong,label,button,summary,li,p,em,i';
+ const cap=root=>{
+  const list=root.matches&&root.matches(TAGS)?[root,...root.querySelectorAll(TAGS)]:[...(root.querySelectorAll?root.querySelectorAll(TAGS):[])];
+  for(const e of list){
+   let n=e.firstChild;while(n&&n.nodeType===3&&!n.nodeValue.trim())n=n.nextSibling;
+   if(!n||n.nodeType!==3)continue;
+   const t=n.nodeValue;if(SKIP.test(t)||/^\s*\S*@/.test(t))continue;
+   n.nodeValue=t.replace(/^(\s*)([a-záéíóúñ])/,(m,a,b)=>a+b.toUpperCase());
+  }
+ };
+ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){cap(n);lim(n)}}).observe(document.body,{childList:true,subtree:true});
+})();
