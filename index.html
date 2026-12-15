@@ -1197,6 +1197,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v70',titulo:'v70 · Las alertas ya no desaparecen',det:'Cuando atiendes algo desde una alerta de la campana, ahora pasa leída al Archivo (30 días) en vez de borrarse.'},
  {id:'app:v69',titulo:'v69 · Cargo extra por transferencia',det:'En Cuentas de pago puedes poner un % de cargo extra para la transferencia CUP. Las facturas que la incluyan mostrarán cuánto paga el cliente en CUP con ese cargo ya sumado.'},
  {id:'app:v68',titulo:'v68 · Rediseño',det:'Menú con tarjeta de Atención (lo que requiere tu acción), copia de seguridad en una fila discreta con «Mañana», botones secundarios más suaves, casillas más fáciles de tocar y textos más legibles.'},
  {id:'app:v67',titulo:'v67 · Comentarios y reportes',det:'Nuevo apartado Comentarios en el menú: tus clientes y sucursales te envían errores, sugerencias, quejas o preguntas (con captura opcional, su versión de la app, su dispositivo y la pantalla donde estaban). Los ves con filtros por tipo y origen, respondes dentro de la app y marcas En revisión o Resuelto; ellos ven el estado y pueden valorar tu respuesta con 👍/👎. Llegan a la campana. Máximo 5 por persona al día y se guardan 90 días.'},
@@ -1262,7 +1263,9 @@ function novScan(){
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
  let ch=false;const ids=new Set(want.map(w=>w.id)),n0=novs.length;
  for(const a of APP_NEWS)if(!novSeen[a.id]){novSeen[a.id]=1;novs.push({leido:false,arch:false,ts:Date.now(),t:'app',id:a.id,titulo:a.titulo,det:a.det,go:['settings']});ch=true}
- novs=novs.filter(n=>!n.auto||ids.has(n.id));if(novs.length!==n0)ch=true;
+ /* una alerta automática que ya no aplica NO se borra: pasa leída al Archivo (se conserva 30 días) */
+ for(const n of novs)if(n.auto&&!ids.has(n.id)&&!n.done){n.done=true;n.leido=true;n.arch=true;n.dts=Date.now();ch=true}
+ novs=novs.filter(n=>!(n.done&&Date.now()-(n.dts||n.ts)>30*864e5));if(novs.length!==n0)ch=true;
  const add=(o)=>{novs.push({leido:false,arch:false,ts:Date.now(),...o});ch=true};
  for(const w of want){if(novs.some(n=>n.id===w.id)||novSeen[w.id])continue;novSeen[w.id]=1;add({...w,auto:true})}
  const gn=[];for(const c of db.clients)if(c.branch&&c.branch.gone){const id='gone:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)gn.push(c)}}
@@ -3591,7 +3594,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{const tp=($('#tpct').value||'').trim().replace(',','.');if(tp&&!(/^\d+(\.\d+)?$/.test(tp)&&+tp<=100))return toast('El cargo debe ser un número entre 0 y 100.');METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());db.s.transferPct=tp&&+tp>0?tp:'';if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v69';
+const APP_VER='v70';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
