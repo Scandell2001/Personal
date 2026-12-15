@@ -1262,6 +1262,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v74',titulo:'v74 · Mensajes de cobro corregidos',det:'En el mensaje de WhatsApp el total de la transferencia ya sale en negrita limpia y el cargo en su propia línea. Los clientes directos ahora ven tu cargo extra por transferencia (%) al elegir ese método.'},
  {id:'app:v73',titulo:'v73 · Confirmar pagos con el cliente',det:'En cada factura con saldo: mensaje de cobro por WhatsApp, su app, SMS o correo, con los datos del método que eligió (cada uno en su bloque). Cuando el cliente toca "Ya hice el pago" te llega una alerta; al registrar el cobro puedes enviarle el comprobante de recibido. Plantillas editables en Ajustes y titular en Cuentas de pago.'},
  {id:'app:v72',titulo:'v72 · Grupo de WhatsApp e invitar amigos',det:'Tu enlace de grupo está en Ajustes y lo ven tus clientes directos. Cada sucursal pone el suyo y los clientes pueden pedirlo. Tus clientes pueden ampliar el logo e invitar amigos. En facturas de Envío hay filtro por tipo de envío y agencia. Los métodos que marcas en la factura de envío son los que acepta el cliente, y en Cobro solo salen los que él eligió (botones: Añadir pago / Pagada (Completa)).'},
  {id:'app:v71',titulo:'v71 · Facturas por pasos y envío con confirmación',det:'Crear una factura ahora es por pasos. La vista previa es un botón arriba a la derecha. La factura de envío también la puede aceptar, pedir cambios o rechazar el cliente, y elige cómo pagará.'},
@@ -1836,10 +1837,10 @@ function payInfo(inv){
  const ms=METHODS.filter(m=>sel.length?payKeep(m,sel):!!(db.accounts[m]||'').trim());
  return ms.map(m=>{
   const cup=m.includes('CUP'),pct=m.startsWith('Transferencia')?transferPct():0;
-  let monto='';
-  if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);monto=pct?`${cupText(base)} + ${String(pct).replace('.',',')} % de cargo = ${cupText(tot)}`:cupText(base);var total=cupText(tot)}else monto='(falta la tasa)'}
+  let monto='',baseT='',cargoT='';
+  if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);baseT=cupText(base);cargoT=pct?cupText(base*pct/100):'';monto=pct?`${baseT} + ${String(pct).replace('.',',')} % de cargo = ${cupText(tot)}`:baseT;var total=cupText(tot)}else monto='(falta la tasa)'}
   else{monto=usd(t.due);var total=usd(t.due)}
-  return {m,nombre:mNice(m),emo:M_EMO[m]||'💰',addr:(db.accounts[m]||'').trim(),holder:((db.s.holders||{})[m]||'').trim(),monto,total,efectivo:m.startsWith('Efectivo'),cup};
+  return {m,nombre:mNice(m),emo:M_EMO[m]||'💰',addr:(db.accounts[m]||'').trim(),holder:((db.s.holders||{})[m]||'').trim(),monto,total,baseT,cargoT,pct,efectivo:m.startsWith('Efectivo'),cup};
  });
 }
 function payMsg(inv,ch){
@@ -1854,8 +1855,8 @@ function payMsg(inv,ch){
    L.push('','━━━━━━━━━━━━━━',`${p.emo} *${ps.length>1?'PAGO '+(n+1)+' · ':''}${p.nombre.toUpperCase()}*`);
    if(p.efectivo)L.push(p.addr?p.addr:'Pagas en efectivo al entregar.',`Monto: \`\`\`${p.monto}\`\`\``);
    else{
-    L.push(`Monto: \`\`\`${p.monto}\`\`\``);
-    if(p.cup&&p.total&&p.monto.includes('cargo'))L.push(`Total a transferir: *\`\`\`${p.total}\`\`\`*`);
+    if(p.cargoT)L.push(`Monto: \`\`\`${p.baseT}\`\`\``,`Cargo extra (${String(p.pct).replace('.',',')} %): \`\`\`${p.cargoT}\`\`\``,`Total a transferir: *${p.total}*`);
+    else L.push(`Monto: \`\`\`${p.monto}\`\`\``);
     if(p.addr)L.push(`${p.m==='Zelle'||p.m==='PayPal'?'Enviar a':'Cuenta'}: \`\`\`${p.addr.replace(/\n+/g,' · ')}\`\`\``);
     if(p.holder)L.push(`Titular: \`\`\`${p.holder}\`\`\``);
    }
@@ -2827,7 +2828,7 @@ function envioInfo(){
   return {k,nombre:SVC_NAME[k],precio:String(db.s[k]),dias:ns.length>=3?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0};
  }).filter(Boolean);
 }
-const portalStore=()=>({grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
+const portalStore=()=>({transferPct:transferPct()||0,grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -3796,7 +3797,7 @@ V.tpls=()=>{
  $('#rs').onclick=()=>{db.s.tpl={};if(save()){toast('Plantillas restauradas.');render()}};
 };
 
-const APP_VER='v73';
+const APP_VER='v74';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
