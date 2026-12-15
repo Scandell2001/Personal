@@ -33,6 +33,7 @@ header b{font:700 20px Georgia,serif;letter-spacing:.01em;min-width:0;overflow:h
 header.in #hname{display:none}
 main{max-width:640px;margin:0 auto;padding:18px 16px}
 h2{font:700 23px Georgia,serif;margin:2px 0 14px}
+.paysel{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 4px}.paysel label{display:flex;gap:6px;align-items:center;margin:0;font-weight:500}.paysel input{width:20px;height:20px;margin:0}
 .nvtop{display:flex;justify-content:center;margin:0 0 10px}.nvtop button{width:min(100%,340px);min-height:40px;padding:8px 18px}
 .cname{font:700 20px Georgia,serif;margin:-6px 0 14px;padding:8px 12px;border-radius:12px;background:var(--gold-soft,rgba(184,148,45,.14));color:var(--ink)}.cname small{font:500 14px system-ui,sans-serif;opacity:.7}
 h3{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:#7d6420;margin:24px 0 10px}
@@ -501,7 +502,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-14.4';
+const SERVER_NEED='2026-12-14.5';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
@@ -794,6 +795,7 @@ V.shipedit=({orderId,id})=>{
  if($('#mag'))$('#mag').onchange=e=>{d.agencyId=e.target.value;d.costLb=agCostFor(d.agencyId,d.method);render()};
  $('#dv').onchange=e=>{d.delivery=e.target.checked;sum()};
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
+ app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
  $('#cancel').onclick=()=>{draft=null;back()};
  $('#ok').onclick=()=>{
@@ -864,6 +866,8 @@ V.edit=id=>{
  ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
  <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
  <label><input type="checkbox" id="sa" ${d.showAccounts?'checked':''}>Incluir mis datos de pago en la factura</label>
+ <label>Métodos de pago que muestra la factura <small>(los que eligió el cliente; si no marcas ninguno se muestran todos)</small></label>
+ <div class="paysel">${PAYSEL.map(m=>`<label><input type="checkbox" data-pm="${m}" ${(d.payMethods||[]).includes(m)?'checked':''}>${m}</label>`).join('')}</div>
  <div class="sum" id="sum"></div>
  <div class="actions"><button id="cancel">Volver</button><button class="pri" id="ok">Guardar factura</button></div>`;
  const sum=()=>{const t=calc(d);if(!d.taxManual)$('#tax').value=(t.tax/100).toFixed(2);$('#sum').innerHTML=`<div><span>Subtotal</span><span>${usd(t.sub)}</span></div><div><span>Taxes${d.taxManual?' (ajustado)':''}</span><span>${usd(t.tax)}</span></div>${t.fees.map(f=>`<div><span>${f.label}</span><span>${usd(f.cents)}</span></div>`).join('')}<div><b>Total</b><b>${usd(t.total)}</b></div>${num(d.rate)?`<div><span>En CUP</span><span>${cup(t.total,d.rate)}</span></div>`:''}`};
@@ -903,6 +907,7 @@ V.edit=id=>{
  $('#auto').onclick=()=>{d.taxManual=false;d.tax='';sum()};
  $('#cl').onchange=e=>d.clientId=e.target.value;
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
+ app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
  $('#addc').onclick=()=>{backTo=view.slice();go('client')};
  $('#cancel').onclick=()=>{draft=null;back()};
  $('#ok').onclick=()=>{
@@ -1067,6 +1072,7 @@ V.request=id=>{
  <p class="muted">${fdate(r.fecha)} · ${a.length} artículo${a.length===1?'':'s'}</p>
  ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
  ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
+ ${(r.metodos||[]).length?`<h3>Cómo piensa pagar</h3><p>${r.metodos.map(esc).join(', ')}</p>`:''}
  ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
  <div class="actions"><button class="gold" id="rap">Aprobar</button><button id="rno">Rechazar</button></div>
  <div id="rjb"></div>`;
@@ -1082,7 +1088,7 @@ V.request=id=>{
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
    items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
-   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||''};
+   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
   go('edit');
  };
 };
@@ -1131,6 +1137,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:v64',titulo:'v64 · El cliente elige cómo pagar y cargos en pesos',det:'Al pedir, el cliente marca uno o varios métodos de pago y ve la información de su sucursal. Verás "Cómo piensa pagar" en cada solicitud, la factura trae esos métodos marcados (puedes cambiarlos en el editor) y solo muestra las cuentas elegidas. Las sucursales ahora ponen % de cargo en Efectivo CUP y Tarjeta CUP y la factura lo desglosa como línea aparte.'},
  {id:'app:v63',titulo:'v63 · Aviso sin conexión, borrar clientes de sucursal y lenguaje neutro',det:'Si te quedas sin internet aparece una franja "Sin conexión" con botón Reconectar y la app sigue mostrando lo último guardado (sin conexión solo se lee). Ahora puedes eliminar a un cliente de una sucursal indicando el motivo (la sucursal recibe un aviso), y al eliminar una sucursal con clientes eliges: pasarlos a otra sucursal, quedártelos tú o eliminarlos. Textos en lenguaje neutro y enlace de acceso con ?s= para cada sucursal.'},
  {id:'app:v62',titulo:'v62 · Novedades más simples y nombre en la ficha',det:'En Novedades, al marcar una como leída pasa sola a "Archivo (Leídas)"; ya no hay botón Archivar, solo Marcar como leída y Eliminar, más "Marcar todas como leídas". En la ficha del cliente, su nombre aparece justo debajo del título.'},
  {id:'app:v61',titulo:'v61 · Facturas de la agencia con cargos adicionales',det:'"Pagos a la agencia" ahora es "Facturas de la agencia". Dentro de cada una puedes añadir aranceles o cargos extras, marcando el pedido y los artículos que los trajeron. Si decides pasarlos al cliente, salen al costo en su factura de envío (sin nombrar a la agencia) y tu ganancia no cambia; si no, los absorbes tú y se ve en la diferencia. Solo se actualiza la app del dueño.'},
@@ -1515,9 +1522,11 @@ async function brandLogo(c){
  if(m.logo&&!brImgs[b.id+m.logo.length])brImgs[b.id+m.logo.length]=await loadImg(m.logo);
  return (m.logo&&brImgs[b.id+m.logo.length])||null;
 }
-function accountLines(c){
+const PAYSEL=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
+const payKeep=(m,sel)=>!sel||!sel.length||sel.some(s=>m===s||m.startsWith(s));
+function accountLines(c,sel){
  const ct=brandOf(c).contact;
- return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info).map(a=>{
+ return METHODS.map(m=>({m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
   a=m_note(a);
   return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
  });
@@ -1657,7 +1666,7 @@ function drawInvoice(inv,logo,S=1){
   if(db.s.rateNote&&t.due&&!inv.cancelled){y+=34;text(db.s.rateNote,W/2,y,22,400,'#8b8990','center')}
   y+=34;
 
-  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c):[];
+  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c,inv.payMethods):[];
   if(acc.length)card('accounts',top=>{
    y=top+16;block('Formas de pago',L,R-L,30,'#7d6420',700);
    for(const a of acc){y+=14;block(a.m,L,R-L,27,'#16151a',700);block(a.info,L,R-L,27,'#55535a')}
@@ -2388,7 +2397,7 @@ function portalData(c){
  let closed=0;
  const list=orders.filter(o=>open(o)||closed++<20).map(o=>{
   const e=shipOf(o),tr=o.order||{},n=days(o.date,tr.arrived);
-  return {...(o.via?{via:o.via}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
+  return {...(o.via?{via:o.via}:{}),...((o.payMethods||[]).length?{metodos:o.payMethods}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
  });
  /* envíos cuyo pedido ya no existe */
  for(const e of mine.filter(i=>isShip(i)&&!i.cancelled&&!orders.some(o=>o.id===i.orderId)).sort(newest))list.push({factura:null,envio:portalInvoice(e)});
@@ -3358,7 +3367,7 @@ V.accounts=()=>{
  $('#ok').onclick=()=>{METHODS.forEach((m,n)=>db.accounts[m]=$('#m'+n).value.trim());if(save())toast('Cuentas guardadas.')};
 };
 
-const APP_VER='v63';
+const APP_VER='v64';
 /* ---------- estado de la conexión: franja arriba, como la de Chrome ---------- */
 const NET={on:navigator.onLine!==false,back:false};
 let netTimer=0,netBusy=false;
