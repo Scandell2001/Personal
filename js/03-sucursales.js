@@ -400,9 +400,9 @@ function rcptMsg(inv,ch,pay){
  return {text:out,subject:`Pago recibido · factura ${inv.number}`};
 }
 /* mensaje dentro de su app: se publica con sus datos y le sale en Novedades */
-function sendAppMsg(clientId,text){
+function sendAppMsg(clientId,text,numero){
  const c=client(clientId);if(!c||!c.id)return false;
- c.appMsgs=(c.appMsgs||[]).concat({id:uid(),t:String(text).slice(0,1500),f:new Date().toISOString()}).slice(-10);
+ c.appMsgs=(c.appMsgs||[]).concat({id:uid(),t:String(text).slice(0,1500),f:new Date().toISOString(),...(numero?{n:String(numero).slice(0,20)}:{})}).slice(-10);
  save();syncSoon(500);return true;
 }
 const whenTxt=s=>{const d=new Date(s);return /^\d{4}-\d\d-\d\dT/.test(s)&&!isNaN(d)?d.toLocaleString('es',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):s};
@@ -419,19 +419,26 @@ function claimCard(inv){
   ${mt!=='propina'?`<div class="row"><span>Declara ≈</span><b>${(d.usd||0).toFixed(2)} USD</b></div><div class="row"><span>Debe</span><b>${usd(calc(inv).due)}</b></div>${d.dif>=0.01?`<div class="row"><span>Le sobra</span><b>${d.dif.toFixed(2)} USD</b></div><small>Quiere: ${esc(CL_SOBRA[d.destino]||'—')}</small>`:d.dif<=-0.01?`<div class="row"><span>Le falta</span><b>${(-d.dif).toFixed(2)} USD</b></div><small>Quiere: ${esc(CL_FALTA[d.destino]||'—')}${d.destino==='despues'&&d.fechaResto?' ('+esc(whenTxt(d.fechaResto))+')':''}</small>`:'<small>✅ Justo lo que debe</small>'}`:`<div class="row"><span>Propina ≈</span><b>${(d.usd||0).toFixed(2)} USD</b></div>`}</div>`:'';
  const acts=mt==='cancelar'?`<button class="del" id="cfc">Aprobar cancelación</button><button id="cfr">Rechazar</button><button id="cfa">Responder</button>`
   :ls.length?`<button class="pri" id="${mt==='propina'?'cfp':'cfr2'}">${mt==='propina'?'Registrar propina':'Confirmar y registrar'}</button>${mt==='propina'?'':'<button id="cfx">Corregir montos</button>'}<button id="cfa">Pedir aclaración</button>`:`<button id="cfa">Pedir aclaración</button>`;
- return `<div class="card" id="pclaim" style="border:2px solid var(--gold)"><b>${title}</b><small>${fdate(String(c.fecha).slice(0,10))}${c.nota?' · «'+esc(c.nota)+'»':''}. ${mt==='cancelar'?'Si el pedido ya está en marcha, mejor rechazar.':'Verifica que te llegó antes de registrarlo.'}</small>${tab}<div class="actions">${acts}</div><div id="cfbox" hidden><label for="cft">Mensaje para el cliente</label><textarea id="cft" rows="3" maxlength="400"></textarea><button class="pri wide" id="cfs">Enviar por la app</button></div></div>`;
+ return `<div class="card" id="pclaim" style="border:2px solid var(--gold)"><b>${title}</b><small>${fdate(String(c.fecha).slice(0,10))}${c.nota?' · «'+esc(c.nota)+'»':''}. ${mt==='cancelar'?'Si el pedido ya está en marcha, mejor rechazar.':'Verifica que te llegó antes de registrarlo.'}</small>${tab}<div class="actions">${acts}</div><div id="cfbox" hidden><label for="cft">Mensaje para el cliente</label><textarea id="cft" rows="3" maxlength="400" placeholder="Ej.: ¿Vas a enviar la transferencia mañana?"></textarea><small>Si la mandas por la app, le llega un aviso anclado a esta factura y puede responder ahí mismo.</small>${sendRow('cfm',inv)}</div></div>`;
 }
 /* botones: WhatsApp, app, SMS, correo y llamada */
 function sendRow(prefix,inv,mk){
  const c=cli(inv),has=!!c.phone;
- return `<div class="actions">${has?`<button class="gold" data-${prefix}="wa">WhatsApp</button><button data-${prefix}="app">En su app</button><button data-${prefix}="sms">SMS</button>`:''}${c.email?`<button data-${prefix}="mail">Correo</button>`:''}${has?`<button data-${prefix}="call">Llamar</button>`:''}</div>`;
+ const o=[];
+ if(has)o.push(['app','En su app (recomendado)']);
+ if(has)o.push(['wa','WhatsApp']);
+ if(has)o.push(['sms','SMS']);
+ if(c.email)o.push(['mail','Correo']);
+ if(has)o.push(['call','Llamar']);
+ if(!o.length)return '';
+ return `<details class="sendmenu"><summary>Cómo enviarlo</summary><div class="sendopts">${o.map(([k,t])=>`<button type="button" data-${prefix}="${k}">${t}</button>`).join('')}</div></details>`;
 }
 function sendBind(prefix,inv,mk){
  const c=cli(inv),n='+'+waPhone(c.phone);
  app.querySelectorAll('[data-'+prefix+']').forEach(b=>b.onclick=()=>{
-  const ch=b.dataset[prefix];
+  const ch=b.dataset[prefix];const dt=b.closest('details');if(dt)dt.open=false;
   if(ch==='call')return void(location.href='tel:'+n);
-  const m=mk(ch);if(!m)return toast('Aún no hay un pago registrado.');
+  const m=mk(ch);if(m===null)return;if(!m)return toast('Aún no hay un pago registrado.');
   if(ch==='wa')openWa(c.phone,m.text);
   else if(ch==='sms')location.href='sms:'+n+'?body='+encodeURIComponent(m.text);
   else if(ch==='mail')location.href='mailto:'+c.email+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.text);
@@ -598,4 +605,14 @@ function summaryData(id){
  const orders=p.list.filter(o=>open(o)||done++<3);
  const owing=p.all.filter(i=>calc(i).due);
  return {orders,owing,due:owing.reduce((a,i)=>a+calc(i).due,0),cup:owing.reduce((a,i)=>a+dueCup(i),0)};
+}
+
+/* respuestas del cliente a las aclaraciones que pediste por la app */
+const aclIsSeen=id=>(db.aclSeen||[]).includes(id);
+function aclSeen(id){db.aclSeen=[...new Set([...(db.aclSeen||[]),id])].slice(-300)}
+function aclBox(inv){
+ const rs=aclars.filter(x=>x.cliente===inv.clientId&&x.numero===inv.number).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).slice(0,5);
+ if(!rs.length)return '';
+ const c=client(inv.clientId),ms=new Map(((c&&c.appMsgs)||[]).map(m=>[m.id,m.t]));
+ return `<div class="card" id="aclbox" style="border:2px solid var(--gold)"><b>💬 Respuesta${rs.length>1?'s':''} a tu aclaración</b>${rs.map(x=>`<div style="margin:10px 0 0"><small>${esc(fdate(String(x.fecha).slice(0,10)))} · Factura ${esc(inv.number)}</small>${ms.get(x.msg)?`<div class="note"><b>Pediste:</b> ${esc(ms.get(x.msg))}</div>`:''}<p style="margin:6px 0;white-space:pre-wrap"><b>Respondió:</b> ${esc(x.texto)}</p>${aclIsSeen(x.id)?'<small>✓ Visto</small>':`<button data-aclv="${esc(x.id)}">Marcar como visto</button>`}</div>`).join('')}</div>`;
 }

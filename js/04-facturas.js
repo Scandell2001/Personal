@@ -314,7 +314,7 @@ V.inv=async id=>{
  ${ocInfo(inv)?`<p class="note">${ocInfo(inv)}. Tú la sigues viendo aquí.</p>`:''}
  <p>${esc(c.name)}: ${usd(t.total)}${num(inv.rate)?` (${cupText(totalCup(inv))})`:''}${t.paid&&t.due?`, resta ${usd(t.due)}${num(inv.rate)?` (${cupText(dueCup(inv))})`:''}`:''}</p>
  <div id="shs"></div>
- ${claimCard(inv)}
+ ${aclBox(inv)}${claimCard(inv)}
  <h3>Cobro</h3>
  ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}${p.viaSuc?` · vía ${esc(p.viaSuc)}`:''}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
  ${(inv.payments||[]).length&&!inv.cancelled&&(cli(inv).phone||cli(inv).email)?`<h4 style="margin:12px 0 4px">Enviar comprobante de recibido</h4>${sendRow('rcp',inv)}`:''}
@@ -346,9 +346,12 @@ V.inv=async id=>{
  <div class="actions"><button id="edit">Editar</button><button id="void">${inv.cancelled?'Reactivar':'Cancelar factura'}</button><button class="del wide" id="rm">Eliminar factura</button></div><div id="rmbox"></div>`;
  /* la vista previa se dibuja solo cuando la pides y se abre en pantalla completa */
  sendBind('pcf',inv,ch=>payMsg(inv,ch));sendBind('rcp',inv,ch=>rcptMsg(inv,ch));
- const tellClaim=txt=>{if(!sendAppMsg(inv.clientId,txt)){toast('Este cliente no usa la app.');return false}toast('Mensaje enviado por la app.');return true};
+ const tellClaim=txt=>{if(!sendAppMsg(inv.clientId,txt,inv.number)){toast('Este cliente no usa la app.');return false}toast('Mensaje enviado por la app.');return true};
+ app.querySelectorAll('[data-aclv]').forEach(b=>b.onclick=()=>{aclSeen(b.dataset.aclv);save();novScan();render()});
  if($('#cfa'))$('#cfa').onclick=()=>{$('#cfbox').hidden=!$('#cfbox').hidden;if(!$('#cfbox').hidden)$('#cft').focus()};
- if($('#cfs'))$('#cfs').onclick=()=>{const t=$('#cft').value.trim();if(!t)return toast('Escribe el mensaje.');if(tellClaim(t)){$('#cft').value='';$('#cfbox').hidden=true}};
+ sendBind('cfm',inv,ch=>{const t=($('#cft').value||'').trim();if(!t){toast('Escribe primero el mensaje.');return null}const full=`Sobre tu factura ${inv.number}: ${t}`;return {text:full,subject:'Aclaración sobre tu factura '+inv.number}});
+ /* por la app: queda anclado a la factura y el cliente puede responder desde su pedido */
+ app.querySelectorAll('[data-cfm="app"]').forEach(b=>{b.onclick=()=>{const dt=b.closest('details');if(dt)dt.open=false;const t=$('#cft').value.trim();if(!t)return toast('Escribe primero el mensaje.');if(tellClaim(t)){$('#cft').value='';$('#cfbox').hidden=true}}});
  if($('#cfc'))$('#cfc').onclick=e=>sure(e.target,()=>{inv.cancelled=true;claimDone();tellClaim('La tienda aprobó cancelar la factura '+inv.number+'.');save();render()});
  if($('#cfr'))$('#cfr').onclick=()=>{claimDone();tellClaim('Por ahora no podemos cancelar la factura '+inv.number+' porque el pedido ya está en marcha. Escríbenos si tienes dudas.');save();render()};
  $('#pvb').onclick=async()=>{

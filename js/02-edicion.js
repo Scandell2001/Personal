@@ -273,7 +273,7 @@ async function loadRevs(){
  if(ch)save();
 }
 /* "Ya hice el pago": avisos del cliente que el dueño verifica y confirma */
-let pagosAv=[];
+let pagosAv=[],aclars=[];
 async function loadPagos(){
  const d=await reqCall('/api/dueno/pagos-aviso');pagosAv=d.pagos||[];
  let ch=false;const ult=new Map();
@@ -391,6 +391,7 @@ async function loadReqs(quiet){
   const d=await reqCall('/api/dueno/solicitudes');
   try{await loadRevs()}catch(e){}
   try{await loadPagos()}catch(e){}
+  try{const ac=await reqCall('/api/dueno/aclaraciones');aclars=ac.aclaraciones||[]}catch(e){}
   try{const oc=await reqCall('/api/dueno/ocultos');ocultos=new Map((oc.ocultos||[]).map(x=>[x.cliente+'|'+x.numero,x.modo]))}catch(e){}
   try{const rp=await reqCall('/api/dueno/reportes');reps=rp.reportes}catch(e){}
   try{const pb=await reqCall('/api/dueno/publicaciones');pubs=new Set((pb.publicadas||[]).map(x=>x.cliente+'|'+x.numero))}catch(e){}
@@ -584,6 +585,7 @@ function novScan(){
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
  for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
  for(const x of pagosAv){if(x.visto||x.estado!=='pendiente')continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv||iv.cancelled)continue;want.push({id:'pay:'+x.id,t:'pay',titulo:cli(iv).name+' avisó de su pago',det:'Factura '+iv.number+(x.metodo?' · '+x.metodo:'')+' · verifica y confirma',go:['inv',iv.id]})}
+ for(const x of aclars){if(aclIsSeen(x.id))continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv)continue;want.push({id:'acl:'+x.id,t:'acl',titulo:cli(iv).name+' respondió tu aclaración',det:'Factura '+iv.number+' · «'+String(x.texto).slice(0,80)+'»',go:['inv',iv.id]})}
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
