@@ -321,7 +321,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-16.1';
+const SERVER_NEED='2026-12-16.2';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}

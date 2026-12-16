@@ -38,7 +38,7 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdList(30).length?' ('+bdList(30).length+' este mes)':''}</button>
+ app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button>${regsD.length?`<button class="gold wide" id="rgb" style="margin-top:10px">${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso</button>`:''}<button class="wide" id="rfb" style="margin-top:10px">🤝 Clientes con referidos${refsD.length?' ('+refsD.length+')':''}</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdList(30).length?' ('+bdList(30).length+' este mes)':''}</button>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -53,6 +53,8 @@ V.clients=()=>{
  found();
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{clientOpen=clientOpen===b.dataset.a?'':b.dataset.a;render()});
  $('#new').onclick=()=>{backTo=['clients'];go('client')};
+ if($('#rgb'))$('#rgb').onclick=()=>{backTo=['clients'];go('regs')};
+ $('#rfb').onclick=()=>{backTo=['clients'];go('refs')};
  $('#bdb').onclick=()=>{backTo=['clients'];go('bday')};
  app.querySelectorAll('.item').forEach(b=>b.onclick=()=>{backTo=['clients'];go('client',b.dataset.id)});
 };
@@ -615,3 +617,26 @@ function rateCheck(month){
  return {charged,bought,diff:charged&&bought?paidCup/charged-boughtUsd:0};
 }
 /* porcentaje de la ganancia neta real acumulada, menos lo ya retirado */
+
+/* ===== referidos y solicitudes de acceso ===== */
+V.regs=()=>{
+ app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar desde una provincia que atiendes tú. Al aprobar se crea su cliente con su PIN y puedes enviárselo por WhatsApp.</p>
+ ${regsD.length?regsD.map(r=>`<div class="card"><b>${esc(r.nombre)}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
+ <div class="actions"><button class="pri" data-ra="${esc(r.id)}">Aprobar y crear cliente</button><button class="del" data-rr="${esc(r.id)}">Rechazar</button></div></div>`).join(''):'<p class="empty">No hay solicitudes por ahora.</p>'}`;
+ app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{
+  const r=regsD.find(x=>x.id===b.dataset.ra);if(!r)return;
+  if(db.clients.some(c=>portalPhone(c.phone)===portalPhone(r.telefono)))return toast('Ya tienes un cliente con ese teléfono.');
+  b.disabled=true;
+  const c={id:uid(),name:r.nombre,nick:'',phone:r.telefono,address:r.direccion,email:'',province:r.provincia,portal:newPin(),referredBy:r.ref||''};
+  db.clients.push(c);if(!save()){b.disabled=false;return}
+  try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:c.id});regsD=regsD.filter(x=>x.id!==r.id)}catch(e){toast('Se creó el cliente, pero no se pudo avisar al servidor: '+e.message)}
+  try{novScan()}catch(e){}
+  toast('Cliente creado. Envíale su PIN.');go('client',c.id);
+ });
+ app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>sure(b,async()=>{try{await reqCall('/api/dueno/registro/resolver',{id:b.dataset.rr,aprobar:false});regsD=regsD.filter(x=>x.id!==b.dataset.rr);novScan();render()}catch(e){toast(e.message)}}));
+};
+V.refs=()=>{
+ app.innerHTML=`<h2>Clientes con referidos</h2><p class="muted">Quién invitó a quién con su enlace «Invita y gana». Ordenado por cantidad de amigos que ya tienen acceso.</p>
+ ${refsD.length?refsD.map(g=>`<details><summary style="color:inherit"><span>${esc(g.nombre||'Cliente')}${g.deSucursal?' <span class="chip">sucursal</span>':''}</span><span>${g.total} ${g.total===1?'invitado':'invitados'} · ${g.pidieron} con pedido</span></summary>${g.invitados.map(x=>`<div class="line">${esc(x.nombre)}<small>${esc(x.estado)} · ${esc(fdate(String(x.fecha).slice(0,10)))}</small></div>`).join('')}</details>`).join(''):'<p class="empty">Todavía nadie ha invitado a nadie.</p>'}
+ <p class="muted">Por ahora solo contamos. Los premios los definimos después.</p>`;
+};
