@@ -33,7 +33,7 @@ function portalArts(i){
 function shipInfoHtml(inv){
  if(isShip(inv))return '';
  const rows=orderLines(inv).map(x=>{const sh=shipOfItem(x);return `<div class="row"><div>${esc(artText(x))}</div><div>${sh?esc(sh.status)+(sh.tracking?' · '+esc(sh.tracking):''):'<span class="note">Sin envío</span>'}</div></div>`}).join('');
- return rows?`<details class="lk"><summary>Envíos de los artículos</summary>${rows}<div class="actions"><button id="gships">Ir a Envíos</button></div></details>`:'';
+ return rows?`<details class="lk"><summary style="color:inherit">Envíos de los artículos</summary>${rows}<div class="actions"><button id="gships">Ir a Envíos</button></div></details>`:'';
 }
 const shipRank=s=>{const k=ORDER.indexOf(s.status);return k>=5?9:k};
 let shipForm=null,shipAdd=null;
@@ -61,7 +61,7 @@ V.ships=()=>{
   <div class="actions">${SHIP_ST.map(x=>`<button class="${s.status===x?'pri':''}" data-st="${esc(s.id)}|${esc(x)}">${esc(x)}</button>`).join('')}</div>
   ${ORDER.indexOf(s.status)>=AGENCIA_IDX?`<p class="note">📦 ${esc(s.status)}: ${arts.map(a=>esc(cli(a.inv).name.split(' ')[0])+' ('+esc(a.it.desc||'artículo')+')').join(', ')}</p>`:''}
   ${arts.map(a=>`<div class="row"><div>${esc(cli(a.inv).name)} · ${esc(a.inv.number)}<small>${esc(artText(a.it))}</small></div><button class="del" data-rm="${esc(s.id)}|${esc(a.r.sid)}">Quitar</button></div>`).join('')||'<p class="empty">Sin artículos.</p>'}
-  <details class="lk" data-add="${esc(s.id)}" ${open?'open':''}><summary>Añadir artículos</summary>${group(free,'data-na',null)}<div class="actions"><button data-addok="${esc(s.id)}">Añadir los marcados</button></div></details>
+  <details class="lk" data-add="${esc(s.id)}" ${open?'open':''}><summary style="color:inherit">Añadir artículos</summary>${group(free,'data-na',null)}<div class="actions"><button data-addok="${esc(s.id)}">Añadir los marcados</button></div></details>
   <label for="sn_${esc(s.id)}">Nota (opcional)</label><input id="sn_${esc(s.id)}" data-note="${esc(s.id)}" value="${esc(s.note||'')}">
   <div class="actions"><button class="del" data-del="${esc(s.id)}">Eliminar envío</button></div></div>`;
  };
