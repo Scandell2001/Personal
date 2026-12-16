@@ -1,0 +1,113 @@
+/* ===== Envíos con hilos: un número de seguimiento y los artículos que cubre =====
+   Cada envío (db.shipments) tiene tienda, número de seguimiento, estado (uno de ORDER) y la lista de artículos
+   de una o varias facturas. Al cambiar el estado del envío se mueve cada artículo y el pedido avanza solo
+   cuando todos sus artículos ya están en algún envío. El cliente ve el estado por artículo. */
+const SHIP_ST=ORDER.slice(1,6);
+const AGENCIA_IDX=ORDER.indexOf('En la agencia (Miami)');
+ICONS.ships='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>';
+const shipAll=()=>db.shipments||(db.shipments=[]);
+const orderLines=i=>(i.items||[]).filter(x=>!x.local);
+const shipOfItem=it=>it.sid?shipAll().find(s=>(s.items||[]).some(r=>r.sid===it.sid)):null;
+const artText=x=>`${num(x.qty)} x ${x.desc||'Artículo'}`;
+function shipArts(s){
+ return (s.items||[]).map(r=>{const inv=db.invoices.find(i=>i.id===r.inv);const it=inv&&(inv.items||[]).find(x=>x.sid===r.sid);return it?{inv,it,r}:null}).filter(Boolean);
+}
+function shipFree(){
+ return db.invoices.filter(i=>!isShip(i)&&!i.cancelled&&!isTestInv(i)&&stepOf(i)<6)
+  .flatMap(i=>orderLines(i).filter(x=>!shipOfItem(x)).map(x=>({inv:i,it:x})));
+}
+/* el pedido avanza hasta el estado más atrasado de sus artículos, cuando todos ya tienen envío */
+function syncShipOrders(s){
+ for(const inv of new Set(shipArts(s).map(a=>a.inv))){
+  const sts=orderLines(inv).map(x=>{const sh=shipOfItem(x);return sh?ORDER.indexOf(sh.status):-1});
+  if(sts.length&&sts.every(v=>v>=0))setStep(inv,Math.min(...sts));
+ }
+}
+/* lo que ve el cliente: estado de cada artículo que ya tiene envío */
+function portalArts(i){
+ if(isShip(i))return {};
+ const ls=byStoreOrder(i.items||[]).filter(x=>!x.local);
+ const arts=ls.map(x=>{const sh=shipOfItem(x);return sh?{texto:artText(x),estado:sh.status,rastreo:sh.tracking||'',tienda:sh.store||''}:null}).filter(Boolean);
+ return arts.length?{articulos:arts,articulosTodos:arts.length===ls.length}:{};
+}
+function shipInfoHtml(inv){
+ if(isShip(inv))return '';
+ const rows=orderLines(inv).map(x=>{const sh=shipOfItem(x);return `<div class="row"><div>${esc(artText(x))}</div><div>${sh?esc(sh.status)+(sh.tracking?' · '+esc(sh.tracking):''):'<span class="note">Sin envío</span>'}</div></div>`}).join('');
+ return rows?`<details class="lk"><summary>Envíos de los artículos</summary>${rows}<div class="actions"><button id="gships">Ir a Envíos</button></div></details>`:'';
+}
+const shipRank=s=>{const k=ORDER.indexOf(s.status);return k>=5?9:k};
+let shipForm=null,shipAdd=null;
+V.ships=()=>{
+ const list=shipAll().slice().sort((a,b)=>shipRank(a)-shipRank(b)||String(b.date).localeCompare(String(a.date)));
+ const free=shipFree();
+ const group=(arr,attr,sel)=>{
+  const by=new Map();for(const f of arr){if(!by.has(f.inv.id))by.set(f.inv.id,[]);by.get(f.inv.id).push(f)}
+  return [...by.values()].map(g=>`<div class="line"><b>${esc(cli(g[0].inv).name)} · ${esc(g[0].inv.number)}</b>${g.map(f=>{const sid=f.it.sid||'n:'+g[0].inv.id+':'+g.indexOf(f);return `<label><input type="checkbox" ${attr}="${esc(sid)}" data-i="${esc(f.inv.id)}" data-k="${f.inv.items.indexOf(f.it)}" ${sel&&sel.has(sid)?'checked':''}>${esc(artText(f.it))}${f.it.store?' <span class="note">'+esc(f.it.store)+'</span>':''}</label>`}).join('')}</div>`).join('')||'<p class="empty">No hay artículos sin envío.</p>';
+ };
+ const f=shipForm;
+ const form=f?`<div class="line"><h3>Nuevo envío</h3>
+  <div class="row"><div><label for="sf_s">Tienda</label><select id="sf_s">${[...STORES,'Otra'].map(x=>`<option ${x===f.store?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div><label for="sf_st">Estado</label><select id="sf_st">${SHIP_ST.map(x=>`<option ${x===f.status?'selected':''}>${x}</option>`).join('')}</select></div></div>
+  <div id="sf_ow" ${f.store==='Otra'?'':'hidden'}><label for="sf_o">Nombre de la tienda</label><input id="sf_o" value="${esc(f.other)}"></div>
+  <label for="sf_t">Número de seguimiento</label><input id="sf_t" value="${esc(f.tracking)}">
+  <h3>Artículos que cubre</h3>${group(free,'data-nf',f.sel)}
+  <div class="actions"><button class="pri wide" id="sf_ok">Crear envío</button><button id="sf_no">Cancelar</button></div></div>`
+  :`<div class="actions"><button class="pri wide" id="sf_new">Nuevo envío</button></div>`;
+ const card=s=>{
+  const arts=shipArts(s);
+  const clients=new Set(arts.map(a=>a.inv.clientId)).size;
+  const open=shipAdd===s.id;
+  return `<div class="line"><div class="row"><div><b>${esc(s.store)}${s.tracking?' · '+esc(s.tracking):''}</b><small>${arts.length} ${arts.length===1?'artículo':'artículos'} · ${clients} ${clients===1?'cliente':'clientes'}${s.updated?' · '+fdate(String(s.updated).slice(0,10)):''}</small></div>${s.tracking?`<button data-cp="${esc(s.id)}">Copiar</button>`:''}</div>
+  <div class="actions">${SHIP_ST.map(x=>`<button class="${s.status===x?'pri':''}" data-st="${esc(s.id)}|${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  ${ORDER.indexOf(s.status)>=AGENCIA_IDX?`<p class="note">📦 ${esc(s.status)}: ${arts.map(a=>esc(cli(a.inv).name.split(' ')[0])+' ('+esc(a.it.desc||'artículo')+')').join(', ')}</p>`:''}
+  ${arts.map(a=>`<div class="row"><div>${esc(cli(a.inv).name)} · ${esc(a.inv.number)}<small>${esc(artText(a.it))}</small></div><button class="del" data-rm="${esc(s.id)}|${esc(a.r.sid)}">Quitar</button></div>`).join('')||'<p class="empty">Sin artículos.</p>'}
+  <details class="lk" data-add="${esc(s.id)}" ${open?'open':''}><summary>Añadir artículos</summary>${group(free,'data-na',null)}<div class="actions"><button data-addok="${esc(s.id)}">Añadir los marcados</button></div></details>
+  <label for="sn_${esc(s.id)}">Nota (opcional)</label><input id="sn_${esc(s.id)}" data-note="${esc(s.id)}" value="${esc(s.note||'')}">
+  <div class="actions"><button class="del" data-del="${esc(s.id)}">Eliminar envío</button></div></div>`;
+ };
+ app.innerHTML=`<h2>Envíos</h2>
+ <p>Cada envío tiene su número de seguimiento y los artículos que trae, de una o de varias facturas. Cuando cambias su estado, cambian todos sus artículos y el cliente lo ve.</p>
+ ${form}
+ ${free.length&&!f?`<p class="note">${free.length} ${free.length===1?'artículo todavía no está':'artículos todavía no están'} en ningún envío.</p>`:''}
+ <h3>Envíos</h3>${list.map(card).join('')||'<p class="empty">Todavía no hay envíos.</p>'}`;
+ if($('#sf_new'))$('#sf_new').onclick=()=>{shipForm={store:STORES[0],status:SHIP_ST[0],other:'',tracking:'',sel:new Set()};render()};
+ if($('#sf_no'))$('#sf_no').onclick=()=>{shipForm=null;render()};
+ if(f){
+  $('#sf_s').onchange=e=>{f.store=e.target.value;$('#sf_ow').hidden=f.store!=='Otra'};
+  $('#sf_st').onchange=e=>f.status=e.target.value;
+  $('#sf_o').oninput=e=>f.other=e.target.value;
+  $('#sf_t').oninput=e=>f.tracking=e.target.value;
+  app.querySelectorAll('[data-nf]').forEach(c=>c.onchange=()=>{c.checked?f.sel.add(c.dataset.nf):f.sel.delete(c.dataset.nf)});
+  $('#sf_ok').onclick=()=>{
+   const picks=[...app.querySelectorAll('[data-nf]:checked')];
+   if(!picks.length)return toast('Marca al menos un artículo.');
+   const store=f.store==='Otra'?(f.other.trim()||'Otra tienda'):f.store;
+   const s={id:uid(),store,tracking:f.tracking.trim(),status:f.status,date:today(),updated:new Date().toISOString(),note:'',items:[]};
+   for(const c of picks){const inv=db.invoices.find(i=>i.id===c.dataset.i),it=inv&&inv.items[+c.dataset.k];if(!it)continue;it.sid=it.sid||uid();s.items.push({inv:inv.id,sid:it.sid})}
+   shipAll().push(s);syncShipOrders(s);
+   if(save()){shipForm=null;render();toast('Envío creado.')}
+  };
+ }
+ app.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>{const s=shipAll().find(x=>x.id===b.dataset.cp);try{navigator.clipboard.writeText(s.tracking);toast('Número copiado.')}catch(e){toast(s.tracking)}});
+ app.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{
+  const [id,st]=b.dataset.st.split('|'),s=shipAll().find(x=>x.id===id);
+  if(!s||s.status===st)return;
+  s.status=st;s.updated=new Date().toISOString();syncShipOrders(s);
+  if(save()){render();const arts=shipArts(s);if(ORDER.indexOf(st)===AGENCIA_IDX)toast(`Llegó a la agencia: ${arts.length} ${arts.length===1?'artículo':'artículos'} de ${new Set(arts.map(a=>a.inv.clientId)).size} ${new Set(arts.map(a=>a.inv.clientId)).size===1?'cliente':'clientes'}.`);else toast('Estado actualizado.')}
+ });
+ app.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>sure(b,()=>{
+  const [id,sid]=b.dataset.rm.split('|'),s=shipAll().find(x=>x.id===id);if(!s)return;
+  s.items=s.items.filter(r=>r.sid!==sid);save();render();
+ }));
+ app.querySelectorAll('[data-add]').forEach(d=>d.ontoggle=()=>{if(d.open)shipAdd=d.dataset.add});
+ app.querySelectorAll('[data-addok]').forEach(b=>b.onclick=()=>{
+  const s=shipAll().find(x=>x.id===b.dataset.addok),box=b.closest('details');
+  const picks=[...box.querySelectorAll('[data-na]:checked')];
+  if(!picks.length)return toast('Marca al menos un artículo.');
+  for(const c of picks){const inv=db.invoices.find(i=>i.id===c.dataset.i),it=inv&&inv.items[+c.dataset.k];if(!it)continue;it.sid=it.sid||uid();if(!shipOfItem(it))s.items.push({inv:inv.id,sid:it.sid})}
+  s.updated=new Date().toISOString();syncShipOrders(s);
+  if(save()){shipAdd=null;render()}
+ });
+ app.querySelectorAll('[data-note]').forEach(i=>i.onchange=()=>{const s=shipAll().find(x=>x.id===i.dataset.note);if(s){s.note=i.value;save()}});
+ app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>sure(b,()=>{db.shipments=shipAll().filter(x=>x.id!==b.dataset.del);save();render()}));
+};

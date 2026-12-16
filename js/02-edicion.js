@@ -495,6 +495,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.3',titulo:'0.10.3 (beta) · Envíos',det:'Nueva pantalla Envíos: cada número de seguimiento tiene sus artículos (de una o varias facturas). Al cambiar su estado se actualiza cada artículo, el cliente lo ve y recibe el aviso, y tú ves qué llegó a la agencia.'},
  {id:'app:0.10.2',titulo:'0.10.2 (beta) · Sonidos',det:'Un tonito suave cuando llega un aviso nuevo (solicitudes, pagos, revisiones…). Lo apagas en Ajustes › Sonido en los avisos.'},
  {id:'app:0.10.1-cargo',titulo:'Ganancia del cargo de transferencias',det:'Cada cobro por Transferencia CUP con cargo guarda en secreto cuántos USD representa. Al hacer un Cambio de Tarjeta CUP a USD, la app gasta primero los cobros más antiguos y la diferencia entre los USD ocultos que salieron y los que entraron se suma como ganancia (Ganancias › Cargo de transferencias). El formulario de Cambio te la adelanta antes de guardar.'},
  {id:'app:0.10.1',titulo:'0.10.1 (beta) · Pedidos ocultos, sucursal y módulos',det:'Ves 🙈 cuando un cliente archiva o quita un pedido de su lista. La app ahora está dividida en módulos (carpeta js) e íconos WebP: carga más ligera. Sube también la carpeta js al publicar.'},

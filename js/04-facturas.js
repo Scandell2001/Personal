@@ -340,6 +340,7 @@ V.inv=async id=>{
  <p class="note${agTime(ord)&&agTime(ord).late?' bad':''}" id="otm"${agTimeText(ord)?'':' hidden'}>${esc(agTimeText(ord))}</p>
  ${compBox(ord)}
  <label for="ot">Número de rastreo (opcional)</label><input id="ot" value="${esc(o.tracking)}">
+ ${shipInfoHtml(ord)}
  <label for="on">Detalle para el cliente (opcional)</label><input id="on" value="${esc(o.note)}">
  <div class="actions"><button class="wide" id="owa">Enviar estado del pedido con la foto de la factura</button></div>`:''}
  <div class="actions"><button id="edit">Editar</button><button id="void">${inv.cancelled?'Reactivar':'Cancelar factura'}</button><button class="del wide" id="rm">Eliminar factura</button></div><div id="rmbox"></div>`;
@@ -562,6 +563,7 @@ V.inv=async id=>{
   if(needAg||needIn)render();else agRefresh();
  };
  $('#ot').oninput=e=>{o.tracking=e.target.value;save()};
+ if($('#gships'))$('#gships').onclick=()=>go('ships');
  $('#on').oninput=e=>{o.note=e.target.value;save()};
  $('#owa').onclick=async()=>{
   const text=[`Hola ${c.name}, este es el estado de tu pedido (${ord.number}) en ${db.s.name}:`,'',`*Estado:* ${o.status}`,...(o.tracking?[`*Rastreo:* ${o.tracking}`]:[]),...(o.note?[o.note]:[]),'',thanks(c.name)].join('\n');

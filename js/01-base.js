@@ -20,7 +20,7 @@ const myLogo=()=>(db&&db.s&&db.s.logo)||LOGO_DEF;
 const STORE_DEF={feeAmazon:'6.99',feeShein:'2.99',feeTemu:'2.99',minAmazon:'',minShein:'29',minTemu:'20'};
 const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:''};
 const DEF={groupLink:'https://chat.whatsapp.com/JA842CWFUVRDkPWBQlSh8e',name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10 %.',...RATES,...STORE_DEF};
-const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],moves:[],credits:[],fund:[],arch:{}});
+const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],shipments:[],moves:[],credits:[],fund:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
 function upgrade(){
  /* si la copia vino incompleta o dañada, cada lista y cada tabla vuelve a tener su forma */
@@ -477,12 +477,13 @@ V.menu=()=>{
  const n=(x,one,many)=>`${x} ${x===1?one:many}`;
  const tile=(go_,title,sub,cls='')=>`<button class="${cls}" data-to="${go_}"><i>${ICONS[go_]}</i><div><b>${title}</b><span>${sub}</span></div></button>`;
  const age=backupAge(),remind=(db.invoices.length||db.clients.length)&&(age===null||age>=7);
- const nR=reqs.length,nRep=reps.filter(r=>r.estado==='recibido').length,nPet=sucs.reduce((a,x)=>a+((x.peticiones||[]).length),0),nRem=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0),cm=compNovs(),bl=bdList(7);
+ const nAg=(db.shipments||[]).filter(s=>s.status==='En la agencia (Miami)'&&(s.items||[]).length).length,nR=reqs.length,nRep=reps.filter(r=>r.estado==='recibido').length,nPet=sucs.reduce((a,x)=>a+((x.peticiones||[]).length),0),nRem=sucs.reduce((a,x)=>a+((x.cuenta&&x.cuenta.remesasPendientes)||0),0),cm=compNovs(),bl=bdList(7);
  const p0=pending(),snz=(()=>{try{return localStorage.getItem('scandell-bksnz')===today()}catch(e){return false}})();
  const row=(go_,arg,ic,t,sub,cnt,cls='')=>`<button class="attr ${cls}" data-to="${go_}"${arg?` data-arg="${esc(arg)}"`:''}><span class="aic">${ic}</span><div><b>${t}</b><small>${sub}</small></div>${cnt?`<em class="cnt">${cnt}</em>`:''}<i class="chev" aria-hidden="true">›</i></button>`;
  const rows=[];
  if(nR)rows.push(row('requests','','📥','Solicitudes por responder','Tus clientes esperan tu respuesta',nR,'hot'));
  rows.push(row('todo','','✅','Pendientes de hoy',`${p0.buy.length} por comprar, ${p0.invoice.length+p0.deliver.length} por entregar, ${p0.debts.length} deben`,0));
+ if(nAg)rows.push(row('ships','','📦','Envíos en la agencia','Artículos que ya llegaron: avisa a tus clientes',nAg));
  if(nPet)rows.push(row('branch',(sucs.find(x=>(x.peticiones||[]).length)||{}).id,'🗑️','Peticiones de anulación','Una sucursal quiere anular facturas',nPet,'hot'));
  if(nRem)rows.push(row('branch',(sucs.find(x=>x.cuenta&&x.cuenta.remesasPendientes)||{}).id,'💵','Remesas por confirmar','Dime si te llegó el dinero',nRem,'hot'));
  if(cm.length)rows.push(row('inv',cm[0].go[1],'🎁','Compensación por aplicar',cm[0].titulo.replace(/^Compensación: /,''),cm.length));
@@ -495,6 +496,7 @@ V.menu=()=>{
  <div class="att"><h3>Atención</h3>${rows.join('')}${bk}</div>
  <div class="mg">
  ${gt('requests','Solicitudes','Pedidos de clientes')}
+ ${gt('ships','Envíos','Seguimiento por artículo')}
  ${gt('home','Facturas',`${n(db.invoices.length,'factura','facturas')}`)}
  ${gt('cash','Caja','Dinero y retiros')}
  ${gt('profit','Ganancias','Cuánto ganas')}

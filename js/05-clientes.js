@@ -133,6 +133,7 @@ function portalInvoice(i){
   fondo:((i.payments||[]).find(x=>x.fundInfo)||{}).fundInfo||null,
   tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}`:'',nota:i.note||'',
   ...(ship&&(i.payMethods||[]).length?{aceptados:i.payMethods.filter(m=>PAYSEL.includes(m))}:{}),
+  ...portalArts(i),
   ...(i.review?{revision:{ver:digest(JSON.stringify([lines,rows,usd(t.total)]))}}:{})};
 }
 const curVer=i=>{try{return portalInvoice(i).revision.ver}catch(e){return ''}};
