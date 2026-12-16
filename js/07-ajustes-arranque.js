@@ -54,6 +54,7 @@ V.settings=()=>{
  <details data-o="seg"${op('seg')}><summary>Seguridad</summary><div id="sec"></div></details>
  <details data-o="cop"${op('cop')}><summary>Copia de seguridad</summary>
  <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
+ <label class="tg" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span>Sonido en los avisos</span><input type="checkbox" id="sndck" ${db.s.snd!=='no'?'checked':''}></label>
  <p style="color:var(--muted);font-size:13px" id="space"></p>
  <div class="actions"><button id="exp">Compartir copia</button><button id="dl">Guardar copia</button></div>
  <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
@@ -75,6 +76,7 @@ V.settings=()=>{
  securityBox();
  portalSettings();
  checkServer();
+ $('#sndck').onchange=e=>{db.s.snd=e.target.checked?'':'no';save();if(e.target.checked)snd('aviso')};
  $('#space').textContent='Espacio usado en este teléfono: '+spaceTxt()+'.';
  $('#goacc').onclick=()=>go('accounts');
  $('#gotpl').onclick=()=>go('tpls');

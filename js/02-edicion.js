@@ -495,6 +495,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.2',titulo:'0.10.2 (beta) · Sonidos',det:'Un tonito suave cuando llega un aviso nuevo (solicitudes, pagos, revisiones…). Lo apagas en Ajustes › Sonido en los avisos.'},
  {id:'app:0.10.1-cargo',titulo:'Ganancia del cargo de transferencias',det:'Cada cobro por Transferencia CUP con cargo guarda en secreto cuántos USD representa. Al hacer un Cambio de Tarjeta CUP a USD, la app gasta primero los cobros más antiguos y la diferencia entre los USD ocultos que salieron y los que entraron se suma como ganancia (Ganancias › Cargo de transferencias). El formulario de Cambio te la adelanta antes de guardar.'},
  {id:'app:0.10.1',titulo:'0.10.1 (beta) · Pedidos ocultos, sucursal y módulos',det:'Ves 🙈 cuando un cliente archiva o quita un pedido de su lista. La app ahora está dividida en módulos (carpeta js) e íconos WebP: carga más ligera. Sube también la carpeta js al publicar.'},
  {id:'app:0.10.0',titulo:'0.10.0 (beta) · Nuevo número de versión y más fluidez',det:'Las apps pasan a un solo número de versión (0.10.0 beta). Ahora la app guarda de forma agrupada (más ágil), no trabaja en segundo plano cuando está oculta y en Ajustes ves cuánto espacio usa tu información. El cliente solo puede quitar de su app lo que ya terminó. Al añadir una especificación a un artículo hay un botón ✅ para confirmarla. Si eliminas la factura de un pedido que vino de una solicitud, esa solicitud desaparece sola del cliente a las 24 horas (puede archivarla); al eliminar un envío te pregunto si eliminas también el pedido. Cobro: en Transferencia CUP con cargo escribes lo que llegó a tu tarjeta (el cargo se queda en la tarjeta y la factura se abona con la base). Los avisos de pago se confirman método por método. La cabecera de la factura muestra total y resta también en CUP.'},
@@ -557,8 +558,24 @@ V.bday=()=>{
  syncCumples(false);
 };
 function compNovs(){const o=[];for(const i of db.invoices){const c=(i.order||{}).comp;if(c&&c.state==='propuesta'&&c.choice)o.push({id:'cmp:'+i.id+':'+c.choice,t:'cmp',titulo:'Compensación: '+cli(i).name+' eligió '+(COMP_K[c.choice]||c.choice).split(' (')[0].toLowerCase(),det:'Pedido '+i.number+' · '+usd(Math.round(num(c.usd)*100))+' · aplícala desde la factura',go:['inv',i.id]})}return o}
+const SNDON=()=>db.s.snd!=='no';
+/* sonidos suaves hechos con el propio navegador (sin archivos); se pueden apagar en los ajustes */
+const SND={ctx:null};
+function snd(kind){
+ try{
+  if(!SNDON()||document.hidden)return;
+  const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  SND.ctx=SND.ctx||new C();const c=SND.ctx;if(c.state==='suspended')c.resume();
+  const seq={aviso:[[784,0,.1],[1047,.11,.16]],ok:[[587,0,.07],[784,.08,.07],[1175,.16,.14]],alerta:[[392,0,.14],[330,.16,.2]]}[kind]||[];
+  const t0=c.currentTime+.01;
+  for(const [f,d,l] of seq){const o=c.createOscillator(),g=c.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.16,t0+d+.012);g.gain.exponentialRampToValueAtTime(.0008,t0+d+l);o.connect(g);g.connect(c.destination);o.start(t0+d);o.stop(t0+d+l+.02)}
+ }catch(e){}
+}
+/* el navegador solo deja sonar después del primer toque */
+addEventListener('pointerdown',()=>{try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;SND.ctx=SND.ctx||new C();if(SND.ctx.state==='suspended')SND.ctx.resume()}catch(e){}},{passive:true});
 function novScan(){
  const first=!read(NOVK);
+ const un0=novs.filter(n=>!n.leido&&!n.arch&&n.t!=='app').length;
  const want=[];
  for(const r of reqs)want.push({id:'req:'+r.id,t:'req',titulo:'Solicitud de '+reqName(r),det:(reqFrom(r)||'Pedido por revisar')+' · espera tu respuesta',go:['requests']});
  for(const r of revs.values()){if(r.visto)continue;const inv=db.invoices.find(i=>i.clientId===r.cliente&&i.number===r.numero);if(!inv||r.ver!==curVer(inv))continue;const nm=cli(inv).name;want.push({id:'rev:'+r.id,t:'rev',titulo:(r.estado==='aceptada'?'✅ ':r.estado==='cambios'?'✏️ ':'⛔ ')+nm+(r.estado==='aceptada'?' aceptó':r.estado==='cambios'?' pide cambios en':' rechazó')+' la factura '+r.numero,det:r.mensaje||'Toca para verla',go:['inv',inv.id]})}
@@ -583,6 +600,7 @@ function novScan(){
  for(const i of db.invoices){if(i.cancelled||isTestInv(i)||status(i)!=='Vencida')continue;const id='ven:'+i.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ven',titulo:'Factura vencida '+i.number,det:client(i.clientId).name+' · debe '+usd(calc(i).due),go:['inv',i.id]})}
  for(const o of db.invoices){if(isShip(o)||o.cancelled||isTestInv(o))continue;const t=agTime(o);if(!t||!t.open||!t.late)continue;const id='ret:'+o.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(!first)add({id,t:'ret',titulo:'Pedido retrasado '+o.number,det:`${client(o.clientId).name} · +${t.late} día${t.late===1?'':'s'} sobre el máximo de la agencia`,go:['inv',o.id]})}
  for(const {c,b} of bdList(7)){if(![7,1,0].includes(b.days))continue;const id='bd:'+c.id+':'+b.year+':'+b.days;if(novSeen[id])continue;novSeen[id]=1;ch=true;add({id,t:'bd',titulo:'🎂 Cumpleaños '+bdWhen(b.days)+': '+c.name,det:(b.days===0?'Hoy':'El '+bdText(c.birthday).replace(/ de \d{4}$/,''))+' cumple años'+(b.age?' ('+b.age+')':'')+'. Felicítalo desde Clientes > Cumpleaños.',go:['bday']})}
+ if(!first&&novs.filter(n=>!n.leido&&!n.arch&&n.t!=='app').length>un0)snd('aviso');
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
 const NOVI={pay:'💰',rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
