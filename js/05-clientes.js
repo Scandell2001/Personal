@@ -468,10 +468,11 @@ function ledger(){
  for(const b of db.buys)add(b.account||'Zelle',-b.usdCents/100,b.date,'Compra en '+b.store,b.note,{k:'buy',o:b});
  for(const l of db.lots)add(l.account||'Zelle',-l.usdCents/100,l.date,'Pago a la agencia',l.note,{k:'lot',o:l});
  for(const x of db.expenses)if(x.account)add(x.account,-x.amount,x.date,x.type,x.desc,{k:'exp',o:x});
+ const cg=cargoGains();
  for(const m of db.moves){
   if(m.payId&&testPay.has(m.payId))continue;
   const src={k:'move',o:m};
-  if(m.type==='cambio'){add(m.from,-m.out,m.date,'Cambio a '+m.to,m.note,src);add(m.to,m.in,m.date,'Cambio desde '+m.from,m.note,src)}
+  if(m.type==='cambio'){const g=cg.get(m.id),gt=g?`Ganancia del cargo: ${g.cents<0?'-':'+'}${usd(Math.abs(g.cents))}`:'';add(m.from,-m.out,m.date,'Cambio a '+m.to,[m.note,gt].filter(Boolean).join(' · '),src);add(m.to,m.in,m.date,'Cambio desde '+m.from,m.note,src)}
   else add(m.account,m.amount,m.date,{retiro:'Retiro personal',ajuste:'Ajuste de saldo',vuelto:'Vuelto',devolucion:'Devolución de fondo',fondo:'Fondo de cliente',ingreso:'Ingreso externo',cobro:'Cobro anterior',gasto:'Gasto anterior'}[m.type],m.note,src);
  }
  return out;
@@ -577,6 +578,33 @@ function archiveMovement(x){
 }
 const balances=l=>Object.fromEntries(WALLETS.map(w=>[w,Math.round(l.filter(x=>x.account===w).reduce((a,x)=>a+x.amount,0)*100)/100]));
 const amountText=(w,v)=>(v<0?'-':'')+(inCup(w)?cupText(Math.abs(v)):usd(Math.round(Math.abs(v)*100)));
+/* Transferencias con cargo: cada cobro guarda "en secreto" cuántos USD representa lo que llegó a la Tarjeta CUP
+   (lo recibido ÷ la tasa de ese cobro). Al hacer un Cambio de la tarjeta a USD, se gastan los cobros más antiguos
+   primero; la diferencia entre los USD ocultos que salieron y los USD que entraron es ganancia (o pérdida).
+   El CUP que no viene de un cobro con cargo no genera ganancia. Se calcula siempre desde los registros: nada se guarda aparte. */
+function cargoGains(extra){
+ const lots=[];
+ for(const i of db.invoices){
+  if(i.cancelled||isTestInv(i))continue;
+  for(const p of i.payments||[])if(p.cur==='CUP'&&walletOf(p.method)==='Tarjeta CUP'&&num(p.got)>num(p.amount)){
+   const rate=num(p.rate)||num(i.rate);
+   if(rate>0)lots.push({date:p.date,cup:num(p.got),rate,left:num(p.got)});
+  }
+ }
+ lots.sort((a,b)=>a.date.localeCompare(b.date));
+ const out=new Map();
+ const cs=[...db.moves,...(extra?[extra]:[])].filter(m=>m.type==='cambio'&&m.from==='Tarjeta CUP'&&!inCup(m.to)&&m.out>0).sort((a,b)=>a.date.localeCompare(b.date));
+ for(const m of cs){
+  let need=m.out,hidden=0,lotted=0;
+  for(const l of lots){
+   if(need<=0)break;
+   if(l.date>m.date||l.left<=0)continue;
+   const t=Math.min(l.left,need);l.left-=t;need-=t;lotted+=t;hidden+=t/l.rate;
+  }
+  if(lotted>0)out.set(m.id,{cents:Math.round((hidden-m.in*lotted/m.out)*100),hidden,lotted});
+ }
+ return out;
+}
 /* compara la tasa a la que cobraste CUP con la tasa a la que compraste USD */
 function rateCheck(month){
  let gotCup=0,gotUsd=0,paidCup=0,boughtUsd=0;

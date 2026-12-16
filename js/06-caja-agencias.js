@@ -98,7 +98,8 @@ V.cash=()=>{
  const live=()=>{
   if(cashForm==='cambio'){
    const f=$('#mf').value,t=$('#mt2').value,o=val('#mo',f),i=val('#mi',t);
-   $('#mr').textContent=o&&i&&inCup(f)!==inCup(t)?`Tasa de este cambio: ${((inCup(f)?o:i)/(inCup(f)?i:o)).toFixed(2)} CUP por USD`:'';
+   const gg=o&&i&&f==='Tarjeta CUP'&&!inCup(t)?cargoGains({id:'_v',type:'cambio',from:f,to:t,out:o,in:i,date:$('#md').value||today()}).get('_v'):null;
+   $('#mr').textContent=(o&&i&&inCup(f)!==inCup(t)?`Tasa de este cambio: ${((inCup(f)?o:i)/(inCup(f)?i:o)).toFixed(2)} CUP por USD`:'')+(gg?` · Ganancia del cargo: ${gg.cents<0?'-':'+'}${usd(Math.abs(gg.cents))}`:'');
   }else if(cashForm==='retiro'){
    const rate=num($('#mrate').value),any=retRows.some(r=>inCup(r.w));
    $('#mrbox').hidden=!any;
@@ -163,7 +164,7 @@ const monthName=m=>`${MONTHS[+m.slice(5)-1]} ${m.slice(0,4)}`;
 /* la ganancia real cuenta en el mes del último pago */
 const paidOn=i=>(i.payments||[]).reduce((a,p)=>p.date>a?p.date:a,'')||i.date;
 function stats(match){
- const r={paid:0,store:0,agency:0,courier:0,gifts:0,adjust:0,pedido:0,envio:0,est:0,missing:0,net:0};
+ const r={paid:0,store:0,agency:0,courier:0,gifts:0,adjust:0,pedido:0,envio:0,est:0,missing:0,net:0,cargo:0};
  for(const i of db.invoices){
   if(i.cancelled)continue;
   const m=money(i);
@@ -174,7 +175,8 @@ function stats(match){
  }
  for(const x of db.expenses)if(match(x.date))r.gifts+=x.usdCents;
  for(const l of db.lots)if(match(l.date))r.adjust+=lotInfo(l).diff;
- r.net=r.paid-r.store-r.agency-r.courier-r.gifts-r.adjust;
+ const cg=cargoGains();for(const m of db.moves){const g=m.type==='cambio'&&cg.get(m.id);if(g&&match(m.date))r.cargo+=g.cents}
+ r.net=r.paid-r.store-r.agency-r.courier-r.gifts-r.adjust+r.cargo;
  return r;
 }
 let gSortP='rec',gSortC='may';
@@ -213,7 +215,7 @@ V.profit=()=>{
  </div>
  ${r.missing?`<p class="note">${r.missing} factura(s) de pedido sin el costo de la tienda. No cuentan hasta que lo escribas o registres la compra.</p>`:''}
  <h3>Cómo se calcula</h3>
- <div class="sum">${line('Cobraste',usd(r.paid))}${line('Tienda',signed(-r.store))}${line('Agencia',signed(-r.agency))}${line('Ajuste de agencia',signed(-r.adjust))}${line('Mensajero',signed(-r.courier))}${line('Regalos y gastos',signed(-r.gifts))}<div><b>Ganancia neta</b><b>${signed(r.net)}</b></div>${line('Retiros personales',usd(db.moves.filter(m=>m.type==='retiro'&&match(m.date)).reduce((a,m)=>a+m.usdCents,0)))}</div>
+ <div class="sum">${line('Cobraste',usd(r.paid))}${line('Tienda',signed(-r.store))}${line('Agencia',signed(-r.agency))}${line('Ajuste de agencia',signed(-r.adjust))}${line('Mensajero',signed(-r.courier))}${r.cargo?line('Cargo de transferencias',signed(r.cargo)):''}${line('Regalos y gastos',signed(-r.gifts))}<div><b>Ganancia neta</b><b>${signed(r.net)}</b></div>${line('Retiros personales',usd(db.moves.filter(m=>m.type==='retiro'&&match(m.date)).reduce((a,m)=>a+m.usdCents,0)))}</div>
  <div class="sum">${line('Ganado en facturas de Pedido',signed(r.pedido))}${line('Ganado en facturas de Envío',signed(r.envio))}</div>
  <h3>Últimos 6 meses (USD)</h3>
  <div class="key"><span><i style="background:#2a78d6"></i>Pedido</span><span><i style="background:#b8912f"></i>Envío</span></div>
