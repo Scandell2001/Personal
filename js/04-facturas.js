@@ -360,7 +360,7 @@ V.inv=async id=>{
    const cv=drawInvoice(inv,logo),blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
    if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);
    const m=document.createElement('div');m.className='pvmod';m.setAttribute('role','dialog');m.setAttribute('aria-label','Ver factura');
-   m.innerHTML=`<div class="pvbar"><b>${esc(inv.number)}</b><button id="pvx">Cerrar</button></div><div class="pvbody"><img id="preview" alt="Factura ${esc(inv.number)}" src="${previewUrl}">${storeBreak(inv)}</div>`;
+   m.innerHTML=`<div class="pvbar"><b>${esc(inv.number)}</b><button id="pvx">Cerrar</button></div><div class="pvbody"><img id="preview" alt="Factura ${esc(inv.number)}" src="${previewUrl}"></div>`;
    document.body.appendChild(m);document.body.classList.add('pvopen');
    const close=()=>{m.remove();document.body.classList.remove('pvopen')};
    m.querySelector('#pvx').onclick=close;m.onclick=e=>{if(e.target===m||e.target.classList.contains('pvbody'))close()};

@@ -535,9 +535,9 @@ function drawInvoice(inv,logo,S=1){
     y+=28;
    }else{
     head(['ARTÍCULO','CANT.','PRECIO','IMPORTE'],top);
-    const items=byStoreOrder(inv.items),many=new Set(items.map(storeLbl)).size>1;
+    const items=byStoreOrder(inv.items),many=true;
     items.forEach((it,n)=>{
-     if(many&&(n===0||storeLbl(items[n-1])!==storeLbl(it))){y+=36;text((storeLbl(it)||'Otros').toUpperCase(),L,y,21,700,B.dark);y+=8}
+     if(many&&(n===0||storeLbl(items[n-1])!==storeLbl(it))){y+=36;text((storeLbl(it)||'Otra').toUpperCase(),L,y,21,700,B.dark);y+=8}
      const first=y+48;
      text(String(num(it.qty)),690,first,28,400,'#16151a','right');
      text((cents(it.price)/100).toFixed(2),850,first,28,400,'#16151a','right');

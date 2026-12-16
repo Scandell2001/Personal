@@ -6,7 +6,7 @@ const SHIP_ST=ORDER.slice(1,6);
 const AGENCIA_IDX=ORDER.indexOf('En la agencia (Miami)');
 ICONS.ships='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/></svg>';
 const shipAll=()=>db.shipments||(db.shipments=[]);
-const orderLines=i=>(i.items||[]).filter(x=>!x.local);
+const orderLines=i=>(i.items||[]);
 const shipOfItem=it=>it.sid?shipAll().find(s=>(s.items||[]).some(r=>r.sid===it.sid)):null;
 const artText=x=>`${num(x.qty)} x ${x.desc||'Artículo'}`;
 function shipArts(s){
@@ -26,7 +26,7 @@ function syncShipOrders(s){
 /* lo que ve el cliente: estado de cada artículo que ya tiene envío */
 function portalArts(i){
  if(isShip(i))return {};
- const ls=byStoreOrder(i.items||[]).filter(x=>!x.local);
+ const ls=byStoreOrder(i.items||[]);
  const arts=ls.map(x=>{const sh=shipOfItem(x);return sh?{texto:artText(x),estado:sh.status,rastreo:sh.tracking||'',tienda:sh.store||''}:null}).filter(Boolean);
  return arts.length?{articulos:arts,articulosTodos:arts.length===ls.length}:{};
 }
@@ -71,7 +71,8 @@ V.ships=()=>{
  <p>Cada envío tiene su número de seguimiento y los artículos que trae, de una o de varias facturas. Cuando cambias su estado, cambian todos sus artículos y el cliente lo ve.</p>
  ${form}
  ${free.length&&!f?`<p class="note">${free.length} ${free.length===1?'artículo todavía no está':'artículos todavía no están'} en ningún envío.</p>`:''}
- <h3>Envíos</h3>${list.map(card).join('')||'<p class="empty">Todavía no hay envíos.</p>'}`;
+ <h3>Envíos</h3>${list.map(card).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
+ ${(()=>{const w=shipWhy();return w.length?`<details class="lk"><summary style="color:inherit">¿No ves una factura o un artículo aquí?</summary><p class="muted">Estas facturas no ofrecen artículos para un envío nuevo:</p>${w.map(x=>`<div class="line">${esc(x.t)} <button type="button" data-vf="${esc(x.i.id)}" style="min-height:34px;padding:0 12px">Ver factura</button></div>`).join('')}</details>`:''})()}`;
  if($('#sf_all'))$('#sf_all').onchange=e=>{f.all=e.target.checked;render()};
  app.querySelectorAll('[data-vf]').forEach(b=>b.onclick=()=>go('inv',b.dataset.vf));
  if($('#sf_new'))$('#sf_new').onclick=()=>{shipForm={store:STORES[0],status:SHIP_ST[0],other:'',tracking:'',sel:new Set()};render()};
@@ -122,4 +123,17 @@ function storeBreak(inv){
  if(!ls.length||isShip(inv))return '';
  const by=new Map();for(const x of ls){const k=x.store==='Otra'?(x.storeName||'').trim()||'Otra tienda':(x.store||'Sin tienda');if(!by.has(k))by.set(k,[]);by.get(k).push(x)}
  return `<div class="pvstores"><h3>Artículos por tienda</h3>${[...by].map(([k,a])=>`<div class="line"><b>${esc(k)}</b>${a.map(x=>`<div>${esc(artText(x))}</div>`).join('')}</div>`).join('')}</div>`;
+}
+
+/* por qué una factura o artículo no sale en la lista de Envíos (para encontrar lo que "falta") */
+function shipWhy(){
+ const out=[];
+ for(const i of db.invoices){
+  if(isShip(i))continue;
+  const why=i.cancelled?'está cancelada':isTestInv(i)?'es de una sucursal de prueba':stepOf(i)>=6?'ya figura como «'+ORDER[stepOf(i)]+'»':'';
+  if(why){out.push({i,t:`${cli(i).name} · ${i.number}: ${why}`});continue}
+  const en=(i.items||[]).filter(x=>shipOfItem(x)).length;
+  if(en&&en===(i.items||[]).length)out.push({i,t:`${cli(i).name} · ${i.number}: todos sus artículos ya están en un envío`});
+ }
+ return out.slice(0,25);
 }
