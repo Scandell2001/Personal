@@ -40,9 +40,10 @@ let shipForm=null,shipAdd=null;
 V.ships=()=>{
  const list=shipAll().slice().sort((a,b)=>shipRank(a)-shipRank(b)||String(b.date).localeCompare(String(a.date)));
  const free=shipFree();
- const group=(arr,attr,sel)=>{
+ const group=(arr0,attr,sel)=>{let arr=arr0;
+  if(sel&&shipForm&&!shipForm.all){const st=shipForm.store==='Otra'?'Otra':shipForm.store;arr=arr.filter(f=>sel.has(f.it.sid||'')||(st==='Otra'?!STORES.includes(f.it.store):f.it.store===st))}
   const by=new Map();for(const f of arr){if(!by.has(f.inv.id))by.set(f.inv.id,[]);by.get(f.inv.id).push(f)}
-  return [...by.values()].map(g=>`<div class="line"><b>${esc(cli(g[0].inv).name)} · ${esc(g[0].inv.number)}</b>${g.map(f=>{const sid=f.it.sid||'n:'+g[0].inv.id+':'+g.indexOf(f);return `<label><input type="checkbox" ${attr}="${esc(sid)}" data-i="${esc(f.inv.id)}" data-k="${f.inv.items.indexOf(f.it)}" ${sel&&sel.has(sid)?'checked':''}>${esc(artText(f.it))}${f.it.store?' <span class="note">'+esc(f.it.store)+'</span>':''}</label>`}).join('')}</div>`).join('')||'<p class="empty">No hay artículos sin envío.</p>';
+  return [...by.values()].map(g=>`<div class="line"><div class="row" style="align-items:center"><b style="flex:1;min-width:0">${esc(cli(g[0].inv).name)} · ${esc(g[0].inv.number)}</b><button type="button" data-vf="${esc(g[0].inv.id)}" style="min-height:34px;padding:0 12px">Ver factura</button></div>${g.map(f=>{const sid=f.it.sid||'n:'+g[0].inv.id+':'+g.indexOf(f);return `<label><input type="checkbox" ${attr}="${esc(sid)}" data-i="${esc(f.inv.id)}" data-k="${f.inv.items.indexOf(f.it)}" ${sel&&sel.has(sid)?'checked':''}>${esc(artText(f.it))}${f.it.store?' <span class="note stchip">'+esc(f.it.store)+'</span>':''}</label>`}).join('')}</div>`).join('')||'<p class="empty">No hay artículos sin envío.</p>';
  };
  const f=shipForm;
  const form=f?`<div class="line"><h3>Nuevo envío</h3>
@@ -50,6 +51,7 @@ V.ships=()=>{
   <div><label for="sf_st">Estado</label><select id="sf_st">${SHIP_ST.map(x=>`<option ${x===f.status?'selected':''}>${x}</option>`).join('')}</select></div></div>
   <div id="sf_ow" ${f.store==='Otra'?'':'hidden'}><label for="sf_o">Nombre de la tienda</label><input id="sf_o" value="${esc(f.other)}"></div>
   <label for="sf_t">Número de seguimiento</label><input id="sf_t" value="${esc(f.tracking)}">
+  <label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sf_all" ${f.all?'checked':''}>Mostrar también artículos de otras tiendas</label>
   <h3>Artículos que cubre</h3>${group(free,'data-nf',f.sel)}
   <div class="actions"><button class="pri wide" id="sf_ok">Crear envío</button><button id="sf_no">Cancelar</button></div></div>`
   :`<div class="actions"><button class="pri wide" id="sf_new">Nuevo envío</button></div>`;
@@ -70,10 +72,12 @@ V.ships=()=>{
  ${form}
  ${free.length&&!f?`<p class="note">${free.length} ${free.length===1?'artículo todavía no está':'artículos todavía no están'} en ningún envío.</p>`:''}
  <h3>Envíos</h3>${list.map(card).join('')||'<p class="empty">Todavía no hay envíos.</p>'}`;
+ if($('#sf_all'))$('#sf_all').onchange=e=>{f.all=e.target.checked;render()};
+ app.querySelectorAll('[data-vf]').forEach(b=>b.onclick=()=>go('inv',b.dataset.vf));
  if($('#sf_new'))$('#sf_new').onclick=()=>{shipForm={store:STORES[0],status:SHIP_ST[0],other:'',tracking:'',sel:new Set()};render()};
  if($('#sf_no'))$('#sf_no').onclick=()=>{shipForm=null;render()};
  if(f){
-  $('#sf_s').onchange=e=>{f.store=e.target.value;$('#sf_ow').hidden=f.store!=='Otra'};
+  $('#sf_s').onchange=e=>{f.store=e.target.value;f.sel=new Set([...app.querySelectorAll('[data-nf]:checked')].map(c=>c.dataset.nf).filter(k=>false));render()};
   $('#sf_st').onchange=e=>f.status=e.target.value;
   $('#sf_o').oninput=e=>f.other=e.target.value;
   $('#sf_t').oninput=e=>f.tracking=e.target.value;
@@ -111,3 +115,11 @@ V.ships=()=>{
  app.querySelectorAll('[data-note]').forEach(i=>i.onchange=()=>{const s=shipAll().find(x=>x.id===i.dataset.note);if(s){s.note=i.value;save()}});
  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>sure(b,()=>{db.shipments=shipAll().filter(x=>x.id!==b.dataset.del);save();render()}));
 };
+
+/* solo para ti: de qué tienda es cada artículo de la factura, agrupados por tienda (no sale en la imagen del cliente) */
+function storeBreak(inv){
+ const ls=(inv.items||[]).filter(x=>x&&x.desc);
+ if(!ls.length||isShip(inv))return '';
+ const by=new Map();for(const x of ls){const k=x.store==='Otra'?(x.storeName||'').trim()||'Otra tienda':(x.store||'Sin tienda');if(!by.has(k))by.set(k,[]);by.get(k).push(x)}
+ return `<div class="pvstores"><h3>Artículos por tienda</h3>${[...by].map(([k,a])=>`<div class="line"><b>${esc(k)}</b>${a.map(x=>`<div>${esc(artText(x))}</div>`).join('')}</div>`).join('')}</div>`;
+}

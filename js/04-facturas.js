@@ -308,7 +308,7 @@ V.inv=async id=>{
  if(view[0]!=='inv'||view[1]!==id)return;
  const hi=hiRes(()=>drawInvoice(inv,logo,2)),base=`Factura de ${kindName(inv)} ${inv.number}`;
  app.innerHTML=`
- <div class="row" style="align-items:flex-start"><h2 style="margin:0;flex:1;min-width:0">${kindName(inv)} ${esc(inv.number)}</h2><div class="invtop"><button id="pvb" aria-haspopup="dialog">Vista previa</button><div>${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div></div>
+ <div class="row" style="align-items:flex-start"><h2 style="margin:0;flex:1;min-width:0">${kindName(inv)} ${esc(inv.number)}</h2><div class="invtop"><button id="pvb" aria-haspopup="dialog">Ver factura</button><div>${chip(st)}${enSuc(inv)?'<br><span class="chip Parcial">En la sucursal</span>':''}</div></div></div>
  ${revPanel(inv)}
  ${enSuc(inv)?'<p class="note">Esta factura está con la sucursal: la sucursal aplica sus cargos y la publica; hasta entonces tu cliente no la ve. Se avisó en su pestaña Avisos.</p>':''}
  ${ocInfo(inv)?`<p class="note">${ocInfo(inv)}. Tú la sigues viendo aquí.</p>`:''}
@@ -359,8 +359,8 @@ V.inv=async id=>{
   try{
    const cv=drawInvoice(inv,logo),blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',.9));
    if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(blob);
-   const m=document.createElement('div');m.className='pvmod';m.setAttribute('role','dialog');m.setAttribute('aria-label','Vista previa de la factura');
-   m.innerHTML=`<div class="pvbar"><b>${esc(inv.number)}</b><button id="pvx">Cerrar</button></div><div class="pvbody"><img id="preview" alt="Factura ${esc(inv.number)}" src="${previewUrl}"></div>`;
+   const m=document.createElement('div');m.className='pvmod';m.setAttribute('role','dialog');m.setAttribute('aria-label','Ver factura');
+   m.innerHTML=`<div class="pvbar"><b>${esc(inv.number)}</b><button id="pvx">Cerrar</button></div><div class="pvbody"><img id="preview" alt="Factura ${esc(inv.number)}" src="${previewUrl}">${storeBreak(inv)}</div>`;
    document.body.appendChild(m);document.body.classList.add('pvopen');
    const close=()=>{m.remove();document.body.classList.remove('pvopen')};
    m.querySelector('#pvx').onclick=close;m.onclick=e=>{if(e.target===m||e.target.classList.contains('pvbody'))close()};
