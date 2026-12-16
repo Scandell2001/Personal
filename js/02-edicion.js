@@ -135,7 +135,8 @@ V.edit=id=>{
  <h3>Artículos</h3>
  <div id="items">${d.items.map((it,n)=>`<div class="line" data-n="${n}">
   <input data-i="desc" aria-label="Artículo" placeholder="Artículo" value="${esc(it.desc)}">
-  <div class="row spadd" style="margin-top:6px;align-items:stretch"><select data-spk="${n}" aria-label="Tipo de especificación" style="flex:1.2">${['Talla','Color','Modelo','Medida','Tamaño','Nota'].map(k=>`<option>${k}</option>`).join('')}</select><input data-spv="${n}" aria-label="Especificación" placeholder="Especificación" maxlength="60" style="flex:2"><button data-spok="${n}" aria-label="Confirmar especificación" style="flex:0 0 46px;padding:0;margin:0;font-size:18px">✅</button></div>
+  ${specChips(it,n)}
+  <div class="row spadd" style="margin-top:6px;align-items:stretch"><select data-spk="${n}" aria-label="Tipo de especificación" style="flex:1.2">${['Talla','Color','Modelo','Medida','Tamaño','Nota'].map(k=>`<option>${k}</option>`).join('')}</select><input data-spv="${n}" aria-label="Especificación" placeholder="Especificación" maxlength="60" style="flex:2"><button class="plus" data-spok="${n}" aria-label="Añadir especificación" style="flex:0 0 46px;padding:0;margin:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
   ${it.link?`<details class="lk"><summary>Enlace del cliente</summary><div>${safeUrl(it.link)?`<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.link)}</a>`:esc(it.link)}</div></details>`:''}
   ${/^data:image\/jpeg;base64,/.test(it.foto||'')?`<div class="ph"><img src="${it.foto}" alt="Foto del artículo" data-zoom><small>Foto que envió el cliente (toca para ampliar)</small></div>`:''}
   <div class="row" style="margin-top:8px;align-items:center">
@@ -194,6 +195,8 @@ V.edit=id=>{
   if(k==='local'||k==='joint'){if(it[k])it[k==='local'?'joint':'local']=false;return render()}
   fees();sum();
  });
+ app.querySelectorAll('[data-spx]').forEach(b=>b.onclick=()=>{const [n,j]=b.dataset.spx.split(':').map(Number),it=d.items[n],p=specParts(it.desc);p.specs.splice(j,1);it.desc=specJoin(p.base,p.specs);render()});
+ app.querySelectorAll('[data-spe]').forEach(b=>b.onclick=()=>{const [n,j]=b.dataset.spe.split(':').map(Number),it=d.items[n],p=specParts(it.desc),t=p.specs[j]||'',m=t.match(/^(Talla|Color|Modelo|Medida|Tamaño): (.*)$/),k=m?m[1]:'Nota',v=m?m[2]:t;p.specs.splice(j,1);it.desc=specJoin(p.base,p.specs);render();const ks=app.querySelector('[data-spk="'+n+'"]'),vs=app.querySelector('[data-spv="'+n+'"]');if(ks&&vs){ks.value=k;vs.value=v;vs.focus()}});
  const specAdd=n=>{const v=app.querySelector('[data-spv="'+n+'"]').value.trim(),k=app.querySelector('[data-spk="'+n+'"]').value,it=d.items[n];if(!v)return toast('Escribe la especificación primero.');
   const t=(k==='Nota'?'':k+': ')+v;it.desc=String(it.desc||'').trim()+(/ - /.test(it.desc||'')?' · ':(it.desc?' - ':''))+t;render();toast('Añadida: '+t)};
  app.querySelectorAll('[data-spok]').forEach(b=>b.onclick=()=>specAdd(+b.dataset.spok));
@@ -752,3 +755,11 @@ V.branches=async()=>{
  $('#sl').onchange=e=>{setPortal({sucLink:webAddress(e.target.value)});toast('Enlace guardado.')};
  $('#lns').onclick=()=>{const q=portal(),link=webAddress($('#sl').value)||q.sucLink;if(!link)return toast('Primero escribe el enlace de la app de las sucursales.');setPortal({sucLink:link});linkList($('#lnsl'),sucs.map(x=>({id:x.id,name:x.nombre,phone:x.telefono,text:linkMsgSuc(x,link,q.link)})),'suc|'+link)};
 };
+
+/* especificaciones de un artículo: "Nombre - Talla: M · Color: Negro". Se pueden tocar para editarlas o quitarlas. */
+function specParts(desc){const s=String(desc||''),i=s.indexOf(' - ');return i<0?{base:s,specs:[]}:{base:s.slice(0,i),specs:s.slice(i+3).split(' · ').filter(Boolean)}}
+function specJoin(base,specs){return base+(specs.length?(base?' - ':'')+specs.join(' · '):'')}
+function specChips(it,n){
+ const p=specParts(it.desc);
+ return p.specs.length?`<div class="spchips">${p.specs.map((t,j)=>`<span class="spchip"><button type="button" data-spe="${n}:${j}" aria-label="Editar ${esc(t)}">${esc(t)}</button><button type="button" class="del" data-spx="${n}:${j}" aria-label="Quitar ${esc(t)}">✕</button></span>`).join('')}</div>`:'';
+}
