@@ -569,7 +569,11 @@ const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de 
 const bdMonthN=()=>{const n=new Date();return bdList(31).filter(x=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+x.b.days);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
 const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
-let bdAt=0,bdSol=[],chgTel=[];
+let bdAt=0,bdSol=[],chgTel=[],blqs=[],blqForm=false;
+const blqPend=()=>blqs.filter(x=>x.estado==='propuesto'||(x.estado==='activo'&&x.apelEstado==='pendiente'));
+async function syncBloqueos(){
+ try{const d=await reqCall('/api/dueno/bloqueos',{});const a=JSON.stringify(d.bloqueos);if(a===JSON.stringify(blqs))return;blqs=d.bloqueos;try{novScan()}catch(e){}if(['blq','clients','menu'].includes(view[0]))render()}catch(e){}
+}
 async function syncCambios(){
  try{
   const d=await reqCall('/api/dueno/cambios');let ch=false;const vistos=[];
@@ -591,7 +595,7 @@ async function syncCumples(force){
  if(!p.server||!p.key||navigator.onLine===false)return;
  if(!force&&Date.now()-bdAt<60000)return;
  try{
-  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();syncCambios();let ch=false;
+  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();syncCambios();syncBloqueos();let ch=false;
   for(const x of d.cumples){const c=db.clients.find(k=>k.id===x.id);if(c&&c.birthday!==x.cumple){c.birthday=x.cumple;ch=true}}
   const sol=d.cumples.filter(x=>x.sol&&x.sol.nuevo).map(x=>({id:x.id,nombre:x.nombre,actual:x.cumple,sol:x.sol,suc:x.sucursalNombre||''}));
   const chs=JSON.stringify(sol)!==JSON.stringify(bdSol);bdSol=sol;
@@ -599,6 +603,38 @@ async function syncCumples(force){
   if(ch||chs){if(chs)try{novScan()}catch(e){}if(view[0]==='bday'||view[0]==='menu')render()}
  }catch(e){}
 }
+const BLQ_MOT=[['impago','Pagos pendientes'],['conducta','Trato inadecuado'],['datos','Datos falsos'],['otro','Otro motivo']];
+const blqFin=x=>x.nivel==='temporal'&&x.hasta?'hasta el '+new Date(x.hasta).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}):'definitivo';
+const blqFecha=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})};
+let blqF='rev';
+V.blq=()=>{
+ const rev=blqs.filter(x=>x.estado==='propuesto'||(x.estado==='activo'&&x.apelEstado==='pendiente')),act=blqs.filter(x=>x.estado==='activo'&&!x.vencido),his=blqs.filter(x=>x.estado==='levantado'||x.estado==='rechazado'||(x.estado==='activo'&&x.vencido));
+ const lista=blqF==='rev'?rev:blqF==='act'?act:his;
+ const row=x=>`<div class="line" data-b="${esc(x.id)}"><b>${esc(x.nombre||'Sin nombre')}</b> <small>· ${esc(x.telefono)}</small>
+  <small style="display:block">${esc(x.motivoTxt)} · ${x.estado==='propuesto'?'Propuesta de '+esc(x.propone)+' · '+blqFecha(x.fecha):x.estado==='activo'?esc(blqFin(x))+' · desde '+blqFecha(x.fecha):x.estado==='levantado'?'Levantado '+blqFecha(x.fechaFin):x.estado==='rechazado'?'Propuesta no aprobada':'Terminó la pausa'}</small>
+  ${x.detalle?`<small style="display:block">«${esc(x.detalle)}»</small>`:''}
+  ${x.apelEstado==='pendiente'?`<div class="note" style="margin:8px 0"><b>Apelación (${blqFecha(x.apelFecha)}):</b> ${esc(x.apel)}<textarea data-r="${esc(x.id)}" rows="2" maxlength="300" placeholder="Tu respuesta (opcional)" style="margin-top:6px"></textarea><div class="actions"><button class="gold" data-ap="${esc(x.id)}">Levantar bloqueo</button><button data-ar="${esc(x.id)}">Mantenerlo</button></div></div>`:x.apelEstado==='rechazada'?`<small style="display:block">Apelación rechazada${x.resp?': '+esc(x.resp):''}</small>`:''}
+  ${x.estado==='propuesto'?`<div style="margin:8px 0"><label>Quedará</label><select data-n="${esc(x.id)}"><option value="definitivo">Definitivo</option><option value="temporal">30 días</option><option value="t90">90 días</option></select><label>Mensaje para la persona (opcional)</label><input data-m="${esc(x.id)}" maxlength="300" placeholder="Lo verá en su app"></div><div class="actions"><button class="gold" data-ok="${esc(x.id)}">Confirmar bloqueo</button><button data-no="${esc(x.id)}">No bloquear</button></div>`:''}
+  ${x.estado==='activo'&&x.apelEstado!=='pendiente'?`<div class="actions"><button data-lv="${esc(x.id)}">Levantar bloqueo</button></div>`:''}</div>`;
+ app.innerHTML=`<h2>Lista negra</h2><p class="muted">Personas a las que no se les atiende. Se bloquea por teléfono: no pueden registrarse en ninguna sucursal ni pedir. Siguen viendo y pagando lo que deben.</p>
+ <div class="seg"><button data-f="rev" class="${blqF==='rev'?'on':''}">Por revisar${rev.length?' ('+rev.length+')':''}</button><button data-f="act" class="${blqF==='act'?'on':''}">Activos (${act.length})</button><button data-f="his" class="${blqF==='his'?'on':''}">Historial</button></div>
+ ${lista.map(row).join('')||'<p class="empty">'+(blqF==='rev'?'No hay nada por revisar.':blqF==='act'?'No hay nadie bloqueado.':'Aún no hay historial.')+'</p>'}
+ ${blqForm?`<div class="line"><b>Bloquear un teléfono</b><label for="bq_t">Teléfono</label><input id="bq_t" inputmode="tel" maxlength="20"><label for="bq_n">Nombre (opcional)</label><input id="bq_n" maxlength="80"><label for="bq_m">Motivo</label><select id="bq_m">${BLQ_MOT.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')}</select><label for="bq_d">Nota para ti (privada)</label><input id="bq_d" maxlength="400"><label for="bq_l">Mensaje para la persona (opcional)</label><input id="bq_l" maxlength="300"><label for="bq_v">Duración</label><select id="bq_v"><option value="definitivo">Definitivo</option><option value="temporal">30 días</option><option value="t90">90 días</option></select><div class="actions"><button class="gold" id="bq_ok">Bloquear</button><button id="bq_x">Cancelar</button></div></div>`:'<button class="gold wide" id="bq_new" style="margin-top:10px">+ Bloquear un teléfono</button>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ $('#back').onclick=back;
+ const nv=v=>v==='t90'?{nivel:'temporal',dias:90}:v==='temporal'?{nivel:'temporal',dias:30}:{nivel:'definitivo'};
+ const run=async(b,path,body,msg)=>{b.disabled=true;try{await reqCall(path,body);await syncBloqueos();blqForm=false;toast(msg);render()}catch(e){b.disabled=false;toast(e.message||'No se pudo.')}};
+ app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{blqF=b.dataset.f;render()});
+ if($('#bq_new'))$('#bq_new').onclick=()=>{blqForm=true;render()};
+ if($('#bq_x'))$('#bq_x').onclick=()=>{blqForm=false;render()};
+ if($('#bq_ok'))$('#bq_ok').onclick=()=>run($('#bq_ok'),'/api/dueno/bloqueo',{accion:'crear',telefono:$('#bq_t').value,nombre:$('#bq_n').value,motivo:$('#bq_m').value,detalle:$('#bq_d').value,mensaje:$('#bq_l').value,...nv($('#bq_v').value)},'Teléfono bloqueado.');
+ app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const i=b.dataset.ok;run(b,'/api/dueno/bloqueo',{accion:'activar',id:i,mensaje:app.querySelector('[data-m="'+i+'"]').value,...nv(app.querySelector('[data-n="'+i+'"]').value)},'Bloqueo confirmado.')});
+ app.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>run(b,'/api/dueno/bloqueo',{accion:'rechazar',id:b.dataset.no},'Propuesta descartada.'));
+ app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='Toca otra vez para levantarlo';return}run(b,'/api/dueno/bloqueo',{accion:'levantar',id:b.dataset.lv},'Bloqueo levantado.')});
+ app.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>run(b,'/api/dueno/bloqueo/apelacion',{id:b.dataset.ap,aprobar:true,resp:app.querySelector('[data-r="'+b.dataset.ap+'"]').value},'Bloqueo levantado.'));
+ app.querySelectorAll('[data-ar]').forEach(b=>b.onclick=()=>run(b,'/api/dueno/bloqueo/apelacion',{id:b.dataset.ar,aprobar:false,resp:app.querySelector('[data-r="'+b.dataset.ar+'"]').value},'Apelación rechazada.'));
+ syncBloqueos();
+};
 V.chg=()=>{
  const tel=chgTel;
  app.innerHTML=`<h2>Cambios por revisar</h2><p class="muted">Tus clientes piden cambiar un dato que protege su cuenta. Tú decides.</p>
@@ -656,6 +692,10 @@ function novScan(){
  for(const x of db.clients)if(isNewC(x))want.push({id:'nuevoc:'+x.id,t:'nuevoc',titulo:'Cliente nuevo: '+callName(x),det:'Se registró '+(ORIG_TXT[x.origin]||'en la app')+(x.referredBy&&client(x.referredBy)?' (lo invitó '+callName(client(x.referredBy))+')':'')+'. Ya puede hacer pedidos.',go:['client',x.id]});
  for(const x of bdSol)want.push({id:'bdsol:'+x.id+':'+x.sol.nuevo,t:'bdsol',titulo:'Cambio de cumpleaños: '+x.nombre,det:'Pide pasar del '+bdText(x.actual)+' al '+bdText(x.sol.nuevo)+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.suc?' · '+x.suc:''),go:['chg']});
  for(const x of chgTel)want.push({id:'telsol:'+x.id+':'+x.sol.nuevo,t:'telsol',titulo:'Cambio de teléfono: '+x.nombre,det:'Pide pasar del '+x.telefono+' al '+x.sol.nuevo+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.sucursalNombre?' · '+x.sucursalNombre:''),go:['chg']});
+ for(const x of blqs){
+  if(x.estado==='propuesto')want.push({id:'blqp:'+x.id,t:'blq',titulo:'Propuesta de bloqueo: '+(x.nombre||x.telefono),det:x.propone+' · '+x.motivoTxt+' · «'+String(x.detalle||'').slice(0,80)+'»',go:['blq']});
+  if(x.estado==='activo'&&x.apelEstado==='pendiente')want.push({id:'blqa:'+x.id+':'+x.apelFecha,t:'blq',titulo:'Apelación de '+(x.nombre||x.telefono),det:'«'+String(x.apel||'').slice(0,100)+'»',go:['blq']});
+ }
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}

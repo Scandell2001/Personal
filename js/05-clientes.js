@@ -39,7 +39,7 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button>${(chgTel.length+bdSol.length)?`<button class="gold wide" id="chb" style="margin-top:10px">${chgTel.length+bdSol.length} cambio${chgTel.length+bdSol.length===1?'':'s'} por revisar</button>`:''}${regsD.length?`<button class="gold wide" id="rgb" style="margin-top:10px">${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso</button>`:''}<button class="wide" id="rfb" style="margin-top:10px">🤝 Clientes con referidos${refsD.length?' ('+refsD.length+')':''}</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdMonthN()?' ('+bdMonthN()+' este mes)':''}</button>
+ app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="blqb" style="margin-top:10px">🚫 Lista negra${blqPend().length?` (${blqPend().length} por revisar)`:''}</button>${(chgTel.length+bdSol.length)?`<button class="gold wide" id="chb" style="margin-top:10px">${chgTel.length+bdSol.length} cambio${chgTel.length+bdSol.length===1?'':'s'} por revisar</button>`:''}${regsD.length?`<button class="gold wide" id="rgb" style="margin-top:10px">${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso</button>`:''}<button class="wide" id="rfb" style="margin-top:10px">🤝 Clientes con referidos${refsD.length?' ('+refsD.length+')':''}</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdMonthN()?' ('+bdMonthN()+' este mes)':''}</button>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -54,6 +54,7 @@ V.clients=()=>{
  found();
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{clientOpen=clientOpen===b.dataset.a?'':b.dataset.a;render()});
  $('#new').onclick=()=>{backTo=['clients'];go('client')};
+ $('#blqb').onclick=()=>{backTo=['clients'];blqF=blqPend().length?'rev':'act';go('blq')};
  if($('#rgb'))$('#rgb').onclick=()=>{backTo=['clients'];go('regs')};
  $('#rfb').onclick=()=>{backTo=['clients'];go('refs')};
  $('#bdb').onclick=()=>{backTo=['clients'];go('bday')};
