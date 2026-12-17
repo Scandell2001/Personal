@@ -521,6 +521,7 @@ function drawInvoice(inv,logo,S=1){
     head(['ENVÍO','PESO','POR LB','IMPORTE'],top);y+=48;
     text(shipLabel(inv),L,y,30,700);text(num(inv.weight)+' lb',690,y,28,400,'#16151a','right');text((cents(inv.priceLb)/100).toFixed(2),850,y,28,400,'#16151a','right');text((t.sub/100).toFixed(2),R,y,28,700,'#16151a','right');
     y+=26;
+    if(wBreak(inv).length){block('Peso por artículo: '+wBreak(inv).map(x=>`${x.n}: ${x.w}`).join(' · '),L,R-L,25,'#66646b');y+=6}
     const o=orderOf(inv);
     if(o){
      rule();y+=8;

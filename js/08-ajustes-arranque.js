@@ -43,6 +43,10 @@ V.settings=()=>{
  <div class="row">${rateBox('express','Aéreo Express: cobras')}${rateBox('vipExpress','VIP Express')}</div>
  <div class="row">${rateBox('air','Aéreo Carga: cobras')}${rateBox('vipAir','VIP Carga')}</div>
  <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('vipSea','VIP Marítimo')}</div>
+ <p class="muted" style="margin:10px 0 0">Tarifas VIP Pro (vacío = la VIP). Se usan con los clientes marcados como VIP Pro.</p>
+ <div class="row">${rateBox('vipProExpress','VIP Pro Express')}${rateBox('vipProAir','VIP Pro Carga')}</div>
+ <div class="row">${rateBox('vipProSea','VIP Pro Marítimo')}<div></div></div>
+ <label for="r_socioPerks">Ventajas de los Socios (una por línea)</label><textarea id="r_socioPerks" data-r="socioPerks" rows="5">${esc(s.socioPerks)}</textarea>
  <label for="r_vipPerks">Ventajas VIP que verá el cliente (una por línea)</label><textarea id="r_vipPerks" data-r="vipPerks" rows="4">${esc(s.vipPerks)}</textarea>
  ${rateBox('deliveryCup','Tarifa habitual de Delivery (CUP)')}
  </details>

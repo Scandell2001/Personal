@@ -165,7 +165,7 @@ function asText(inv){
  const t=calc(inv),c=cli(inv),o=orderOf(inv);
  const lines=[`*${db.s.name}*`,`Factura de ${kindName(inv)} ${inv.number}, ${fdate(inv.date)}`,'',`*Nombre:* ${c.name}`];
  if(isShip(inv)){
-  lines.push(`*Envío:* ${shipLabel(inv)}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`);
+  lines.push(`*Envío:* ${shipLabel(inv)}`,`*Peso:* ${num(inv.weight)} lb x ${usd(cents(inv.priceLb))} = ${usd(t.sub)}`,...wBreak(inv).map(x=>`   • ${x.n}: ${x.w}`));
   const n=o?days(o.date,o.order&&o.order.arrived):null;
   if(n!==null&&n>=0)lines.push(`*Demora:* ${dayText(n)}`);
  }else lines.push('*Artículos:*',...byStoreOrder(inv.items).map(i=>`• ${num(i.qty)} x ${i.desc}${storeLbl(i)?' ('+storeLbl(i)+')':''}: ${usd(Math.round(num(i.qty)*cents(i.price)))}`),'',`*Subtotal:* ${usd(t.sub)}`,`*Taxes:* ${usd(t.tax)}`);

@@ -11,15 +11,15 @@ const SHIP={air:'Aéreo Estándar',sea:'Marítimo',express:'Aéreo Express'};
 /* servicios de envío: Express y Carga (aéreos) y Marítimo. "air" es Carga; en las facturas antiguas se llamaba Aéreo Estándar */
 const SVC=['express','air','sea'];
 const SVC_NAME={express:'Aéreo Express',air:'Aéreo Carga',sea:'Marítimo'};
-const VIPK={express:'vipExpress',air:'vipAir',sea:'vipSea'};
+const VIPK={express:'vipExpress',air:'vipAir',sea:'vipSea'},VIPK2={express:'vipProExpress',air:'vipProAir',sea:'vipProSea'};
 const shipLabel=i=>i.svcName||SHIP[i.method]||'Envío';
 const GIFTS=['Recarga móvil','Artículo personalizado','Dulces','Otro regalo','Otro gasto'];
 const STORES=['Amazon','Shein','Temu'];
 const LOGO_DEF='logo.webp';
 const myLogo=()=>(db&&db.s&&db.s.logo)||LOGO_DEF;
 const STORE_DEF={feeAmazon:'6.99',feeShein:'2.99',feeTemu:'2.99',minAmazon:'',minShein:'29',minTemu:'20'};
-const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:''};
-const DEF={groupLink:'https://chat.whatsapp.com/JA842CWFUVRDkPWBQlSh8e',name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10%.',...RATES,...STORE_DEF};
+const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:'',vipProExpress:'',vipProAir:'',vipProSea:''};
+const DEF={socioPerks:'Un bono por cada compra pagada de tus amigos.\nDelivery gratis en Cuba (la tienda te dice cuántas veces).\nTarifa por libra preferencial.\nAtención directa y prioridad máxima, con sesión con el CEO incluida.\nEres de los primeros en enterarte de ofertas y servicios nuevos, y tu voto cuenta más en las encuestas.\nInsignia «★ Socio», tu nombre en el muro de socios si quieres y un regalo de la tienda cada año.\nTu enlace de invitación con un premio mejor para quien invites.',groupLink:'https://chat.whatsapp.com/JA842CWFUVRDkPWBQlSh8e',name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10%.',...RATES,...STORE_DEF};
 const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],shipments:[],moves:[],credits:[],fund:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
 function upgrade(){
@@ -84,6 +84,8 @@ function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeou
 /* 0.50 USD por unidad hasta 5 USD; 10% por encima */
 const autoTax=items=>items.reduce((a,i)=>{const p=cents(i.price);return a+(p?Math.round(num(i.qty)*Math.max(50,Math.round(p*.1))):0)},0);
 const isShip=i=>i.kind==='envio';
+/* peso por artículo (si el cliente lo pidió): [{n:'2 x Zapatos',w:'3.5 lb'}] */
+const wBreak=i=>isShip(i)&&i.perItem&&Array.isArray(i.itemW)?i.itemW.filter(x=>num(x.w)).map(x=>({n:`${num(x.q)} x ${x.d}`,w:num(x.w)+' lb'})):[];
 /* el Delivery se fija en CUP; las facturas antiguas lo tienen en USD */
 const cupNum=v=>num(String(v??'').replace(/[.,\s](?=\d{3}(\D|$))/g,''));
 const toUsd=(v,rate)=>num(rate)?Math.round(cupNum(v)/num(rate)*100):0;
@@ -321,7 +323,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-17.1';
+const SERVER_NEED='2026-12-17.3';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}

@@ -39,9 +39,9 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- const nRev=regsD.length+chgTel.length+bdSol.length+blqPend().length;
+ const nRev=regsD.length+chgTel.length+bdSol.length+blqPendN();
  const tile=(id,ico,t,n)=>`<button id="${id}" style="padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px">${ico}</span><span style="font-size:12px">${t}</span>${n?`<b style="font-size:12px">${n}</b>`:''}</button>`;
- app.innerHTML=`<button class="${nRev?'':'gold '}wide" id="new">+ Nuevo cliente</button>${nRev?`<button class="gold wide" id="revb" style="margin-top:10px">${nRev} por revisar</button>`:''}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${tile('rfb','🤝','Referidos',refsD.length||'')}${tile('bdb','🎂','Cumpleaños',bdMonthN()||'')}${tile('blqb','🚫','Lista negra',blqPend().length||'')}</div>
+ app.innerHTML=`<button class="${nRev?'':'gold '}wide" id="new">+ Nuevo cliente</button>${nRev?`<button class="gold wide" id="revb" style="margin-top:10px">${nRev} por revisar</button>`:''}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${tile('rfb','🤝','Referidos',refsD.length||'')}${tile('bdb','🎂','Cumpleaños',bdMonthN()||'')}${tile('blqb','🚫','Lista negra',blqPendN()||'')}</div>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -57,7 +57,7 @@ V.clients=()=>{
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{clientOpen=clientOpen===b.dataset.a?'':b.dataset.a;render()});
  $('#new').onclick=()=>{backTo=['clients'];go('client')};
  if($('#revb'))$('#revb').onclick=()=>{backTo=['clients'];go('rev')};
- $('#blqb').onclick=()=>{backTo=['clients'];blqF=blqPend().length?'rev':'act';go('blq')};
+ $('#blqb').onclick=()=>{backTo=['clients'];blqF=blqPendN()?'rev':'act';go('blq')};
  if($('#rgb'))$('#rgb').onclick=()=>{backTo=['clients'];go('regs')};
  $('#rfb').onclick=()=>{backTo=['clients'];go('refs')};
  $('#bdb').onclick=()=>{backTo=['clients'];go('bday')};
@@ -128,7 +128,7 @@ const storeLbl=i=>i.store==='Otra'&&i.storeName?i.storeName:(i.store||'');
 const byStoreOrder=items=>[...new Set(items.map(storeLbl))].flatMap(g=>items.filter(i=>storeLbl(i)===g));
 function portalInvoice(i){
  const t=calc(i),rate=num(i.rate),ship=isShip(i);
- const lines=ship?[{texto:shipLabel(i),detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,importe:usd(t.sub)}]
+ const lines=ship?[{texto:shipLabel(i),detalle:`${num(i.weight)} lb x ${usd(cents(i.priceLb))}`,...(wBreak(i).length?{desglose:wBreak(i)}:{}),importe:usd(t.sub)}]
   :byStoreOrder(i.items).map(x=>({texto:`${num(x.qty)} x ${x.desc}`,detalle:storeLbl(x),importe:usd(Math.round(num(x.qty)*cents(x.price)))}));
  const rows=[['Subtotal',usd(t.sub)]];
  if(t.disc)rows.push(['Descuento','-'+usd(t.disc)]);
@@ -176,10 +176,10 @@ function portalData(c){
  const owing=mine.filter(i=>!i.cancelled&&calc(i).due);
  const vs=c.vip?vipStats(c):null;
  return {nombre:firstName(callName(c))||callName(c),compras:purchases(c.id).n,fondo:portalFund(c.id),
-  vip:vs?{desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
+  vip:vs?{nivel:c.socio?'Socio':c.vipPro?'Pro':'VIP',...(c.socio?{socio:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
   mensajes:(c.appMsgs||[]).slice(-10),
-  ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),vipInvita:refActives(c)>=REFP.vipAt&&!c.vip,hijos:refKids(c).length,amigos:refKids(c).map(k=>({n:firstName(callName(k)),c:paidInvs(k).length,a:refActive(k)})),vipVentajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)},
+  ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),compras:vipBuys(c),vipInvita:vipElig(c)!==''&&!c.vip,proInvita:['pro','socio'].includes(vipElig(c))&&!c.vipPro,socioInvita:vipElig(c)==='socio'&&!c.socio,hijos:refKids(c).length,amigos:refKids(c).map(k=>({n:firstName(callName(k)),c:paidInvs(k).length,a:refActive(k)})),socioVentajas:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean),vipVentajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)},
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
@@ -362,7 +362,7 @@ V.client=id=>{
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
  <label>Cumpleaños (opcional)</label>${bdPicker(c.birthday)}
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
- <div id="vipbox"><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
+ <div id="vipbox"><label><input type="checkbox" id="vsoc" ${c.socio?'checked':''}>Socio (honorario: 15 compras y 15 amigos activos)</label><label><input type="checkbox" id="vpro" ${c.vipPro?'checked':''}>Nivel VIP Pro (tarifa Pro de Ajustes)</label><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
 `,!id)}
  <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
  ${p?dt('sec-fondo','Fondo',fundBox(id)):''}
@@ -390,7 +390,7 @@ V.client=id=>{
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
   const bd=bdRead();if(bd===null)return toast('Revisa el cumpleaños: elige día y mes, y el año con 4 números.');
-  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
+  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipPro:$('#vip').checked&&($('#vpro').checked||$('#vsoc').checked),socio:$('#vip').checked&&$('#vsoc').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
@@ -642,6 +642,7 @@ V.rev=()=>{
   if(x.estado==='propuesto')it.push({g:'blq',ico:'🚫',t:'Propuesta de bloqueo: '+(x.nombre||x.telefono),d:x.propone+' · '+x.motivoTxt,go:'blq'});
   if(x.estado==='activo'&&x.apelEstado==='pendiente')it.push({g:'blq',ico:'✉️',t:'Apelación de '+(x.nombre||x.telefono),d:String(x.apel||'').slice(0,80),go:'blq'});
  }
+ for(const x of blqCo)it.push({g:'blq',ico:'🚫',t:'Mismo nombre que un bloqueado: '+x.nombre,d:x.telefono+' · sugerencia: bloquear también',go:'blq'});
  const F=[['todo','Todo',it.length],['acc','Accesos',it.filter(x=>x.g==='acc').length],['cam','Cambios',it.filter(x=>x.g==='cam').length],['blq','Bloqueos',it.filter(x=>x.g==='blq').length]];
  const l=revF==='todo'?it:it.filter(x=>x.g===revF);
  app.innerHTML=`<h2>Por revisar</h2><p class="muted">Todo lo que espera tu decisión. Toca una fila para resolverla.</p>
@@ -683,7 +684,7 @@ V.refs=()=>{
 };
 
 /* ===== premios de referidos (solo clientes atendidos directamente) ===== */
-const REFP={bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30};
+const REFP={bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30,vipBuys:5,proAt:10,proBuys:10,socioAt:15,socioBuys:15};
 const liveInv=c=>db.invoices.filter(i=>i.clientId===c.id&&!i.cancelled);
 const paidInvs=c=>liveInv(c).filter(i=>{const t=calc(i);return t.total>0&&t.due===0&&(i.payments||[]).length});
 const lastPaidDate=c=>paidInvs(c).reduce((m,i)=>(i.payments||[]).reduce((a,p)=>p.date>a?p.date:a,m),'');
@@ -693,6 +694,9 @@ const refActives=x=>refKids(x).filter(refActive).length;
 const refEarned=x=>refKids(x).filter(c=>paidInvs(c).length).length;
 const refUsed=x=>db.invoices.filter(i=>i.clientId===x.id&&!i.cancelled&&i.refDisc&&i.refDisc.tipo==='bono').length;
 const refBonos=x=>Math.max(0,Math.min(REFP.maxBonos,refEarned(x)-refUsed(x)));
+/* VIP: 5 compras pagadas (de cualquier monto) y 5 amigos activos; VIP Pro: 10 y 10 */
+const vipBuys=x=>paidInvs(x).filter(i=>!isShip(i)).length;
+const vipElig=x=>{const b=vipBuys(x),a=refActives(x);return b>=REFP.socioBuys&&a>=REFP.socioAt?'socio':b>=REFP.proBuys&&a>=REFP.proAt?'pro':b>=REFP.vipBuys&&a>=REFP.vipAt?'vip':''};
 const refTier=x=>{const n=refActives(x);return n>=REFP.n2?REFP.p2:n>=REFP.n1?REFP.p1:0};
 const firstOrder=(c,exId)=>!db.invoices.some(i=>i.clientId===c.id&&!i.cancelled&&i.kind!=='envio'&&i.id!==exId);
 const usedWelcomeB=c=>db.invoices.some(i=>i.clientId===c.id&&!i.cancelled&&i.refDisc&&i.refDisc.tipo==='bienvenidaB');

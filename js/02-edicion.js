@@ -15,13 +15,15 @@ V.shipedit=({orderId,id})=>{
  const order=db.invoices.find(i=>i.id===(old?old.orderId:orderId));
  if(!order&&!old)return swap('home');
  const c=order?(db.clients.find(x=>x.id===order.clientId)||cli(order)):cli(old);
- const price=m=>c.vip?(has(c[m+'Price'])?c[m+'Price']:has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]):db.s[m];
+ const price=m=>c.vip?(has(c[m+'Price'])?c[m+'Price']:(c.vipPro&&has(db.s[VIPK2[m]]))?db.s[VIPK2[m]]:has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]):db.s[m];
  const oo=(order&&order.order)||{};
  const svc0=SVC.includes(oo.service)?oo.service:'air',ag0=(agById(oo.agencyId)||agDefault()||{}).id||'';
  const key='ship:'+(id||orderId);
  if(!draft||draft._for!==key){
   draft=old?JSON.parse(JSON.stringify(old)):{kind:'envio',orderId,clientId:order.clientId,date:today(),dueDate:'',method:svc0,svcName:SVC_NAME[svc0],agencyId:ag0,weight:'',priceLb:price(svc0),costLb:agCostFor(ag0,svc0),delivery:false,deliveryFeeCup:db.s.deliveryCup,deliveryCostCup:'',discount:'',rate:db.s.rate,note:'',showAccounts:true,items:[],payments:[]};
   draft._for=key;edStep=1;
+  if(!old){draft.perItem=!!oo.pesoDet;}
+  if(!Array.isArray(draft.itemW))draft.itemW=((order&&order.items)||[]).map(x=>({d:String(x.desc||'').slice(0,120),q:String(num(x.qty)||1),w:''}));
   if(!old)draft.payMethods=((order&&order.payMethods)||[]).slice();
   /* convierte a CUP el Delivery de facturas antiguas */
   for(const k of ['deliveryFee','deliveryCost'])if(draft[k+'Cup']===undefined){draft[k+'Cup']=num(draft[k])?String(Math.round(num(draft[k])*num(draft.rate))):'';delete draft[k]}
@@ -32,13 +34,16 @@ V.shipedit=({orderId,id})=>{
  app.innerHTML=`<h2>${old?'Editar '+esc(old.number):'Factura de Envío'}</h2>
  ${stepHead(['Paquete','Cargos','Pago'])}
  <section class="stp" data-s="1">
- <p>${esc(c.name)}${c.vip?' (VIP)':''}${order?`, pedido ${esc(order.number)} del ${fdate(order.date)}`:''}</p>
+ <p>${esc(c.name)}${c.vip?(c.socio?' (Socio)':c.vipPro?' (VIP Pro)':' (VIP)'):''}${order?`, pedido ${esc(order.number)} del ${fdate(order.date)}`:''}</p>
  ${c&&c.nick?`<label><input type="checkbox" id="un" ${(d.useNick??c.useNick)?'checked':''}>Usar su apodo (${esc(c.nick)}) en la factura</label>`:''}
  <div class="row">${f('date','Fecha','date')}${f('arrived','Recibido el','date')}</div>
  <p class="note" id="delay"></p>
  <div class="row"><div><label for="mt">Servicio</label><select id="mt">${SVC.map(k=>`<option value="${k}" ${k===d.method?'selected':''}>${SVC_NAME[k]}</option>`).join('')}</select></div><div><label for="mag">Agencia</label><select id="mag">${agList().filter(a=>!a.off||a.id===d.agencyId).map(a=>`<option value="${esc(a.id)}" ${a.id===d.agencyId?'selected':''}>${esc(a.name)}</option>`).join('')||'<option value="">Sin agencias</option>'}</select></div></div>
  <p class="note" id="agnote" hidden></p>
- ${f('weight','Peso del paquete (lb)')}
+ ${oo.pesoDet&&!old?'<p class="note">El cliente pidió el peso detallado de cada artículo.</p>':''}
+ ${(d.itemW||[]).length?`<label><input type="checkbox" id="pi" ${d.perItem?'checked':''}>Detallar el peso de cada artículo en la factura</label>`:''}
+ <div id="pibox" ${d.perItem?'':'hidden'}>${(d.itemW||[]).map((x,i)=>`<div><label for="iw${i}">${esc(x.q)} x ${esc(x.d)} (lb)</label><input id="iw${i}" data-iw="${i}" type="text" inputmode="decimal" value="${esc(x.w)}"></div>`).join('')}<p class="muted" id="wsum">Total: ${d.perItem?esc(d.weight||'0'):''} lb</p></div>
+ <div id="wtbox" ${d.perItem?'hidden':''}>${f('weight','Peso total del paquete (lb)')}</div>
  <div class="row">${f('priceLb','Cobras por lb (USD)')}${f('costLb','Agencia cobra por lb')}</div>
  </section><section class="stp" data-s="2">
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
@@ -66,6 +71,9 @@ V.shipedit=({orderId,id})=>{
  };
  sum();
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ const wsync=()=>{if(!d.perItem)return;const t=Math.round((d.itemW||[]).reduce((a,x)=>a+Math.round(num(x.w)*100),0))/100;d.weight=t?String(t):'';if($('#wsum'))$('#wsum').textContent='Total: '+(t||0)+' lb';sum()};
+ app.querySelectorAll('[data-iw]').forEach(e=>e.oninput=()=>{d.itemW[+e.dataset.iw].w=e.value;wsync()});
+ if($('#pi'))$('#pi').onchange=e=>{d.perItem=e.target.checked;$('#pibox').hidden=!d.perItem;$('#wtbox').hidden=d.perItem;if(d.perItem)wsync();else sum()};
  const rdWire=()=>app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{refApply(d,'envio',b.dataset.rd,old&&old.id);if($('#discount'))$('#discount').value=d.discount||'';if($('#dv'))$('#dv').checked=!!d.delivery;if($('#deliveryFeeCup'))$('#deliveryFeeCup').value=d.deliveryFeeCup||'';$('#rdbox').innerHTML=refBoxHtml(d,'envio',old&&old.id);rdWire();sum()});rdWire();
  $('#mt').onchange=e=>{d.method=e.target.value;d.svcName=SVC_NAME[d.method];d.priceLb=price(d.method);d.costLb=agCostFor(d.agencyId,d.method);render()};
  if($('#mag'))$('#mag').onchange=e=>{d.agencyId=e.target.value;d.costLb=agCostFor(d.agencyId,d.method);render()};
@@ -77,13 +85,14 @@ V.shipedit=({orderId,id})=>{
  stepsRun(3,null,()=>{draft=null;back()});
  $('#ok').onclick=()=>{
   refClean(d);
+  if(d.perItem&&(d.itemW||[]).length){const bad=d.itemW.findIndex(x=>!num(x.w)||!/^\d*([.,]\d{0,2})?$/.test(String(x.w).trim()));if(bad>=0)return toast('Escribe el peso de cada artículo (máx. 2 decimales): falta «'+d.itemW[bad].d.slice(0,30)+'».');wsync()}
   if(!num(d.weight))return toast('Escribe el peso del paquete.');
   if(!/^\d*([.,]\d{0,2})?$/.test(String(d.weight).trim()))return toast('El peso admite hasta dos decimales, por ejemplo 3.25.');
   if(!num(d.priceLb)||!num(d.costLb))return toast('Faltan las tarifas por libra.');
   if(d.delivery&&!cupNum(d.deliveryFeeCup))return toast('Escribe la tarifa del Delivery.');
   if(!num(d.rate))return toast('Escribe la tasa de cambio de hoy.');
   if(old&&calc(d).total<calc(d).paid)return toast('El total no puede ser menor que lo ya pagado.');
-  const inv={...d};delete inv._for;delete inv.arrived;
+  const inv={...d};delete inv._for;delete inv.arrived;if(!inv.perItem)delete inv.itemW;
   if(!old&&inv.review===undefined&&cc&&(cc.portal||cc.branch))inv.review=true;
   if(inv.review&&!(cc&&(cc.portal||cc.branch)))inv.review=false;
   inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};
@@ -459,6 +468,7 @@ V.request=id=>{
  ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
  ${(r.metodos||[]).length?`<h3>Cómo piensa pagar</h3><p>${r.metodos.map(esc).join(', ')}</p>`:''}
  ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
+ ${r.pesoDet?'<p class="note">⚖️ Pidió el peso detallado de cada artículo en la factura de envío.</p>':''}
  <div class="actions"><button class="gold" id="rap">Aprobar</button><button id="rno">Rechazar</button></div>
  <div id="rjb"></div>`;
  app.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>im.classList.toggle('big'));
@@ -473,7 +483,7 @@ V.request=id=>{
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
    items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
-   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:''},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
+   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:'',...(r.pesoDet?{pesoDet:true}:{})},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
   go('edit');
  };
 };
@@ -569,10 +579,11 @@ const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de 
 const bdMonthN=()=>{const n=new Date();return bdList(31).filter(x=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+x.b.days);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
 const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
-let bdAt=0,bdSol=[],chgTel=[],blqs=[],blqForm=false;
+let bdAt=0,bdSol=[],chgTel=[],blqs=[],blqCo=[],blqForm=false;
 const blqPend=()=>blqs.filter(x=>x.estado==='propuesto'||(x.estado==='activo'&&x.apelEstado==='pendiente'));
+const blqPendN=()=>blqPend().length+blqCo.length;
 async function syncBloqueos(){
- try{const d=await reqCall('/api/dueno/bloqueos',{});const a=JSON.stringify(d.bloqueos);if(a===JSON.stringify(blqs))return;blqs=d.bloqueos;try{novScan()}catch(e){}if(['blq','clients','menu'].includes(view[0]))render()}catch(e){}
+ try{const d=await reqCall('/api/dueno/bloqueos',{});const a=JSON.stringify([d.bloqueos,d.coincidencias]);if(a===JSON.stringify([blqs,blqCo]))return;blqs=d.bloqueos;blqCo=d.coincidencias||[];try{novScan()}catch(e){}if(['blq','clients','menu'].includes(view[0]))render()}catch(e){}
 }
 async function syncCambios(){
  try{
@@ -603,13 +614,14 @@ async function syncCumples(force){
   if(ch||chs){if(chs)try{novScan()}catch(e){}if(view[0]==='bday'||view[0]==='menu')render()}
  }catch(e){}
 }
-const BLQ_MOT=[['impago','Pagos pendientes'],['conducta','Trato inadecuado'],['datos','Datos falsos'],['otro','Otro motivo']];
+const BLQ_MOT=[['impago','Pagos pendientes'],['conducta','Trato inadecuado'],['datos','Datos falsos'],['otrasuc','Marcado en otra sucursal'],['otro','Otro motivo']];
 const blqFin=x=>x.nivel==='temporal'&&x.hasta?'hasta el '+new Date(x.hasta).toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'}):'definitivo';
 const blqFecha=iso=>{const d=new Date(iso);return isNaN(d)?'':d.toLocaleDateString('es',{day:'numeric',month:'short',year:'numeric'})};
 let blqF='rev';
 V.blq=()=>{
  const rev=blqs.filter(x=>x.estado==='propuesto'||(x.estado==='activo'&&x.apelEstado==='pendiente')),act=blqs.filter(x=>x.estado==='activo'&&!x.vencido),his=blqs.filter(x=>x.estado==='levantado'||x.estado==='rechazado'||(x.estado==='activo'&&x.vencido));
  const lista=blqF==='rev'?rev:blqF==='act'?act:his;
+ const coH=blqF==='rev'&&blqCo.length?`<h3>Mismo nombre que un bloqueado</h3><p class="muted">Estas personas tienen el nombre completo de alguien bloqueado, pero otro teléfono. Puede ser la misma persona o no: tú decides.</p>${blqCo.map((x,i)=>`<div class="line"><b>${esc(x.nombre)}</b> <small>· ${esc(x.telefono)} · ${esc(x.origen)}</small><small style="display:block">${x.mismoCumple?'🎂 También coincide el cumpleaños. ':''}Bloqueado antes por: ${esc(x.motivoTxt)} (${esc(x.bloqueadoTel)})</small><div class="actions"><button class="gold" data-cb="${i}">Bloquear también este número</button><button data-cn="${i}">No es la misma persona</button></div></div>`).join('')}`:'';
  const row=x=>`<div class="line" data-b="${esc(x.id)}"><b>${esc(x.nombre||'Sin nombre')}</b> <small>· ${esc(x.telefono)}</small>
   <small style="display:block">${esc(x.motivoTxt)} · ${x.estado==='propuesto'?'Propuesta de '+esc(x.propone)+' · '+blqFecha(x.fecha):x.estado==='activo'?esc(blqFin(x))+' · desde '+blqFecha(x.fecha):x.estado==='levantado'?'Levantado '+blqFecha(x.fechaFin):x.estado==='rechazado'?'Propuesta no aprobada':'Terminó la pausa'}</small>
   ${x.detalle?`<small style="display:block">«${esc(x.detalle)}»</small>`:''}
@@ -618,7 +630,7 @@ V.blq=()=>{
   ${x.estado==='activo'&&x.apelEstado!=='pendiente'?`<div class="actions"><button data-lv="${esc(x.id)}">Levantar bloqueo</button></div>`:''}</div>`;
  app.innerHTML=`<h2>Lista negra</h2><p class="muted">Personas a las que no se les atiende. Se bloquea por teléfono: no pueden registrarse en ninguna sucursal ni pedir. Siguen viendo y pagando lo que deben.</p>
  <div class="seg"><button data-f="rev" class="${blqF==='rev'?'on':''}">Por revisar${rev.length?' ('+rev.length+')':''}</button><button data-f="act" class="${blqF==='act'?'on':''}">Activos (${act.length})</button><button data-f="his" class="${blqF==='his'?'on':''}">Historial</button></div>
- ${lista.map(row).join('')||'<p class="empty">'+(blqF==='rev'?'No hay nada por revisar.':blqF==='act'?'No hay nadie bloqueado.':'Aún no hay historial.')+'</p>'}
+ ${coH}${lista.map(row).join('')||(coH&&blqF==='rev'?'':'<p class="empty">'+(blqF==='rev'?'No hay nada por revisar.':blqF==='act'?'No hay nadie bloqueado.':'Aún no hay historial.')+'</p>')}
  ${blqForm?`<div class="line"><b>Bloquear un teléfono</b><label for="bq_t">Teléfono</label><input id="bq_t" inputmode="tel" maxlength="20"><label for="bq_n">Nombre (opcional)</label><input id="bq_n" maxlength="80"><label for="bq_m">Motivo</label><select id="bq_m">${BLQ_MOT.map(m=>`<option value="${m[0]}">${m[1]}</option>`).join('')}</select><label for="bq_d">Nota para ti (privada)</label><input id="bq_d" maxlength="400"><label for="bq_l">Mensaje para la persona (opcional)</label><input id="bq_l" maxlength="300"><label for="bq_v">Duración</label><select id="bq_v"><option value="definitivo">Definitivo</option><option value="temporal">30 días</option><option value="t90">90 días</option></select><div class="actions"><button class="gold" id="bq_ok">Bloquear</button><button id="bq_x">Cancelar</button></div></div>`:'<button class="gold wide" id="bq_new" style="margin-top:10px">+ Bloquear un teléfono</button>'}
  <div class="actions"><button id="back">Volver</button></div>`;
  $('#back').onclick=back;
@@ -628,6 +640,8 @@ V.blq=()=>{
  if($('#bq_new'))$('#bq_new').onclick=()=>{blqForm=true;render()};
  if($('#bq_x'))$('#bq_x').onclick=()=>{blqForm=false;render()};
  if($('#bq_ok'))$('#bq_ok').onclick=()=>run($('#bq_ok'),'/api/dueno/bloqueo',{accion:'crear',telefono:$('#bq_t').value,nombre:$('#bq_n').value,motivo:$('#bq_m').value,detalle:$('#bq_d').value,mensaje:$('#bq_l').value,...nv($('#bq_v').value)},'Teléfono bloqueado.');
+ app.querySelectorAll('[data-cb]').forEach(b=>b.onclick=()=>{const x=blqCo[+b.dataset.cb],o=blqs.find(k=>k.id===x.bloqueo)||{};run(b,'/api/dueno/bloqueo',{accion:'crear',telefono:x.telefono,nombre:x.nombre,motivo:x.motivo,detalle:'Mismo nombre que '+(o.nombre||x.bloqueadoTel)+' (bloqueado antes).',mensaje:o.mensaje||'',nivel:o.nivel==='temporal'?'temporal':'definitivo',dias:30},'Número bloqueado.')});
+ app.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{const x=blqCo[+b.dataset.cn];run(b,'/api/dueno/bloqueo',{accion:'descartar',id:x.bloqueo,telefono:x.telefono},'Listo, no se vuelve a sugerir.')});
  app.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const i=b.dataset.ok;run(b,'/api/dueno/bloqueo',{accion:'activar',id:i,mensaje:app.querySelector('[data-m="'+i+'"]').value,...nv(app.querySelector('[data-n="'+i+'"]').value)},'Bloqueo confirmado.')});
  app.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>run(b,'/api/dueno/bloqueo',{accion:'rechazar',id:b.dataset.no},'Propuesta descartada.'));
  app.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{if(!b.dataset.s){b.dataset.s=1;b.textContent='Toca otra vez para levantarlo';return}run(b,'/api/dueno/bloqueo',{accion:'levantar',id:b.dataset.lv},'Bloqueo levantado.')});
@@ -688,10 +702,11 @@ function novScan(){
  for(const x of pagosAv){if(x.visto||x.estado!=='pendiente')continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv||iv.cancelled)continue;want.push({id:'pay:'+x.id,t:'pay',titulo:cli(iv).name+' avisó de su pago',det:'Factura '+iv.number+(x.metodo?' · '+x.metodo:'')+' · verifica y confirma',go:['inv',iv.id]})}
  for(const x of aclars){if(aclIsSeen(x.id))continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv)continue;want.push({id:'acl:'+x.id,t:'acl',titulo:cli(iv).name+' respondió tu aclaración',det:'Factura '+iv.number+' · «'+String(x.texto).slice(0,80)+'»',go:['inv',iv.id]})}
  if(regsD.length)want.push({id:'reg:'+regsD.map(x=>x.id).sort().join(',').slice(0,80),t:'reg',titulo:`${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso`,det:regsD.slice(0,3).map(x=>x.nombre.split(' ')[0]).join(', ')+' · apruébalas con un toque',go:['regs']});
- for(const x of db.clients){if(!x.vip&&refActives(x)>=REFP.vipAt)want.push({id:'vipref:'+x.id,t:'vipref',titulo:callName(x)+' tiene '+refActives(x)+' referidos activos',det:'Invítalo al programa VIP: ya le sale la invitación en su app.',go:['client',x.id]})}
+ for(const x of db.clients){const e=vipElig(x),NV={vip:'VIP',pro:'VIP Pro',socio:'Socio'};if(!x.vip&&e)want.push({id:'vipref:'+x.id+':'+e,t:'vipref',titulo:callName(x)+' cumple los requisitos de '+NV[e],det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Ya le sale la invitación en su app.',go:['client',x.id]});else if(x.vip&&!x.vipPro&&(e==='pro'||e==='socio'))want.push({id:'vippro:'+x.id,t:'vipref',titulo:callName(x)+' cumple los requisitos de '+NV[e],det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Actívale el nivel en su ficha.',go:['client',x.id]});else if(x.vip&&!x.socio&&e==='socio')want.push({id:'vipsoc:'+x.id,t:'vipref',titulo:callName(x)+' cumple los requisitos de Socio',det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Puedes nombrarlo Socio en su ficha.',go:['client',x.id]})}
  for(const x of db.clients)if(isNewC(x))want.push({id:'nuevoc:'+x.id,t:'nuevoc',titulo:'Cliente nuevo: '+callName(x),det:'Se registró '+(ORIG_TXT[x.origin]||'en la app')+(x.referredBy&&client(x.referredBy)?' (lo invitó '+callName(client(x.referredBy))+')':'')+'. Ya puede hacer pedidos.',go:['client',x.id]});
  for(const x of bdSol)want.push({id:'bdsol:'+x.id+':'+x.sol.nuevo,t:'bdsol',titulo:'Cambio de cumpleaños: '+x.nombre,det:'Pide pasar del '+bdText(x.actual)+' al '+bdText(x.sol.nuevo)+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.suc?' · '+x.suc:''),go:['chg']});
  for(const x of chgTel)want.push({id:'telsol:'+x.id+':'+x.sol.nuevo,t:'telsol',titulo:'Cambio de teléfono: '+x.nombre,det:'Pide pasar del '+x.telefono+' al '+x.sol.nuevo+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.sucursalNombre?' · '+x.sucursalNombre:''),go:['chg']});
+ for(const x of blqCo)want.push({id:'blqn:'+x.bloqueo+':'+x.telefono,t:'blq',titulo:'Mismo nombre que una persona bloqueada: '+x.nombre,det:x.origen+' con el teléfono '+x.telefono+'. Sugerencia: bloquear también este número.',go:['blq']});
  for(const x of blqs){
   if(x.estado==='propuesto')want.push({id:'blqp:'+x.id,t:'blq',titulo:'Propuesta de bloqueo: '+(x.nombre||x.telefono),det:x.propone+' · '+x.motivoTxt+' · «'+String(x.detalle||'').slice(0,80)+'»',go:['blq']});
   if(x.estado==='activo'&&x.apelEstado==='pendiente')want.push({id:'blqa:'+x.id+':'+x.apelFecha,t:'blq',titulo:'Apelación de '+(x.nombre||x.telefono),det:'«'+String(x.apel||'').slice(0,100)+'»',go:['blq']});
