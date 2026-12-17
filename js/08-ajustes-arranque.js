@@ -34,6 +34,8 @@ V.settings=()=>{
  <label for="p">Teléfono del negocio</label><input id="p" type="tel" value="${esc(s.phone)}">
  <label for="em">Correo del negocio (opcional, para que las sucursales te escriban)</label><input id="em" type="email" autocapitalize="none" value="${esc(s.email||'')}">
  <label for="lg">Logo</label><input id="lg" type="file" accept="image/*">
+ <label for="r_rate">Tasa de cambio actual (CUP por 1 USD)</label><input id="r_rate" data-r="rate" inputmode="decimal" value="${esc(s.rate)}">
+ <label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="r_rf" ${s.rateFloat===false?'':'checked'} style="width:auto;margin-top:3px"><span>Las facturas sin pagar siguen esta tasa<small style="display:block">Si el USD sube o baja, el cliente ve su factura más cara o más barata en CUP. Cuando se registra el primer pago, la factura se queda con la tasa de ese momento. Puedes fijar una factura concreta desde su editor.</small></span></label>
  <label for="r_rateNote">Aviso de la tasa en la factura (déjalo vacío para quitarlo)</label><input id="r_rateNote" data-r="rateNote" maxlength="60" value="${esc(s.rateNote)}">
  <label for="r_transferNote">Aviso en la cuenta de transferencia (déjalo vacío para quitarlo)</label><input id="r_transferNote" data-r="transferNote" maxlength="80" value="${esc(s.transferNote)}">
  <label for="r_groupLink">Enlace de tu grupo de WhatsApp (lo ven tus clientes directos en Cuenta; vacío = sin grupo)</label><input id="r_groupLink" data-r="groupLink" inputmode="url" autocapitalize="none" maxlength="80" placeholder="https://chat.whatsapp.com/…" value="${esc(s.groupLink)}">
@@ -74,7 +76,7 @@ V.settings=()=>{
  <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
  app.querySelectorAll('details[data-o]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.o;setOpen=setOpen.filter(x=>x!==k);if(d.open)setOpen.push(k)});
  const drawRates=()=>{const g=k=>{const e=document.getElementById('r_'+k);return e?e.value.trim():String(s[k]||'')};const keep=db.s;const tmp={...s};app.querySelectorAll('[data-r]').forEach(e=>tmp[e.dataset.r]=e.value.trim());db.s=tmp;const rows=[['normal','Normal'],['vip','VIP'],['pro','VIP Pro'],['socio','Socio']].map(([lv,nm])=>`<tr><td>${nm}</td>${['express','air','sea'].map(m=>`<td>${esc(ratePriceLevel(lv,m)||'—')}</td>`).join('')}</tr>`).join('');db.s=keep;const t=document.getElementById('ratetbl');if(t)t.innerHTML=`<div style="overflow-x:auto"><table><tr><th></th><th>Express</th><th>Carga</th><th>Marítimo</th></tr>${rows}</table></div>`};drawRates();app.querySelectorAll('[data-r]').forEach(e=>e.addEventListener('input',drawRates));
- $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();s.email=$('#em').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
+ $('#ok').onclick=()=>{s.rateFloat=$('#r_rf').checked;s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();s.email=$('#em').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
  $('#lg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),img=await loadImg(url);URL.revokeObjectURL(url);

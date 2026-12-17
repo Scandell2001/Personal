@@ -49,6 +49,7 @@ V.shipedit=({orderId,id})=>{
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
  <div class="row" id="dvbox"><div>${f('deliveryFeeCup','Tarifa al cliente (CUP)')}<small class="eq" id="eqf"></small></div><div>${f('deliveryCostCup','Pagas al mensajero (CUP)')}<small class="eq" id="eqc"></small></div></div>
  <div class="row">${f('discount','Descuento o cupón')}${f('rate','Tasa CUP por USD')}</div>
+ ${rfixBox(d)}
  <div id="rdbox">${refBoxHtml(d,'envio',old&&old.id)}</div>
  ${f('dueDate','Vence (opcional)','date')}
  </section><section class="stp" data-s="3">
@@ -71,6 +72,7 @@ V.shipedit=({orderId,id})=>{
  };
  sum();
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};
  const wsync=()=>{if(!d.perItem)return;const t=Math.round((d.itemW||[]).reduce((a,x)=>a+Math.round(num(x.w)*100),0))/100;d.weight=t?String(t):'';if($('#wsum'))$('#wsum').textContent='Total: '+(t||0)+' lb';sum()};
  app.querySelectorAll('[data-iw]').forEach(e=>e.oninput=()=>{d.itemW[+e.dataset.iw].w=e.value;wsync()});
  if($('#pi'))$('#pi').onchange=e=>{d.perItem=e.target.checked;$('#pibox').hidden=!d.perItem;$('#wtbox').hidden=d.perItem;if(d.perItem)wsync();else sum()};
@@ -105,7 +107,7 @@ V.shipedit=({orderId,id})=>{
    o.service=d.method;
    if(d.arrived){delete o.pMin;delete o.pMax;freezeProm(order)}
   }
-  db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
+  if(!d.rateFija)db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
   else{inv.id=uid();inv.number='E-'+String(db.s.nextShip++).padStart(4,'0');db.invoices.push(inv)}
   if(save()){draft=null;old?back():swap('inv',inv.id)}
@@ -170,6 +172,7 @@ V.edit=id=>{
  <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
  <div id="rdbox">${refBoxHtml(d,'pedido',old&&old.id)}</div>
  ${field('rate','Tasa de cambio (CUP por 1 USD)','text',dec)}
+ ${rfixBox(d)}
  ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
  </section><section class="stp" data-s="4">
  <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
@@ -184,6 +187,7 @@ V.edit=id=>{
  if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};
  const rdWire=()=>app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{refApply(d,'pedido',b.dataset.rd,old&&old.id);if($('#discount'))$('#discount').value=d.discount||'';if($('#dv'))$('#dv').checked=!!d.delivery;if($('#deliveryFeeCup'))$('#deliveryFeeCup').value=d.deliveryFeeCup||'';$('#rdbox').innerHTML=refBoxHtml(d,'pedido',old&&old.id);rdWire();sum()});rdWire();
  const fees=()=>{
   const rows=[];let n=0;
@@ -246,7 +250,7 @@ V.edit=id=>{
   if(!old&&inv.kind==='pedido'&&inv.review===undefined&&c&&(c.portal||c.branch))inv.review=true;
   if(inv.review&&!(c&&(c.portal||c.branch)))inv.review=false;
   if(c){inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};inv.useNick=d.useNick??!!(c.useNick&&c.nick)}
-  db.s.rate=d.rate;
+  if(!d.rateFija)db.s.rate=d.rate;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
   else{inv.id=uid();inv.number='F-'+String(db.s.next++).padStart(4,'0');db.invoices.push(inv)}
   if(save()){if(d._req)resolveReq(d._req,'aprobada','');draft=null;old?back():swap('inv',inv.id)}
@@ -400,6 +404,8 @@ async function aplicarRemesas(suc,d){
  return {nr,nc};
 }
 const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true);syncComps(true)}catch(e){}};
+/* casilla «tasa fija» del editor: sin pagos la factura sigue la tasa actual; con pagos o con la casilla, queda fija */
+const rfixBox=d=>{const paid=(d.payments||[]).length>0;return `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="rfix" ${d.rateFija||paid?'checked':''} ${paid?'disabled':''} style="width:auto;margin-top:3px"><span>${paid?'Tasa fijada: ya tiene pagos.':'Tasa fija para esta factura'}<small style="display:block">${paid?'Quedó con la tasa del momento del primer pago.':'Si la dejas sin marcar, mientras no se pague seguirá la tasa actual de Ajustes. Al registrar el primer pago se fija sola.'}</small></span></label>`};
 async function reqCall(path,body){
  const p=portal();
  let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
@@ -540,6 +546,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9p',titulo:'0.10.9 (beta) · La factura sigue la tasa hasta que se paga',det:'En Ajustes → Mi negocio hay una «Tasa de cambio actual» y un interruptor. Mientras una factura no tenga pagos, su total en CUP sigue esa tasa: si el USD cambia, tu cliente la ve más cara o más barata. Al registrar el primer pago (o al aplicar Fondo) la factura se queda con la tasa de ese momento. En el editor de cada factura hay «Tasa fija para esta factura» para congelarla a mano. El cliente ve una nota que le explica que la tasa puede cambiar hasta que pague. Idea para sucursales: que sus facturas sigan la tasa de su provincia de la misma manera.'},
  {id:'app:0.10.9o',titulo:'0.10.9 (beta) · Tutorial guiado para clientes nuevos',det:'Cuando una clienta entra por primera vez a su app, la pantalla se oscurece y una guía le señala, paso a paso, dónde hacer un pedido, sus pedidos, pagos, novedades y cuenta. Puede saltarlo y repetirlo desde Cuenta → «Ver el tutorial». Idea para sucursales: una guía igual para quien abra su panel por primera vez (solicitudes, cobros y clientes), sin mostrar nada de costos ni ganancias.'},
  {id:'app:0.10.9n',titulo:'0.10.9 (beta) · El cliente elige su método de envío',det:'Al pedir, la clienta puede marcar el método de envío que prefiere (Aéreo Express, Aéreo Carga o Marítimo, solo los que tienes con precio) o dejar que decidas tú. Lo ves en la solicitud y queda en la nota del borrador. También renombré en la factura «Enviar comprobante de recibido» a «Enviar recibo de lo ya cobrado» y «Confirmar el pago con el cliente» a «Pedir el pago al cliente», con una línea que explica cuál usar. Requiere servidor 2026-12-17.10.'},
  {id:'app:0.10.9m',titulo:'0.10.9 (beta) · Invitación por teléfono',det:'Quien crea su cuenta sin enlace de invitación puede escribir, si quiere, el teléfono de quien lo invitó. Si ese número es de un cliente tuyo, cuenta como invitado suyo igual que con el enlace; si no coincide o lo deja vacío, entra como cliente normal. Requiere servidor 2026-12-17.10.'},

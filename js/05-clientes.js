@@ -143,7 +143,7 @@ function portalInvoice(i){
  return {numero:i.number,fecha:i.date,estado:status(i),vence:i.dueDate||'',lineas:lines,cuentas:rows,total:usd(t.total),totalCup:rate?cupText(totalCup(i)):'',
   pagado:t.paid&&!i.cancelled?usd(t.paid):'',resta:usd(t.due),restaCup:owes&&rate?cupText(dueCup(i)):'',
   fondo:((i.payments||[]).find(x=>x.fundInfo)||{}).fundInfo||null,
-  tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}`:'',nota:i.note||'',
+  tasa:rate?`Tasa: 1 USD = ${rate} CUP.${owes&&db.s.rateNote?' '+db.s.rateNote:''}${i.cancelled?'':(i.payments||[]).length?' Tasa fijada al registrar tu primer pago.':(!i.rateFija&&db.s.rateFloat!==false)?' Puede cambiar hasta que pagues; al pagar queda fija.':''}`:'',nota:i.note||'',
   ...(ship&&(i.payMethods||[]).length?{aceptados:i.payMethods.filter(m=>PAYSEL.includes(m))}:{}),
   ...portalArts(i),
   ...(i.review?{revision:{ver:digest(JSON.stringify([lines,rows,usd(t.total)]))}}:{})};

@@ -60,7 +60,18 @@ try{const raw=localStorage.getItem(KEY);if(raw){try{const d=JSON.parse(raw);if(!
 upgrade();
 /* varios save() seguidos (un toque suele cambiar varias cosas) se agrupan en una sola escritura */
 let saveQ=false,dbSize=0,spaceWarned=false;
-const saveNow=()=>{saveQ=false;try{const t=JSON.stringify(db);localStorage.setItem(KEY,t);dbSize=t.length;syncSoon();
+/* tasa de cambio: las facturas sin pagar siguen la tasa actual; al registrarse el primer pago (o con «tasa fija») queda la del momento */
+function floatRates(){
+ if(db.s.rateFloat===false)return 0;
+ const r=num(db.s.rate);if(!r)return 0;
+ let n=0;
+ for(const i of db.invoices){
+  if(i.cancelled||i.rateFija||(i.payments&&i.payments.length)||!num(i.rate)||num(i.rate)===r)continue;
+  i.rate=String(db.s.rate);n++;
+ }
+ return n;
+}
+const saveNow=()=>{saveQ=false;try{floatRates();const t=JSON.stringify(db);localStorage.setItem(KEY,t);dbSize=t.length;syncSoon();
  if(dbSize>3500000&&!spaceWarned){spaceWarned=true;toast('Tu información ocupa casi todo el espacio de la app. Haz una copia de seguridad y quita el logo o facturas viejas.')}return true}
  catch(e){toast('No se pudo guardar. Libera espacio o quita el logo.');return false}};
 const save=()=>{if(!saveQ){saveQ=true;queueMicrotask(saveNow)}return true};
