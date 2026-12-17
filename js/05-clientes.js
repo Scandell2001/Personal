@@ -180,7 +180,7 @@ function portalData(c){
  const owing=mine.filter(i=>!i.cancelled&&calc(i).due);
  const vs=c.vip?vipStats(c):null;
  return {nombre:firstName(callName(c))||callName(c),compras:purchases(c.id).n,fondo:portalFund(c.id),
-  vip:vs?{nivel:c.socio?'Socio':c.vipPro?'Pro':'VIP',...(c.socio?{socio:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,tarifas:['express','air','sea'].filter(k=>num(db.s[k])).map(k=>({k,nombre:SVC_NAME[k],normal:String(db.s[k]),tuya:String(ratePrice(c,k))})),...(c.socio?{modo:c.socioDesc?'descuento':'comision',comPct:REFP.comPct,comTotal:usd(Math.round(db.invoices.filter(i=>i.comision&&i.comision.to===c.id&&!i.comision.rev).reduce((a,i)=>a+i.comision.usd,0)*100))}:{}),ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
+  vip:vs?{nivel:c.socio?'Socio':c.vipPro?'Pro':'VIP',...(c.socio?{socio:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,tarifas:['express','air','sea'].filter(k=>num(db.s[k])).map(k=>({k,nombre:SVC_NAME[k],normal:String(db.s[k]),tuya:String(ratePrice(c,k))})),...(c.socio?{modo:c.socioDesc?'descuento':'comision',comPct:REFP.comPct,comVence:REFP.comVence,comTotal:usd(Math.round(db.invoices.filter(i=>i.comision&&i.comision.to===c.id&&!i.comision.rev).reduce((a,i)=>a+i.comision.usd,0)*100))}:{}),ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
   mensajes:(c.appMsgs||[]).slice(-10),
   ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),compras:vipBuys(c),vipInvita:vipElig(c)!==''&&!c.vip,proInvita:['pro','socio'].includes(vipElig(c))&&!c.vipPro,socioInvita:vipElig(c)==='socio'&&!c.socio,hijos:refKids(c).length,amigos:refKids(c).map(k=>({n:firstName(callName(k)),c:paidInvs(k).length,a:refActive(k)})),socioVentajas:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean),vipVentajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)},
@@ -689,7 +689,7 @@ V.refs=()=>{
 };
 
 /* ===== premios de referidos (solo clientes atendidos directamente) ===== */
-const REFP={comPct:10,comDias:7,bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30,vipBuys:5,proAt:10,proBuys:10,socioAt:15,socioBuys:15};
+const REFP={comPct:10,comDias:7,comVence:90,bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30,vipBuys:5,proAt:10,proBuys:10,socioAt:15,socioBuys:15};
 const liveInv=c=>db.invoices.filter(i=>i.clientId===c.id&&!i.cancelled);
 const paidInvs=c=>liveInv(c).filter(i=>{const t=calc(i);return t.total>0&&t.due===0&&(i.payments||[]).length});
 const lastPaidDate=c=>paidInvs(c).reduce((m,i)=>(i.payments||[]).reduce((a,p)=>p.date>a?p.date:a,m),'');
@@ -738,10 +738,20 @@ function refApply(d,kind,tipo,exId){
 /* comisión de Socio: 10 % de la ganancia de las facturas pagadas de sus referidos, al Fondo (tras comDias de la última cobranza) */
 function comisionScan(){
  let ch=0;const hoy=today();
+ /* la comisión que el Socio no usó en 90 días se retira del Fondo (hasta lo que tenga) y deja de ser gasto */
+ for(const f of db.fund.slice()){
+  if(f.kind!=='comision'||f.venc||!f.vence||f.vence>hoy)continue;
+  const bal=fundBal(f.clientId).USD,qt=Math.max(0,Math.min(f.amount,bal));
+  f.venc=hoy;ch++;
+  if(qt<=0)continue;
+  db.fund.push({id:uid(),clientId:f.clientId,cur:'USD',amount:-qt,kind:'vencida',invoiceId:f.invoiceId,date:hoy,note:f.note||''});
+  const inv=db.invoices.find(i=>i.id===f.invoiceId),ex=inv&&inv.comision&&db.expenses.find(e=>e.id===inv.comision.exp);
+  if(ex){ex.usdCents=Math.max(0,ex.usdCents-Math.round(qt*100));if(!ex.usdCents)db.expenses=db.expenses.filter(e=>e!==ex)}
+ }
  for(const inv of db.invoices){
   const c=db.clients.find(x=>x.id===inv.clientId);if(!c)continue;
   const cm=inv.comision;
-  if(cm&&inv.cancelled&&!cm.rev){db.fund.push({id:uid(),clientId:cm.to,cur:'USD',amount:-cm.usd,kind:'ajuste',invoiceId:inv.id,date:hoy,note:'Comisión anulada '+inv.number});cm.rev=hoy;db.expenses=db.expenses.filter(e=>e.id!==cm.exp);ch++;continue}
+  if(cm&&inv.cancelled&&!cm.rev){db.fund.push({id:uid(),clientId:cm.to,cur:'USD',amount:-cm.usd,kind:'ajuste',invoiceId:inv.id,date:hoy,note:'Comisión anulada '+inv.number});cm.rev=hoy;db.expenses=db.expenses.filter(e=>e.id!==cm.exp);db.fund.forEach(f=>{if(f.kind==='comision'&&f.invoiceId===inv.id)f.venc=hoy});ch++;continue}
   if(cm||inv.cancelled||!c.referredBy||c.referredBy===c.id||c.branch)continue;
   const r=db.clients.find(x=>x.id===c.referredBy);
   if(!r||!r.socio||r.socioDesc||r.branch||(r.phone&&r.phone===c.phone))continue;
@@ -749,7 +759,8 @@ function comisionScan(){
   const last=(inv.payments||[]).reduce((a,p)=>p.date>a?p.date:a,'');
   if(!last||(r.vipSince&&last<r.vipSince)||(new Date(hoy)-new Date(last))/864e5<REFP.comDias)continue;
   const cents=Math.floor(m.profit*REFP.comPct/100);if(cents<=0)continue;
-  db.fund.push({id:uid(),clientId:r.id,cur:'USD',amount:cents/100,kind:'comision',invoiceId:inv.id,date:hoy,note:'Compra de '+callName(c)+' ('+inv.number+')'});
+  const vence=new Date(new Date(hoy).getTime()+REFP.comVence*864e5).toISOString().slice(0,10);
+  db.fund.push({id:uid(),clientId:r.id,cur:'USD',amount:cents/100,kind:'comision',invoiceId:inv.id,date:hoy,vence,note:'Compra de '+callName(c)+' ('+inv.number+')'});
   const ex=uid();db.expenses.push({id:ex,clientId:r.id,type:'Comisión de Socio',desc:'Compra de '+callName(c)+' ('+inv.number+')',date:hoy,account:'',amount:0,usdCents:cents});
   inv.comision={to:r.id,usd:cents/100,date:hoy,exp:ex};ch++;
  }

@@ -138,7 +138,7 @@ const has=v=>v!==undefined&&String(v).trim()!=='';
 const ratePrice=(c,m)=>{if(!c||!c.vip)return db.s[m];if(has(c[m+'Price']))return c[m+'Price'];if(c.socio&&has(db.s[VIPK3[m]]))return db.s[VIPK3[m]];if((c.vipPro||c.socio)&&has(db.s[VIPK2[m]]))return db.s[VIPK2[m]];return has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]};
 const ratePriceLevel=(lv,m)=>ratePrice(lv==='normal'?null:{vip:true,vipPro:lv==='pro'||lv==='socio',socio:lv==='socio'},m);
 /* saldo a favor: dinero del cliente que aún no se ha usado */
-const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste',comision:'Comisión por compras de tus amigos'};
+const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste',comision:'Comisión por compras de tus amigos',vencida:'Comisión vencida (90 días sin usar)'};
 /* el fondo conserva la moneda en que se depositó */
 const fundBal=id=>{const r={USD:0,CUP:0};for(const f of db.fund)if(f.clientId===id)r[f.cur]+=f.amount;r.USD=Math.round(r.USD*100)/100;r.CUP=Math.round(r.CUP*100)/100;return r};
 const hasFund=id=>{const b=fundBal(id);return b.USD>0||b.CUP>0};
@@ -326,7 +326,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-17.7';
+const SERVER_NEED='2026-12-17.8';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}
