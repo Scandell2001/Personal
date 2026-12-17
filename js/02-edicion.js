@@ -44,6 +44,7 @@ V.shipedit=({orderId,id})=>{
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
  <div class="row" id="dvbox"><div>${f('deliveryFeeCup','Tarifa al cliente (CUP)')}<small class="eq" id="eqf"></small></div><div>${f('deliveryCostCup','Pagas al mensajero (CUP)')}<small class="eq" id="eqc"></small></div></div>
  <div class="row">${f('discount','Descuento o cupón')}${f('rate','Tasa CUP por USD')}</div>
+ <div id="rdbox">${refBoxHtml(d,'envio',old&&old.id)}</div>
  ${f('dueDate','Vence (opcional)','date')}
  </section><section class="stp" data-s="3">
  ${cc&&(cc.portal||cc.branch)?`<label><input type="checkbox" id="rvw" ${(d.review??!old)?'checked':''}>Que el cliente la acepte, rechace o pida cambios (y diga cómo pagará)</label>`:''}
@@ -65,6 +66,7 @@ V.shipedit=({orderId,id})=>{
  };
  sum();
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ const rdWire=()=>app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{refApply(d,'envio',b.dataset.rd,old&&old.id);if($('#discount'))$('#discount').value=d.discount||'';if($('#dv'))$('#dv').checked=!!d.delivery;if($('#deliveryFeeCup'))$('#deliveryFeeCup').value=d.deliveryFeeCup||'';$('#rdbox').innerHTML=refBoxHtml(d,'envio',old&&old.id);rdWire();sum()});rdWire();
  $('#mt').onchange=e=>{d.method=e.target.value;d.svcName=SVC_NAME[d.method];d.priceLb=price(d.method);d.costLb=agCostFor(d.agencyId,d.method);render()};
  if($('#mag'))$('#mag').onchange=e=>{d.agencyId=e.target.value;d.costLb=agCostFor(d.agencyId,d.method);render()};
  $('#dv').onchange=e=>{d.delivery=e.target.checked;sum()};
@@ -74,6 +76,7 @@ V.shipedit=({orderId,id})=>{
  if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
  stepsRun(3,null,()=>{draft=null;back()});
  $('#ok').onclick=()=>{
+  refClean(d);
   if(!num(d.weight))return toast('Escribe el peso del paquete.');
   if(!/^\d*([.,]\d{0,2})?$/.test(String(d.weight).trim()))return toast('El peso admite hasta dos decimales, por ejemplo 3.25.');
   if(!num(d.priceLb)||!num(d.costLb))return toast('Faltan las tarifas por libra.');
@@ -156,6 +159,7 @@ V.edit=id=>{
  <label for="tax">Taxes (0.50 hasta 5 USD, 10 % por encima)</label>
  <div class="row"><input id="tax" inputmode="decimal" value="${esc(d.taxManual?d.tax:'')}"><button id="auto" style="flex:0 0 auto">Automático</button></div>
  <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
+ <div id="rdbox">${refBoxHtml(d,'pedido',old&&old.id)}</div>
  ${field('rate','Tasa de cambio (CUP por 1 USD)','text',dec)}
  ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
  </section><section class="stp" data-s="4">
@@ -171,6 +175,7 @@ V.edit=id=>{
  if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
+ const rdWire=()=>app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{refApply(d,'pedido',b.dataset.rd,old&&old.id);if($('#discount'))$('#discount').value=d.discount||'';if($('#dv'))$('#dv').checked=!!d.delivery;if($('#deliveryFeeCup'))$('#deliveryFeeCup').value=d.deliveryFeeCup||'';$('#rdbox').innerHTML=refBoxHtml(d,'pedido',old&&old.id);rdWire();sum()});rdWire();
  const fees=()=>{
   const rows=[];let n=0;
   for(const st of storeKeys(d.items)){
@@ -207,12 +212,13 @@ V.edit=id=>{
  $('#addi').onclick=()=>{const last=d.items[d.items.length-1]||{};d.items.push({desc:'',qty:'1',price:'',store:last.store||'',...(last.store==='Otra'&&last.storeName?{storeName:last.storeName}:{})});render()};
  $('#tax').oninput=e=>{d.taxManual=true;d.tax=e.target.value;sum()};
  $('#auto').onclick=()=>{d.taxManual=false;d.tax='';sum()};
- $('#cl').onchange=e=>d.clientId=e.target.value;
+ $('#cl').onchange=e=>{d.clientId=e.target.value;d.refDisc=null;$('#rdbox').innerHTML=refBoxHtml(d,'pedido',old&&old.id);rdWire()};
  $('#sa').onchange=e=>d.showAccounts=e.target.checked;
  app.querySelectorAll('[data-pm]').forEach(b=>b.onchange=()=>{d.payMethods=[...app.querySelectorAll('[data-pm]')].filter(x=>x.checked).map(x=>x.dataset.pm)});
  $('#addc').onclick=()=>{backTo=view.slice();go('client')};
  stepsRun(4,n=>n===1&&!d.clientId?'Elige el cliente.':'',()=>{draft=null;back()});
  $('#ok').onclick=()=>{
+  refClean(d);
   const items=d.items.filter(i=>i.desc.trim()||num(i.price));
   if(!d.clientId)return toast('Elige un cliente.');
   if(!items.length)return toast('Añade al menos un artículo con precio.');
@@ -501,6 +507,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.6',titulo:'0.10.6 (beta) · Premios de referidos',det:'En la factura (pedido o envío) sale «Premios de referidos» con lo que le toca al cliente: bienvenida (10 % o 5 %+5 % con delivery gratis), bono de 5 % por referido, y descuento por nivel (5 % con 10 activos, 10 % con 15). Se aplica uno por factura, el mayor recomendado. A los 5 activos le sale la invitación VIP.'},
  {id:'app:0.10.5',titulo:'0.10.5 (beta) · Referidos',det:'Cada cliente tiene su enlace «Invita y gana». Quien lo abre pide su acceso con su provincia; la sucursal o tú lo aprueban con un toque y se crea su cliente con PIN. En Clientes: «Solicitudes de acceso» y «Clientes con referidos».'},
  {id:'app:0.10.4',titulo:'0.10.4 (beta) · Aclaraciones y Envíos',det:'Las aclaraciones llegan al cliente ancladas a su factura y puede responder ahí; nuevo menú «Cómo enviarlo». En Envíos, la lista se filtra por la tienda elegida y cada factura tiene «Ver factura», que ahora muestra los artículos agrupados por tienda.'},
  {id:'app:0.10.3',titulo:'0.10.3 (beta) · Envíos',det:'Nueva pantalla Envíos: cada número de seguimiento tiene sus artículos (de una o varias facturas). Al cambiar su estado se actualiza cada artículo, el cliente lo ve y recibe el aviso, y tú ves qué llegó a la agencia.'},
@@ -592,6 +599,7 @@ function novScan(){
  for(const x of pagosAv){if(x.visto||x.estado!=='pendiente')continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv||iv.cancelled)continue;want.push({id:'pay:'+x.id,t:'pay',titulo:cli(iv).name+' avisó de su pago',det:'Factura '+iv.number+(x.metodo?' · '+x.metodo:'')+' · verifica y confirma',go:['inv',iv.id]})}
  for(const x of aclars){if(aclIsSeen(x.id))continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv)continue;want.push({id:'acl:'+x.id,t:'acl',titulo:cli(iv).name+' respondió tu aclaración',det:'Factura '+iv.number+' · «'+String(x.texto).slice(0,80)+'»',go:['inv',iv.id]})}
  if(regsD.length)want.push({id:'reg:'+regsD.map(x=>x.id).sort().join(',').slice(0,80),t:'reg',titulo:`${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso`,det:regsD.slice(0,3).map(x=>x.nombre.split(' ')[0]).join(', ')+' · apruébalas con un toque',go:['regs']});
+ for(const x of db.clients){if(!x.vip&&refActives(x)>=REFP.vipAt)want.push({id:'vipref:'+x.id,t:'vipref',titulo:callName(x)+' tiene '+refActives(x)+' referidos activos',det:'Invítalo al programa VIP: ya le sale la invitación en su app.',go:['client',x.id]})}
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}
