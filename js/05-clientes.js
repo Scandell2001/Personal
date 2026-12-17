@@ -39,7 +39,9 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button><button class="wide" id="blqb" style="margin-top:10px">🚫 Lista negra${blqPend().length?` (${blqPend().length} por revisar)`:''}</button>${(chgTel.length+bdSol.length)?`<button class="gold wide" id="chb" style="margin-top:10px">${chgTel.length+bdSol.length} cambio${chgTel.length+bdSol.length===1?'':'s'} por revisar</button>`:''}${regsD.length?`<button class="gold wide" id="rgb" style="margin-top:10px">${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso</button>`:''}<button class="wide" id="rfb" style="margin-top:10px">🤝 Clientes con referidos${refsD.length?' ('+refsD.length+')':''}</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdMonthN()?' ('+bdMonthN()+' este mes)':''}</button>
+ const nRev=regsD.length+chgTel.length+bdSol.length+blqPend().length;
+ const tile=(id,ico,t,n)=>`<button id="${id}" style="padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px">${ico}</span><span style="font-size:12px">${t}</span>${n?`<b style="font-size:12px">${n}</b>`:''}</button>`;
+ app.innerHTML=`<button class="${nRev?'':'gold '}wide" id="new">+ Nuevo cliente</button>${nRev?`<button class="gold wide" id="revb" style="margin-top:10px">${nRev} por revisar</button>`:''}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${tile('rfb','🤝','Referidos',refsD.length||'')}${tile('bdb','🎂','Cumpleaños',bdMonthN()||'')}${tile('blqb','🚫','Lista negra',blqPend().length||'')}</div>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
   <div id="cres"></div>
   <div id="cacc"><h3>Clientes</h3>
@@ -54,6 +56,7 @@ V.clients=()=>{
  found();
  app.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{clientOpen=clientOpen===b.dataset.a?'':b.dataset.a;render()});
  $('#new').onclick=()=>{backTo=['clients'];go('client')};
+ if($('#revb'))$('#revb').onclick=()=>{backTo=['clients'];go('rev')};
  $('#blqb').onclick=()=>{backTo=['clients'];blqF=blqPend().length?'rev':'act';go('blq')};
  if($('#rgb'))$('#rgb').onclick=()=>{backTo=['clients'];go('regs')};
  $('#rfb').onclick=()=>{backTo=['clients'];go('refs')};
@@ -628,6 +631,28 @@ function rateCheck(month){
 /* porcentaje de la ganancia neta real acumulada, menos lo ya retirado */
 
 /* ===== referidos y solicitudes de acceso ===== */
+/* bandeja única: todo lo que espera tu decisión, con filtros; cada fila abre su pantalla de siempre */
+let revF='todo';
+V.rev=()=>{
+ const it=[];
+ if(regsD.length)it.push({g:'acc',ico:'🔑',t:regsD.length+(regsD.length===1?' persona pide acceso':' personas piden acceso'),d:regsD.slice(0,3).map(x=>String(x.nombre||'').split(' ')[0]).join(', '),go:'regs'});
+ for(const x of chgTel)it.push({g:'cam',ico:'📱',t:'Cambio de teléfono: '+x.nombre,d:'Pide pasar a '+x.sol.nuevo,go:'chg'});
+ for(const x of bdSol)it.push({g:'cam',ico:'🎂',t:'Cambio de cumpleaños: '+x.nombre,d:'Pide pasar al '+bdText(x.sol.nuevo),go:'chg'});
+ for(const x of blqs){
+  if(x.estado==='propuesto')it.push({g:'blq',ico:'🚫',t:'Propuesta de bloqueo: '+(x.nombre||x.telefono),d:x.propone+' · '+x.motivoTxt,go:'blq'});
+  if(x.estado==='activo'&&x.apelEstado==='pendiente')it.push({g:'blq',ico:'✉️',t:'Apelación de '+(x.nombre||x.telefono),d:String(x.apel||'').slice(0,80),go:'blq'});
+ }
+ const F=[['todo','Todo',it.length],['acc','Accesos',it.filter(x=>x.g==='acc').length],['cam','Cambios',it.filter(x=>x.g==='cam').length],['blq','Bloqueos',it.filter(x=>x.g==='blq').length]];
+ const l=revF==='todo'?it:it.filter(x=>x.g===revF);
+ app.innerHTML=`<h2>Por revisar</h2><p class="muted">Todo lo que espera tu decisión. Toca una fila para resolverla.</p>
+ <div class="seg">${F.map(([k,t,n])=>`<button data-f="${k}" class="${revF===k?'on':''}">${t}${n?' ('+n+')':''}</button>`).join('')}</div>
+ ${l.map((x,i)=>`<button class="item" data-i="${i}" style="text-align:left"><div>${x.ico} ${esc(x.t)}<small style="display:block">${esc(x.d)}</small></div></button>`).join('')||'<p class="empty">No hay nada por revisar. 🎉</p>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ $('#back').onclick=back;
+ app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{revF=b.dataset.f;render()});
+ app.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{const x=l[+b.dataset.i];if(x.go==='blq')blqF='rev';backTo=['rev'];go(x.go)});
+ syncBloqueos();
+};
 V.regs=()=>{
  app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar desde una provincia que atiendes tú. Al aprobar se crea su cliente con su PIN y puedes enviárselo por WhatsApp.</p>
  ${regsD.length?regsD.map(r=>`<div class="card"><b>${esc(r.nombre)}${r.apodo?' ('+esc(r.apodo)+')':''}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.correo?`<small>${esc(r.correo)}</small>`:''}${r.cumple?`<small>🎂 ${esc(bdText(r.cumple))}</small>`:''}<small>Se registró ${esc(ORIG_TXT[r.origen]||'en la app')}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
