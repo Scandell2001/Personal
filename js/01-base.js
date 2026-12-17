@@ -11,14 +11,14 @@ const SHIP={air:'Aéreo Estándar',sea:'Marítimo',express:'Aéreo Express'};
 /* servicios de envío: Express y Carga (aéreos) y Marítimo. "air" es Carga; en las facturas antiguas se llamaba Aéreo Estándar */
 const SVC=['express','air','sea'];
 const SVC_NAME={express:'Aéreo Express',air:'Aéreo Carga',sea:'Marítimo'};
-const VIPK={express:'vipExpress',air:'vipAir',sea:'vipSea'},VIPK2={express:'vipProExpress',air:'vipProAir',sea:'vipProSea'};
+const VIPK={express:'vipExpress',air:'vipAir',sea:'vipSea'},VIPK2={express:'vipProExpress',air:'vipProAir',sea:'vipProSea'},VIPK3={express:'socioExpress',air:'socioAir',sea:'socioSea'};
 const shipLabel=i=>i.svcName||SHIP[i.method]||'Envío';
 const GIFTS=['Recarga móvil','Artículo personalizado','Dulces','Otro regalo','Otro gasto'];
 const STORES=['Amazon','Shein','Temu'];
 const LOGO_DEF='logo.webp';
 const myLogo=()=>(db&&db.s&&db.s.logo)||LOGO_DEF;
 const STORE_DEF={feeAmazon:'6.99',feeShein:'2.99',feeTemu:'2.99',minAmazon:'',minShein:'29',minTemu:'20'};
-const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:'',vipProExpress:'',vipProAir:'',vipProSea:''};
+const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:'',vipProExpress:'',vipProAir:'',vipProSea:'',socioExpress:'',socioAir:'',socioSea:''};
 const DEF={socioPerks:'Un bono por cada compra pagada de tus amigos.\nDelivery gratis en Cuba (la tienda te dice cuántas veces).\nTarifa por libra preferencial.\nAtención directa y prioridad máxima, con sesión con el CEO incluida.\nEres de los primeros en enterarte de ofertas y servicios nuevos, y tu voto cuenta más en las encuestas.\nInsignia «★ Socio», tu nombre en el muro de socios si quieres y un regalo de la tienda cada año.\nTu enlace de invitación con un premio mejor para quien invites.',groupLink:'https://chat.whatsapp.com/JA842CWFUVRDkPWBQlSh8e',name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10%.',...RATES,...STORE_DEF};
 const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],shipments:[],moves:[],credits:[],fund:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
@@ -134,6 +134,9 @@ function calc(inv){
  return {sub,disc,tax,ship,fees,total,paid,due:Math.max(total-paid,0)};
 }
 const has=v=>v!==undefined&&String(v).trim()!=='';
+/* tarifa por libra de un cliente: la suya propia > Socio > VIP Pro > VIP > normal (cada nivel vacío usa el de abajo) */
+const ratePrice=(c,m)=>{if(!c||!c.vip)return db.s[m];if(has(c[m+'Price']))return c[m+'Price'];if(c.socio&&has(db.s[VIPK3[m]]))return db.s[VIPK3[m]];if((c.vipPro||c.socio)&&has(db.s[VIPK2[m]]))return db.s[VIPK2[m]];return has(db.s[VIPK[m]])?db.s[VIPK[m]]:db.s[m]};
+const ratePriceLevel=(lv,m)=>ratePrice(lv==='normal'?null:{vip:true,vipPro:lv==='pro'||lv==='socio',socio:lv==='socio'},m);
 /* saldo a favor: dinero del cliente que aún no se ha usado */
 const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste',comision:'Comisión por compras de tus amigos'};
 /* el fondo conserva la moneda en que se depositó */
@@ -323,7 +326,7 @@ function securityBox(){
 /* espacio que ocupan los datos guardados en el teléfono (el navegador da unos 5 millones de caracteres) */
 const spaceTxt=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length}}catch(e){return 'no se pudo medir'}return (n<1e5?Math.max(1,Math.round(n/1e3))+' KB':(n/1e6).toFixed(1)+' MB')+' de unos 5 MB'};
 /* ¿el servidor de Cloudflare es el que esta versión de la app espera? */
-const SERVER_NEED='2026-12-17.6';
+const SERVER_NEED='2026-12-17.7';
 async function checkServer(){
  const el=$('#srvver'),p=portal();if(!el)return;
  if(!p.server){el.textContent='';return}

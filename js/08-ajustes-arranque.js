@@ -40,12 +40,21 @@ V.settings=()=>{
  </details>
  <details data-o="tar"${op('tar')}><summary>Tarifas por libra</summary>
  <p class="muted">Lo que cobras a tus clientes por libra. Lo que te cobra cada agencia va en Ajustes > Agencias.</p>
- <div class="row">${rateBox('express','Aéreo Express: cobras')}${rateBox('vipExpress','VIP Express')}</div>
- <div class="row">${rateBox('air','Aéreo Carga: cobras')}${rateBox('vipAir','VIP Carga')}</div>
- <div class="row">${rateBox('sea','Marítimo: cobras')}${rateBox('vipSea','VIP Marítimo')}</div>
- <p class="muted" style="margin:10px 0 0">Tarifas VIP Pro (vacío = la VIP). Se usan con los clientes marcados como VIP Pro.</p>
- <div class="row">${rateBox('vipProExpress','VIP Pro Express')}${rateBox('vipProAir','VIP Pro Carga')}</div>
- <div class="row">${rateBox('vipProSea','VIP Pro Marítimo')}<div></div></div>
+ <p class="muted" style="margin:0 0 6px"><b>Cómo funcionan los niveles:</b> cada nivel usa su tarifa; si la dejas vacía usa la del nivel de abajo (Socio → VIP Pro → VIP → normal). Una tarifa propia puesta en la ficha del cliente manda sobre todas.</p>
+ <h4 style="margin:12px 0 4px">Normal (todos los clientes)</h4>
+ <div class="row">${rateBox('express','Aéreo Express')}${rateBox('air','Aéreo Carga')}</div>
+ <div class="row">${rateBox('sea','Marítimo')}<div></div></div>
+ <h4 style="margin:12px 0 4px">⭐ VIP</h4>
+ <div class="row">${rateBox('vipExpress','Aéreo Express')}${rateBox('vipAir','Aéreo Carga')}</div>
+ <div class="row">${rateBox('vipSea','Marítimo')}<div></div></div>
+ <h4 style="margin:12px 0 4px">🌟 VIP Pro</h4>
+ <div class="row">${rateBox('vipProExpress','Aéreo Express')}${rateBox('vipProAir','Aéreo Carga')}</div>
+ <div class="row">${rateBox('vipProSea','Marítimo')}<div></div></div>
+ <h4 style="margin:12px 0 4px">👑 Socio</h4>
+ <div class="row">${rateBox('socioExpress','Aéreo Express')}${rateBox('socioAir','Aéreo Carga')}</div>
+ <div class="row">${rateBox('socioSea','Marítimo')}<div></div></div>
+ <h4 style="margin:12px 0 4px">Así queda (USD por libra)</h4>
+ <div id="ratetbl"></div>
  <label for="r_socioPerks">Ventajas de los Socios (una por línea)</label><textarea id="r_socioPerks" data-r="socioPerks" rows="5">${esc(s.socioPerks)}</textarea>
  <label for="r_vipPerks">Ventajas VIP que verá el cliente (una por línea)</label><textarea id="r_vipPerks" data-r="vipPerks" rows="4">${esc(s.vipPerks)}</textarea>
  ${rateBox('deliveryCup','Tarifa habitual de Delivery (CUP)')}
@@ -64,6 +73,7 @@ V.settings=()=>{
  <label for="imp">Restaurar una copia (reemplaza los datos actuales)</label><input id="imp" type="file" accept=".json,.txt,application/json,text/plain">
  <div class="actions"><button class="del wide" id="restore" hidden>Reemplazar mis datos con esta copia</button></div></details>`;
  app.querySelectorAll('details[data-o]').forEach(d=>d.ontoggle=()=>{const k=d.dataset.o;setOpen=setOpen.filter(x=>x!==k);if(d.open)setOpen.push(k)});
+ const drawRates=()=>{const g=k=>{const e=document.getElementById('r_'+k);return e?e.value.trim():String(s[k]||'')};const keep=db.s;const tmp={...s};app.querySelectorAll('[data-r]').forEach(e=>tmp[e.dataset.r]=e.value.trim());db.s=tmp;const rows=[['normal','Normal'],['vip','VIP'],['pro','VIP Pro'],['socio','Socio']].map(([lv,nm])=>`<tr><td>${nm}</td>${['express','air','sea'].map(m=>`<td>${esc(ratePriceLevel(lv,m)||'—')}</td>`).join('')}</tr>`).join('');db.s=keep;const t=document.getElementById('ratetbl');if(t)t.innerHTML=`<div style="overflow-x:auto"><table><tr><th></th><th>Express</th><th>Carga</th><th>Marítimo</th></tr>${rows}</table></div>`};drawRates();app.querySelectorAll('[data-r]').forEach(e=>e.addEventListener('input',drawRates));
  $('#ok').onclick=()=>{s.name=$('#n').value.trim()||DEF.name;s.phone=$('#p').value.trim();s.email=$('#em').value.trim();app.querySelectorAll('[data-r]').forEach(e=>s[e.dataset.r]=e.value.trim());if(save()){render();toast('Ajustes guardados.')}};
  $('#lg').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
