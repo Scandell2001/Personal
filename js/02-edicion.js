@@ -466,6 +466,7 @@ V.request=id=>{
  <p class="muted">${fdate(r.fecha)} · ${a.length} artículo${a.length===1?'':'s'}</p>
  ${r.sucursal?`<p class="note">${r.origen==='sucursal'?'La hizo':'La reenvió'} <b>${esc(r.sucursal.nombre)}</b>${r.provincia?' ('+esc(r.provincia)+')':''}${r.notaSuc?`<br>${esc(r.notaSuc)}`:''}</p>`:r.provincia?`<p class="muted">Provincia: ${esc(r.provincia)}</p>`:''}
  ${groups.map(([st,l])=>`<h3>${esc(st)}</h3><div class="rqlist">${l.map(x=>`<div class="rq"><b>${num(x.cantidad)}×</b><div>${x.nombre?`<strong>${esc(x.nombre)}</strong>`:''}${x.detalle?`<span class="sp">${esc(x.detalle)}</span>`:x.nombre?'':'Sin detalles'}${safeUrl(x.enlace)?`<a href="${esc(x.enlace)}" target="_blank" rel="noopener noreferrer">${esc(shortLink(x.enlace))}</a>`:x.enlace?`<small>${esc(shortLink(x.enlace))}</small>`:''}</div>${/^data:image\/jpeg;base64,/.test(x.foto||'')?`<img src="${x.foto}" alt="Foto del artículo" data-zoom>`:''}</div>`).join('')}</div>`).join('')}
+ ${r.entrega?`<p class="note"><b>📍 Entregar en: ${esc(r.entrega.etiqueta||'')}</b><br>${esc(r.entrega.receptor?r.entrega.receptor+' · ':'')}${esc(r.entrega.telefono?r.entrega.telefono+' · ':'')}${esc(r.entrega.direccion||'')}${r.entrega.nota?'<br>'+esc(r.entrega.nota):''}</p>`:''}
  ${(r.metodos||[]).length?`<h3>Cómo piensa pagar</h3><p>${r.metodos.map(esc).join(', ')}</p>`:''}
  ${r.nota?`<h3>Nota</h3><p>${esc(r.nota)}</p>`:''}
  ${r.pesoDet?'<p class="note">⚖️ Pidió el peso detallado de cada artículo en la factura de envío.</p>':''}
@@ -483,7 +484,7 @@ V.request=id=>{
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
    items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
-   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:'',...(r.pesoDet?{pesoDet:true}:{})},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
+   discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:r.entrega?('Entregar en: '+(r.entrega.receptor?r.entrega.receptor+' · ':'')+(r.entrega.direccion||'')):'',...(r.pesoDet?{pesoDet:true}:{})},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
   go('edit');
  };
 };
@@ -500,9 +501,10 @@ async function syncBranchClients(force){
   for(const x of d.clientes){
    ids.add(x.id);
    const br={id:x.sucursal,name:x.sucursalNombre||''},c=db.clients.find(k=>k.id===x.id);
-   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',branch:br});changed=true}
+   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',country:x.pais||'CU',branch:br});changed=true}
    else if(c.branch&&(c.name!==x.nombre||c.phone!==x.telefono||c.branch.id!==br.id||c.branch.name!==br.name)){c.name=x.nombre;c.phone=x.telefono;c.branch=br;changed=true}
   }
+  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&x.pais&&(c.country||'CU')!==x.pais){c.country=x.pais;changed=true}}
   for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&(c.birthday||'')!==(x.cumple||'')){c.birthday=x.cumple||'';changed=true}}
   const before=db.clients.length;
   db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
@@ -533,6 +535,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9e',titulo:'0.10.9 (beta) · Clientes de otros países, varias direcciones y borradores',det:'Los clientes ahora eligen su país con bandera y prefijo al registrarse y al entrar (Cuba sigue igual). En la ficha del cliente puedes cambiar su país y en la lista ves su bandera. Cada cliente puede guardar varias direcciones de entrega («Mis direcciones»): la dirección que elige en un pedido decide qué sucursal lo atiende (tú atiendes tu provincia), y ves «Entregar en…» en la solicitud. Lo que escriben en el registro, en «Mis datos» y en el pedido ya no se pierde si minimizan la app. También: niveles VIP, VIP Pro y Socio, peso detallado, lista de bloqueos con sospecha por nombre y cumpleaños, y una bandeja única «Por revisar».'},
  {id:'app:0.10.9',titulo:'0.10.9 (beta) · Cumpleaños fijo, datos al día y envíos ordenados',det:'El cumpleaños que guarda un cliente ya no se cambia solo: pide el cambio y tú (o su sucursal) lo apruebas desde «Cambios por revisar». Los clientes actuales verán «Actualiza tus datos» para pasar su dirección a la plantilla nueva; te avisamos cuando cambien su dirección o su teléfono (el teléfono se cambia por solicitud). En Envíos, cada envío es una línea que se despliega.'},
  {id:'app:0.10.8',titulo:'0.10.8 (beta) · Referidos más claros y resumen de clientes',det:'Tus clientes ahora tienen una página «Invita y gana» ordenada en paneles: qué gana cada uno, niveles con requisitos, programa VIP con sus ventajas y sus amigos con las compras pagadas. Su cuenta está en secciones desplegables. En el Resumen de clientes, «Los que más han comprado» y «Los más frecuentes» cuentan solo facturas ya pagadas.'},
  {id:'app:0.10.7',titulo:'0.10.7 (beta) · Registro automático de clientes',det:'Los clientes se registran solos (nombre, apellidos, dirección completa, cumpleaños opcional y su propio PIN) y entran de una vez. Te aparecen en Clientes con la etiqueta «Nuevo» 3 días y en su ficha ves cómo llegaron (enlace de la tienda, referido o app). Puedes volver a aprobar a mano en Ajustes > App de clientes. Nueva página «Privacidad y términos» para tus clientes.'},

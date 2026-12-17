@@ -37,7 +37,7 @@ V.clients=()=>{
   <h4 style="margin:14px 0 4px">Los más frecuentes</h4>${top(x=>x.p.paidN,0).map(x=>trow(x,times(x.p.paidN),'Última: '+(x.p.last||'—'))).join('')||'<p class="empty">Aún no hay compras.</p>'}
   <h4 style="margin:14px 0 4px">Clientes por sucursal</h4>${(dir?[{k:dir.k,l:dir.l,n:dir.rows.length},...brRank]:brRank).map((b,i)=>`<div class="line lkr" data-cg="${esc(b.k)}" role="button" tabindex="0" style="display:flex;justify-content:space-between"><span>${esc(b.l)}${i===0&&b.n?' 🏆':''}</span><b>${b.n}</b></div>`).join('')||'<p class="empty">Aún no hay sucursales.</p>'}`},bind:pn=>{pn.querySelectorAll('[data-cg]').forEach(x=>x.onclick=()=>{clientOpen=x.dataset.cg;sumOpen=false;render();const e=document.querySelector('.acg.open');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})});pn.querySelectorAll('[data-cc]').forEach(x=>x.onclick=()=>{backTo=['clients'];go('client',x.dataset.cc)})}};
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
- const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
+ const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${countryOf(c)!=='CU'?flagOf(countryOf(c))+' ':''}${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
  const nRev=regsD.length+chgTel.length+bdSol.length+blqPendN();
  const tile=(id,ico,t,n)=>`<button id="${id}" style="padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px">${ico}</span><span style="font-size:12px">${t}</span>${n?`<b style="font-size:12px">${n}</b>`:''}</button>`;
@@ -119,6 +119,10 @@ const sucPanelLink=(x,base)=>{const b=slash(String(base||'').replace(/[?#].*$/,'
 const linkMsgSuc=(x,link,cli)=>[`Hola, la app de ${x.nombre} cambió de dirección. Ábrela desde este enlace nuevo:`,sucPanelLink(x,link),'',LINK_HOW,...(cli?['','A tus clientes pásales este enlace (al instalar la app saldrá con tu nombre y tu logo):',sucClientLink(x,cli)]:[])].join('\n');
 const linkMsgGroup=p=>`📲 ${db.s.name}: la app cambió de dirección.\n\nClientes, ábranla desde aquí:\n${slash(p.link)}${p.sucLink?`\n\nSucursales:\n${slash(p.sucLink)}`:''}\n\nSu teléfono y su PIN siguen siendo los mismos. Instálenla otra vez (menú del navegador > Añadir a pantalla de inicio) y borren el icono viejo.`;
 const webAddress=v=>{const a=String(v||'').trim().replace(/\/+$/,'');return a&&!/^https?:\/\//.test(a)?'https://'+a:a};
+/* países: bandera + nombre (para la ficha y la lista de clientes) */
+const PAISES_D=[['CU','Cuba'],['US','Estados Unidos'],['ES','España'],['MX','México'],['CA','Canadá'],['GY','Guyana'],['PA','Panamá'],['DO','República Dominicana'],['PR','Puerto Rico'],['VE','Venezuela'],['CO','Colombia'],['EC','Ecuador'],['PE','Perú'],['AR','Argentina'],['CL','Chile'],['BR','Brasil'],['UY','Uruguay'],['CR','Costa Rica'],['GT','Guatemala'],['HN','Honduras'],['SV','El Salvador'],['NI','Nicaragua'],['BZ','Belice'],['JM','Jamaica'],['BS','Bahamas'],['HT','Haití'],['TT','Trinidad y Tobago'],['FR','Francia'],['IT','Italia'],['DE','Alemania'],['GB','Reino Unido'],['PT','Portugal'],['NL','Países Bajos'],['BE','Bélgica'],['CH','Suiza'],['SE','Suecia'],['RU','Rusia'],['UA','Ucrania'],['CN','China'],['IN','India'],['JP','Japón'],['KR','Corea del Sur'],['AE','Emiratos Árabes'],['TR','Turquía'],['AU','Australia'],['ZA','Sudáfrica'],['XX','Otro país']];
+const flagOf=c=>!c?'':c==='XX'?'🌐':String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+const countryOf=c=>(c&&c.country)||'CU';
 const portalPhone=p=>{const d=String(p||'').replace(/\D/g,'');return d.length===10&&d.startsWith('53')?d.slice(2):d};
 const digest=t=>{let a=5381,b=52711;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=(a*33^c)>>>0;b=(b*31+c)>>>0}return a.toString(36)+b.toString(36)+t.length};
 function randomText(n,abc){const out=[],max=256-256%abc.length;while(out.length<n)for(const x of crypto.getRandomValues(new Uint8Array(n)))if(x<max&&out.length<n)out.push(abc[x%abc.length]);return out.join('')}
@@ -357,6 +361,7 @@ V.client=id=>{
  <label for="n">Nombre</label><input id="n" value="${esc(c.name)}" ${c.branch?'readonly':''}>
  <label for="nk">Apodo (opcional)</label><input id="nk" value="${esc(c.nick)}">
  <label><input type="checkbox" id="nu" ${c.useNick?'checked':''}>Usar el apodo en facturas nuevas, mensajes y su app</label>
+ <label for="pais">País ${flagOf(countryOf(c))}</label><select id="pais">${PAISES_D.map(x=>`<option value="${x[0]}" ${x[0]===countryOf(c)?'selected':''}>${flagOf(x[0])} ${esc(x[1])}</option>`).join('')}</select>
  <label for="p">Teléfono</label><input id="p" type="tel" value="${esc(c.phone)}" ${c.branch?'readonly':''}>
  <label for="a">Dirección</label><textarea id="a" rows="2">${esc(c.address)}</textarea>
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
@@ -390,7 +395,7 @@ V.client=id=>{
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
   const bd=bdRead();if(bd===null)return toast('Revisa el cumpleaños: elige día y mes, y el año con 4 números.');
-  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipPro:$('#vip').checked&&($('#vpro').checked||$('#vsoc').checked),socio:$('#vip').checked&&$('#vsoc').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
+  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),country:$('#pais').value,address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipPro:$('#vip').checked&&($('#vpro').checked||$('#vsoc').checked),socio:$('#vip').checked&&$('#vsoc').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
@@ -662,7 +667,7 @@ V.regs=()=>{
   const r=regsD.find(x=>x.id===b.dataset.ra);if(!r)return;
   if(db.clients.some(c=>portalPhone(c.phone)===portalPhone(r.telefono)))return toast('Ya tienes un cliente con ese teléfono.');
   b.disabled=true;
-  const c={id:uid(),name:r.nombre,nick:r.apodo||'',useNick:!!r.apodo,phone:r.telefono,address:r.direccion,email:r.correo||'',province:r.provincia,birthday:r.cumple||'',portal:r.pinPropio?{ver:Date.now()}:newPin(),referredBy:r.ref||'',alta:new Date().toISOString(),origin:r.origen||'enlace'};
+  const c={id:uid(),name:r.nombre,nick:r.apodo||'',useNick:!!r.apodo,phone:r.telefono,country:r.pais||'CU',address:r.direccion,email:r.correo||'',province:r.provincia,birthday:r.cumple||'',portal:r.pinPropio?{ver:Date.now()}:newPin(),referredBy:r.ref||'',alta:new Date().toISOString(),origin:r.origen||'enlace'};
   if(r.pinPropio){
    // el servidor crea su cuenta con el PIN que él eligió; si falla, no creamos nada aquí
    try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:c.id})}catch(e){b.disabled=false;return toast(e.message)}
