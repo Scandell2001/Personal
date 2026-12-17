@@ -135,7 +135,7 @@ function calc(inv){
 }
 const has=v=>v!==undefined&&String(v).trim()!=='';
 /* saldo a favor: dinero del cliente que aún no se ha usado */
-const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste'};
+const FUND_KIND={compensacion:'Compensación por demora',deposito:'Depósito al fondo',sobrante:'Sobrante de un pago',uso:'Aplicado a una factura',devolucion:'Devolución del fondo',ajuste:'Ajuste',comision:'Comisión por compras de tus amigos'};
 /* el fondo conserva la moneda en que se depositó */
 const fundBal=id=>{const r={USD:0,CUP:0};for(const f of db.fund)if(f.clientId===id)r[f.cur]+=f.amount;r.USD=Math.round(r.USD*100)/100;r.CUP=Math.round(r.CUP*100)/100;return r};
 const hasFund=id=>{const b=fundBal(id);return b.USD>0||b.CUP>0};

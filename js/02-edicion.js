@@ -535,6 +535,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9g',titulo:'0.10.9 (beta) · Comisión para Socios',det:'Cada Socio gana el 10% de la ganancia de las facturas pagadas de sus referidos, en su Fondo, 7 días después del último pago. Solo cuenta si conoces el costo de la compra, y se anula si la factura se cancela. Cada comisión queda como gasto «Comisión de Socio» para que tus ganancias sean reales. En la ficha del Socio puedes marcar que prefiere el descuento y no la comisión. No aplica a clientes de sucursales.'},
  {id:'app:0.10.9f',titulo:'0.10.9 (beta) · «Lo que viene» para tus clientes',det:'En su Cuenta, tus clientes tienen ahora «Lo que viene»: una lista de lo que ya pueden usar (direcciones, otros países, niveles VIP, peso detallado) y de lo que estás preparando (app en inglés, pagos desde el extranjero, tutorial, comisión para Socios). Se actualiza cuando publiques una versión nueva de la app del cliente.'},
  {id:'app:0.10.9e',titulo:'0.10.9 (beta) · Clientes de otros países, varias direcciones y borradores',det:'Los clientes ahora eligen su país con bandera y prefijo al registrarse y al entrar (Cuba sigue igual). En la ficha del cliente puedes cambiar su país y en la lista ves su bandera. Cada cliente puede guardar varias direcciones de entrega («Mis direcciones»): la dirección que elige en un pedido decide qué sucursal lo atiende (tú atiendes tu provincia), y ves «Entregar en…» en la solicitud. Lo que escriben en el registro, en «Mis datos» y en el pedido ya no se pierde si minimizan la app. También: niveles VIP, VIP Pro y Socio, peso detallado, lista de bloqueos con sospecha por nombre y cumpleaños, y una bandeja única «Por revisar».'},
  {id:'app:0.10.9',titulo:'0.10.9 (beta) · Cumpleaños fijo, datos al día y envíos ordenados',det:'El cumpleaños que guarda un cliente ya no se cambia solo: pide el cambio y tú (o su sucursal) lo apruebas desde «Cambios por revisar». Los clientes actuales verán «Actualiza tus datos» para pasar su dirección a la plantilla nueva; te avisamos cuando cambien su dirección o su teléfono (el teléfono se cambia por solicitud). En Envíos, cada envío es una línea que se despliega.'},
@@ -698,6 +699,7 @@ function snd(kind){
 /* el navegador solo deja sonar después del primer toque */
 addEventListener('pointerdown',()=>{try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;SND.ctx=SND.ctx||new C();if(SND.ctx.state==='suspended')SND.ctx.resume()}catch(e){}},{passive:true});
 function novScan(){
+ try{comisionScan()}catch(e){}
  const first=!read(NOVK);
  const un0=novs.filter(n=>!n.leido&&!n.arch&&n.t!=='app').length;
  const want=[];

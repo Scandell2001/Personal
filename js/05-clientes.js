@@ -367,7 +367,7 @@ V.client=id=>{
  <label for="e">Correo electrónico</label><input id="e" type="email" value="${esc(c.email)}">
  <label>Cumpleaños (opcional)</label>${bdPicker(c.birthday)}
  <label><input type="checkbox" id="vip" ${c.vip?'checked':''}>Cliente VIP (tarifa especial por libra)</label>
- <div id="vipbox"><label><input type="checkbox" id="vsoc" ${c.socio?'checked':''}>Socio (honorario: 15 compras y 15 amigos activos)</label><label><input type="checkbox" id="vpro" ${c.vipPro?'checked':''}>Nivel VIP Pro (tarifa Pro de Ajustes)</label><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
+ <div id="vipbox"><label><input type="checkbox" id="vsoc" ${c.socio?'checked':''}>Socio (honorario: 15 compras y 15 amigos activos)</label><label><input type="checkbox" id="sdesc" ${c.socioDesc?'checked':''}>Este Socio prefiere el descuento y no la comisión (${REFP.comPct}% de la ganancia por compras de sus amigos)</label><label><input type="checkbox" id="vpro" ${c.vipPro?'checked':''}>Nivel VIP Pro (tarifa Pro de Ajustes)</label><p class="muted" style="margin:6px 0 0">Tarifa VIP por libra (USD). Vacío = la VIP de Ajustes o la normal.</p><div class="row"><div><label for="ve">Express</label><input id="ve" inputmode="decimal" placeholder="${esc(db.s.vipExpress||db.s.express)}" value="${esc(c.expressPrice)}"></div><div><label for="va">Carga</label><input id="va" inputmode="decimal" placeholder="${esc(db.s.vipAir||db.s.air)}" value="${esc(c.airPrice)}"></div><div><label for="vs">Marítimo</label><input id="vs" inputmode="decimal" placeholder="${esc(db.s.vipSea||db.s.sea)}" value="${esc(c.seaPrice)}"></div></div><label for="vd">VIP desde</label><input id="vd" type="date" value="${esc(c.vipSince||today())}"></div>
 `,!id)}
  <div class="actions"><button id="back">Volver</button><button class="pri" id="ok">Guardar cliente</button>${id?'<button class="del wide" id="rm">Eliminar cliente</button>':''}</div><div id="rmcl"></div>
  ${p?dt('sec-fondo','Fondo',fundBox(id)):''}
@@ -395,7 +395,7 @@ V.client=id=>{
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
   const bd=bdRead();if(bd===null)return toast('Revisa el cumpleaños: elige día y mes, y el año con 4 números.');
-  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),country:$('#pais').value,address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipPro:$('#vip').checked&&($('#vpro').checked||$('#vsoc').checked),socio:$('#vip').checked&&$('#vsoc').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
+  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),country:$('#pais').value,address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipPro:$('#vip').checked&&($('#vpro').checked||$('#vsoc').checked),socio:$('#vip').checked&&$('#vsoc').checked,socioDesc:$('#vip').checked&&$('#vsoc').checked&&!!($('#sdesc')&&$('#sdesc').checked),vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
@@ -689,7 +689,7 @@ V.refs=()=>{
 };
 
 /* ===== premios de referidos (solo clientes atendidos directamente) ===== */
-const REFP={bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30,vipBuys:5,proAt:10,proBuys:10,socioAt:15,socioBuys:15};
+const REFP={comPct:10,comDias:7,bono:5,maxBonos:10,vipAt:5,n1:10,p1:5,n2:15,p2:10,dias:30,vipBuys:5,proAt:10,proBuys:10,socioAt:15,socioBuys:15};
 const liveInv=c=>db.invoices.filter(i=>i.clientId===c.id&&!i.cancelled);
 const paidInvs=c=>liveInv(c).filter(i=>{const t=calc(i);return t.total>0&&t.due===0&&(i.payments||[]).length});
 const lastPaidDate=c=>paidInvs(c).reduce((m,i)=>(i.payments||[]).reduce((a,p)=>p.date>a?p.date:a,m),'');
@@ -733,6 +733,27 @@ function refApply(d,kind,tipo,exId){
  const sub=calc({...d,discount:''}).sub,amt=Math.round(sub*op.pct/100);
  d.discount=(amt/100).toFixed(2);d.refDisc={tipo,pct:op.pct};
  if(op.free){d.delivery=true;d.deliveryFeeCup='0'}
+}
+
+/* comisión de Socio: 10 % de la ganancia de las facturas pagadas de sus referidos, al Fondo (tras comDias de la última cobranza) */
+function comisionScan(){
+ let ch=0;const hoy=today();
+ for(const inv of db.invoices){
+  const c=db.clients.find(x=>x.id===inv.clientId);if(!c)continue;
+  const cm=inv.comision;
+  if(cm&&inv.cancelled&&!cm.rev){db.fund.push({id:uid(),clientId:cm.to,cur:'USD',amount:-cm.usd,kind:'ajuste',invoiceId:inv.id,date:hoy,note:'Comisión anulada '+inv.number});cm.rev=hoy;db.expenses=db.expenses.filter(e=>e.id!==cm.exp);ch++;continue}
+  if(cm||inv.cancelled||!c.referredBy||c.referredBy===c.id||c.branch)continue;
+  const r=db.clients.find(x=>x.id===c.referredBy);
+  if(!r||!r.socio||r.socioDesc||r.branch||(r.phone&&r.phone===c.phone))continue;
+  const m=money(inv);if(!m.real||!m.known||m.profit<=0)continue;
+  const last=(inv.payments||[]).reduce((a,p)=>p.date>a?p.date:a,'');
+  if(!last||(r.vipSince&&last<r.vipSince)||(new Date(hoy)-new Date(last))/864e5<REFP.comDias)continue;
+  const cents=Math.floor(m.profit*REFP.comPct/100);if(cents<=0)continue;
+  db.fund.push({id:uid(),clientId:r.id,cur:'USD',amount:cents/100,kind:'comision',invoiceId:inv.id,date:hoy,note:'Compra de '+callName(c)+' ('+inv.number+')'});
+  const ex=uid();db.expenses.push({id:ex,clientId:r.id,type:'Comisión de Socio',desc:'Compra de '+callName(c)+' ('+inv.number+')',date:hoy,account:'',amount:0,usdCents:cents});
+  inv.comision={to:r.id,usd:cents/100,date:hoy,exp:ex};ch++;
+ }
+ if(ch)save();return ch;
 }
 /* guarda solo si el descuento sigue ahí; si lo borraste a mano, el premio no se gasta */
 const refClean=d=>{if(d.refDisc&&!cents(d.discount))d.refDisc=null};
