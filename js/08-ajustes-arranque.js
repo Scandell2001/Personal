@@ -21,7 +21,7 @@ async function netCanUpdate(){
   await fetch(u?u+'?_='+Date.now():location.pathname+'?_net=1&_='+Date.now(),{cache:'no-store',signal:c.signal});clearTimeout(t);return true}
  catch(e){NET_SAY('Sin conexión: no se puede actualizar ahora. La app sigue funcionando con lo guardado.');const h=document.getElementById('hup');if(h){h.classList.remove('ask');h.textContent='↻'}return false}
 }
-async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()}
+async function forceUpdate(){if(!(await netCanUpdate()))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}try{localStorage.setItem('keep-place',JSON.stringify({t:Date.now(),v:view}))}catch(e){}location.reload()}
 V.settings=()=>{
  const s=db.s;
  const rateBox=(k,label)=>`<div><label for="r_${k}">${label}</label><input id="r_${k}" data-r="${k}" inputmode="decimal" value="${esc(s[k])}"></div>`;
@@ -121,9 +121,12 @@ $('#hset').onclick=()=>{draft=null;go('settings')};
 (()=>{const b=document.getElementById('hup');let t;b.onclick=()=>{if(b.classList.contains('ask')){b.textContent='Actualizando…';forceUpdate();return}b.classList.add('ask');b.textContent='¿Actualizar?';clearTimeout(t);t=setTimeout(()=>{b.classList.remove('ask');b.textContent='↻'},3500)}})();
 
 if(fixLinks(atNew()))setTimeout(()=>toast('Enlaces de las apps actualizados a los nombres nuevos.'),1800);
+/* tras «Actualizar» se queda en la misma pantalla y sin pedir el PIN (solo si se acaba de pedir) */
+let kept=null;try{const k=JSON.parse(localStorage.getItem('keep-place')||'null');localStorage.removeItem('keep-place');if(k&&Date.now()-k.t<90000&&Date.now()>=k.t&&Array.isArray(k.v))kept=k}catch(e){}
+if(kept){view=kept.v}
 history.replaceState({v:view,n:0},'');
 render();
-lock();
+if(!kept)lock();
 if(damaged)setTimeout(()=>toast('Tus datos guardados estaban dañados y la app abrió vacía. Dejé una copia aparte para intentar recuperarlos.'),1200);
 addEventListener('online',()=>syncSoon(500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncSoon(500);loadReqs()}});
