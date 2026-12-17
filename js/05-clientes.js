@@ -180,6 +180,7 @@ function portalData(c){
  const owing=mine.filter(i=>!i.cancelled&&calc(i).due);
  const vs=c.vip?vipStats(c):null;
  return {nombre:firstName(callName(c))||callName(c),compras:purchases(c.id).n,fondo:portalFund(c.id),
+  envios:SVC.filter(k=>parseFloat(db.s[k])>0),
   vip:vs?{nivel:c.socio?'Socio':c.vipPro?'Pro':'VIP',...(c.socio?{socio:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,tarifas:['express','air','sea'].filter(k=>num(db.s[k])).map(k=>({k,nombre:SVC_NAME[k],normal:String(db.s[k]),tuya:String(ratePrice(c,k))})),...(c.socio?{modo:c.socioDesc?'descuento':'comision',comPct:REFP.comPct,comVence:REFP.comVence,comTotal:usd(Math.round(db.invoices.filter(i=>i.comision&&i.comision.to===c.id&&!i.comision.rev).reduce((a,i)=>a+i.comision.usd,0)*100))}:{}),ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
   mensajes:(c.appMsgs||[]).slice(-10),

@@ -317,7 +317,7 @@ V.inv=async id=>{
  ${aclBox(inv)}${claimCard(inv)}
  <h3>Cobro</h3>
  ${(inv.payments||[]).map((p,n)=>`<div class="item"><div>${esc(p.method)}${p.viaSuc?` · vía ${esc(p.viaSuc)}`:''}<small>${fdate(p.date)}${p.cur==='CUP'?`, ${Math.round(p.amount).toLocaleString('en-US')} CUP${p.rate?' a '+num(p.rate):''}`:''}${p.got?`, recibido ${amountText(walletOf(p.method),p.got)}`:''}${p.tip?`, propina ${usd(p.tip)}`:''}</small></div><div class="r">${usd(p.usdCents)} <button class="del" data-rmp="${n}" aria-label="Quitar pago">✕</button></div></div>`).join('')}
- ${(inv.payments||[]).length&&!inv.cancelled&&(cli(inv).phone||cli(inv).email)?`<h4 style="margin:12px 0 4px">Enviar comprobante de recibido</h4>${sendRow('rcp',inv)}`:''}
+ ${(inv.payments||[]).length&&!inv.cancelled&&(cli(inv).phone||cli(inv).email)?`<h4 style="margin:12px 0 4px">Enviar recibo de lo ya cobrado</h4><p class="muted" style="margin:0 0 6px">Para <b>confirmarle</b> al cliente los pagos que ya recibiste.</p>${sendRow('rcp',inv)}`:''}
  ${!inv.cancelled&&t.due?`
   <div id="prows"></div>
   <button class="wide" id="padd">+ Añadir otra forma de pago</button>
@@ -325,8 +325,8 @@ V.inv=async id=>{
   <p class="eq" id="pt"></p>
   <div id="over"></div>
   <div class="actions"><button id="addp">Añadir pago</button><button class="pri" id="full">Pagada (Completa)</button>${hasFund(inv.clientId)?`<button class="gold wide" id="usec">Aplicar Fondo (${fundText(fundBal(inv.clientId))})</button>`:''}</div><div id="fapp"></div>`:''}
- ${!inv.cancelled&&t.due&&(cli(inv).phone||cli(inv).email)?`<h3>Confirmar el pago con el cliente</h3>
- <p class="muted">Le envías el total y los datos de pago de lo que eligió${(inv.payMethods||[]).length?' ('+esc(inv.payMethods.join(', '))+')':''}.</p>
+ ${!inv.cancelled&&t.due&&(cli(inv).phone||cli(inv).email)?`<h3>Pedir el pago al cliente</h3>
+ <p class="muted">Para <b>cobrar</b>: le envías el total (lo que falta) y los datos de pago de lo que eligió${(inv.payMethods||[]).length?' ('+esc(inv.payMethods.join(', '))+')':''}.</p>
  ${sendRow('pcf',inv)}`:''}
 <h3>Tu ganancia (privado)</h3>
  ${isShip(inv)?'':storeCost(inv).shared?`<p>Tu parte en las compras en tienda: ${usd(storeCost(inv).cents)}</p>`:`<label for="cs">Lo que te cobró la tienda (USD)</label><input id="cs" inputmode="decimal" value="${esc(inv.costStore)}">`}
