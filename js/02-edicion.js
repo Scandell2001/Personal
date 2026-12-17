@@ -540,6 +540,7 @@ function bdDays(v,now=new Date()){
  return {days:Math.round((n-t0)/864e5),age:p.y?yr-p.y:null,year:yr};
 }
 const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de '+p.y:''):''};
+const bdMonthN=()=>{const n=new Date();return bdList(31).filter(x=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+x.b.days);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
 const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
 let bdAt=0;

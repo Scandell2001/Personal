@@ -37,17 +37,21 @@ function shipInfoHtml(inv){
 }
 const shipRank=s=>{const k=ORDER.indexOf(s.status);return k>=5?9:k};
 let shipForm=null,shipAdd=null;
+const shipStoreOf=it=>(storeLbl(it)||'').trim()||'Otra';
+const sameStore=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+/* tiendas para filtrar: las de siempre y los nombres que usaron los clientes en artículos sin enviar (se quitan solas cuando ya no quedan compras) */
+const shipStoreList=free=>{const out=[...STORES];for(const f of free){const n=shipStoreOf(f.it);if(n!=='Otra'&&!out.some(x=>sameStore(x,n)))out.push(n)}if(free.some(f=>shipStoreOf(f.it)==='Otra'))out.push('Otra');return out};
 V.ships=()=>{
  const list=shipAll().slice().sort((a,b)=>shipRank(a)-shipRank(b)||String(b.date).localeCompare(String(a.date)));
  const free=shipFree();
  const group=(arr0,attr,sel)=>{let arr=arr0;
-  if(sel&&shipForm&&!shipForm.all){const st=shipForm.store==='Otra'?'Otra':shipForm.store;arr=arr.filter(f=>sel.has(f.it.sid||'')||(st==='Otra'?!STORES.includes(f.it.store):f.it.store===st))}
+  if(sel&&shipForm&&!shipForm.all){arr=arr.filter(f=>sel.has(f.it.sid||'')||sameStore(shipStoreOf(f.it),shipForm.store))}
   const by=new Map();for(const f of arr){if(!by.has(f.inv.id))by.set(f.inv.id,[]);by.get(f.inv.id).push(f)}
-  return [...by.values()].map(g=>`<div class="line"><div class="row" style="align-items:center"><b style="flex:1;min-width:0">${esc(cli(g[0].inv).name)} · ${esc(g[0].inv.number)}</b><button type="button" data-vf="${esc(g[0].inv.id)}" style="min-height:34px;padding:0 12px">Ver factura</button></div>${g.map(f=>{const sid=f.it.sid||'n:'+g[0].inv.id+':'+g.indexOf(f);return `<label><input type="checkbox" ${attr}="${esc(sid)}" data-i="${esc(f.inv.id)}" data-k="${f.inv.items.indexOf(f.it)}" ${sel&&sel.has(sid)?'checked':''}>${esc(artText(f.it))}${f.it.store?' <span class="note stchip">'+esc(f.it.store)+'</span>':''}</label>`}).join('')}</div>`).join('')||'<p class="empty">No hay artículos sin envío.</p>';
+  return [...by.values()].map(g=>`<div class="line"><div class="row" style="align-items:center"><b style="flex:1;min-width:0">${esc(cli(g[0].inv).name)} · ${esc(g[0].inv.number)}</b><button type="button" data-vf="${esc(g[0].inv.id)}" style="min-height:34px;padding:0 12px">Ver factura</button></div>${g.map(f=>{const sid=f.it.sid||'n:'+g[0].inv.id+':'+g.indexOf(f);return `<label><input type="checkbox" ${attr}="${esc(sid)}" data-i="${esc(f.inv.id)}" data-k="${f.inv.items.indexOf(f.it)}" ${sel&&sel.has(sid)?'checked':''}>${esc(artText(f.it))}<span class="note stchip">${esc(shipStoreOf(f.it))}</span></label>`}).join('')}</div>`).join('')||'<p class="empty">No hay artículos sin envío.</p>';
  };
  const f=shipForm;
  const form=f?`<div class="line"><h3>Nuevo envío</h3>
-  <div class="row"><div><label for="sf_s">Tienda</label><select id="sf_s">${[...STORES,'Otra'].map(x=>`<option ${x===f.store?'selected':''}>${x}</option>`).join('')}</select></div>
+  <div class="row"><div><label for="sf_s">Tienda</label><select id="sf_s">${(()=>{const l=shipStoreList(free);if(!l.some(x=>sameStore(x,f.store)))f.store=l[0];return l.map(x=>`<option ${sameStore(x,f.store)?'selected':''}>${esc(x)}</option>`).join('')})()}</select></div>
   <div><label for="sf_st">Estado</label><select id="sf_st">${SHIP_ST.map(x=>`<option ${x===f.status?'selected':''}>${x}</option>`).join('')}</select></div></div>
   <div id="sf_ow" ${f.store==='Otra'?'':'hidden'}><label for="sf_o">Nombre de la tienda</label><input id="sf_o" value="${esc(f.other)}"></div>
   <label for="sf_t">Número de seguimiento</label><input id="sf_t" value="${esc(f.tracking)}">
