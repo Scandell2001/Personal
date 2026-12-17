@@ -4,7 +4,8 @@ const purchases=id=>{
  const all=db.invoices.filter(i=>i.clientId===id&&!i.cancelled);
  const list=all.filter(i=>!isShip(i)).sort((a,b)=>b.date.localeCompare(a.date)||b.number.localeCompare(a.number));
  const gifts=db.expenses.filter(x=>x.clientId===id).sort((a,b)=>b.date.localeCompare(a.date));
- return {all,list,gifts,n:list.length,total:all.reduce((a,i)=>a+calc(i).total,0),due:all.reduce((a,i)=>a+calc(i).due,0),
+ const paid=all.filter(i=>{const t=calc(i);return t.total>0&&t.due===0});
+ return {all,list,gifts,n:list.length,paidTotal:paid.reduce((a,i)=>a+calc(i).total,0),paidN:paid.filter(i=>!isShip(i)).length,total:all.reduce((a,i)=>a+calc(i).total,0),due:all.reduce((a,i)=>a+calc(i).due,0),
   profit:all.reduce((a,i)=>{const m=money(i);return a+(m.known&&m.real?m.profit:0)},0)-gifts.reduce((a,x)=>a+x.usdCents,0),last:list.length?list[0].date:''};
 };
 const times=n=>`${n} compra${n===1?'':'s'}`;
@@ -31,9 +32,9 @@ V.clients=()=>{
  sumCur={label:'Resumen de clientes',html:()=>{
   const g=k=>groups.find(x=>x.k===k).rows.length,deuda=real.reduce((a,x)=>a+x.p.due,0);
   return `<div class="totals"><div class="tot lk" data-cg="todos" role="button" tabindex="0"><span>Clientes</span><b>${real.length}</b><small>${g('vip')} VIP</small></div><div class="tot lk" data-cg="deuda" role="button" tabindex="0"><span>Con deuda</span><b>${g('deuda')}</b><small>${usd(deuda)}</small></div><div class="tot lk" data-cg="aldia" role="button" tabindex="0"><span>Al día</span><b>${g('aldia')}</b><small>sin saldo</small></div><div class="tot lk" data-cg="inactivo" role="button" tabindex="0"><span>Inactivos</span><b>${g('inactivo')}</b><small>más de 60 días</small></div></div>
-  <h4 style="margin:14px 0 4px">Los que más han comprado</h4>${top(x=>x.p.total,0).map(x=>trow(x,usd(x.p.total),times(x.p.n))).join('')||'<p class="empty">Aún no hay compras.</p>'}
+  <h4 style="margin:14px 0 4px">Los que más han comprado <small style="font-weight:400">(facturas ya pagadas)</small></h4>${top(x=>x.p.paidTotal,0).map(x=>trow(x,usd(x.p.paidTotal),times(x.p.paidN))).join('')||'<p class="empty">Aún no hay compras.</p>'}
   <h4 style="margin:14px 0 4px">Los que más ganancia generaron</h4>${top(x=>x.p.profit,0).map(x=>trow(x,usd(x.p.profit),times(x.p.n))).join('')||'<p class="empty">Aún no hay ganancia cobrada.</p>'}
-  <h4 style="margin:14px 0 4px">Los más frecuentes</h4>${top(x=>x.p.n,0).map(x=>trow(x,times(x.p.n),'Última: '+(x.p.last||'—'))).join('')||'<p class="empty">Aún no hay compras.</p>'}
+  <h4 style="margin:14px 0 4px">Los más frecuentes</h4>${top(x=>x.p.paidN,0).map(x=>trow(x,times(x.p.paidN),'Última: '+(x.p.last||'—'))).join('')||'<p class="empty">Aún no hay compras.</p>'}
   <h4 style="margin:14px 0 4px">Clientes por sucursal</h4>${(dir?[{k:dir.k,l:dir.l,n:dir.rows.length},...brRank]:brRank).map((b,i)=>`<div class="line lkr" data-cg="${esc(b.k)}" role="button" tabindex="0" style="display:flex;justify-content:space-between"><span>${esc(b.l)}${i===0&&b.n?' 🏆':''}</span><b>${b.n}</b></div>`).join('')||'<p class="empty">Aún no hay sucursales.</p>'}`},bind:pn=>{pn.querySelectorAll('[data-cg]').forEach(x=>x.onclick=()=>{clientOpen=x.dataset.cg;sumOpen=false;render();const e=document.querySelector('.acg.open');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})});pn.querySelectorAll('[data-cc]').forEach(x=>x.onclick=()=>{backTo=['clients'];go('client',x.dataset.cc)})}};
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
@@ -173,7 +174,7 @@ function portalData(c){
   vip:vs?{desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
   regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
   mensajes:(c.appMsgs||[]).slice(-10),
-  ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),vipInvita:refActives(c)>=REFP.vipAt&&!c.vip,hijos:refKids(c).length},
+  ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),vipInvita:refActives(c)>=REFP.vipAt&&!c.vip,hijos:refKids(c).length,amigos:refKids(c).map(k=>({n:firstName(callName(k)),c:paidInvs(k).length,a:refActive(k)})),vipVentajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)},
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
 }
 const provCfg=()=>{const p=portal();return {propias:Array.isArray(p.propias)?p.propias:['Holguín'],pronto:Array.isArray(p.pronto)?p.pronto:['La Habana']}};
@@ -649,7 +650,7 @@ V.regs=()=>{
 };
 V.refs=()=>{
  app.innerHTML=`<h2>Clientes con referidos</h2><p class="muted">Quién invitó a quién con su enlace «Invita y gana». Ordenado por cantidad de amigos que ya tienen acceso.</p>
- ${refSummaryRows().length?`<h3>Tus clientes directos: premios</h3>${refSummaryRows().map(r=>`<div class="card"><b>${esc(callName(r.x))}</b><small>${r.k.length} ${r.k.length===1?'referido':'referidos'} · ${refActives(r.x)} activos (compra en los últimos ${REFP.dias} días) · ${refBonos(r.x)} bonos de ${REFP.bono} % por usar${refTier(r.x)?' · descuento por nivel: '+refTier(r.x)+' %':''}</small></div>`).join('')}<h3>Todos los referidos</h3>`:''}
+ ${refSummaryRows().length?`<h3>Tus clientes directos: premios</h3>${refSummaryRows().map(r=>`<div class="card"><b>${esc(callName(r.x))}</b><small>${r.k.length} ${r.k.length===1?'referido':'referidos'} · ${refActives(r.x)} activos (compra en los últimos ${REFP.dias} días) · ${refBonos(r.x)} bonos de ${REFP.bono}% por usar${refTier(r.x)?' · descuento por nivel: '+refTier(r.x)+'%':''}</small></div>`).join('')}<h3>Todos los referidos</h3>`:''}
  ${refsD.length?refsD.map(g=>`<details><summary style="color:inherit"><span>${esc(g.nombre||'Cliente')}${g.deSucursal?' <span class="chip">sucursal</span>':''}</span><span>${g.total} ${g.total===1?'invitado':'invitados'} · ${g.pidieron} con pedido</span></summary>${g.invitados.map(x=>`<div class="line">${esc(x.nombre)}<small>${esc(x.estado)} · ${esc(fdate(String(x.fecha).slice(0,10)))}</small></div>`).join('')}</details>`).join(''):'<p class="empty">Todavía nadie ha invitado a nadie.</p>'}
  <p class="muted">Por ahora solo contamos. Los premios los definimos después.</p>`;
 };
@@ -672,13 +673,13 @@ const usedWelcomeBEnvio=c=>db.invoices.some(i=>i.clientId===c.id&&!i.cancelled&&
 /* opciones disponibles para una factura: solo se aplica UNA por factura */
 function refOptions(c,kind,exId){
  const o=[];if(!c)return o;
- const t=refTier(c);if(t)o.push({tipo:'nivel',pct:t,label:`Descuento por referidos activos (${t} %)`});
- if(refBonos(c)>0)o.push({tipo:'bono',pct:REFP.bono,label:`Bono por referido (${REFP.bono} %) · te quedan ${refBonos(c)}`});
+ const t=refTier(c);if(t)o.push({tipo:'nivel',pct:t,label:`Descuento por referidos activos (${t}%)`});
+ if(refBonos(c)>0)o.push({tipo:'bono',pct:REFP.bono,label:`Bono por referido (${REFP.bono}%) · te quedan ${refBonos(c)}`});
  if(c.referredBy&&kind!=='envio'&&firstOrder(c,exId)){
-  o.push({tipo:'bienvenidaA',pct:10,label:'Bienvenida: 10 % en su primer pedido'});
-  o.push({tipo:'bienvenidaB',pct:5,label:'Bienvenida: 5 % en el pedido (y luego 5 % en el envío + delivery gratis)'});
+  o.push({tipo:'bienvenidaA',pct:10,label:'Bienvenida: 10% en su primer pedido'});
+  o.push({tipo:'bienvenidaB',pct:5,label:'Bienvenida: 5% en el pedido (y luego 5% en el envío + delivery gratis)'});
  }
- if(c.referredBy&&kind==='envio'&&usedWelcomeB(c)&&!usedWelcomeBEnvio(c))o.push({tipo:'bienvenidaB-envio',pct:5,free:true,label:'Bienvenida: 5 % en el envío + delivery gratis'});
+ if(c.referredBy&&kind==='envio'&&usedWelcomeB(c)&&!usedWelcomeBEnvio(c))o.push({tipo:'bienvenidaB-envio',pct:5,free:true,label:'Bienvenida: 5% en el envío + delivery gratis'});
  return o;
 }
 const refBest=o=>o.slice().sort((a,b)=>b.pct-a.pct)[0];
@@ -686,7 +687,7 @@ function refBoxHtml(d,kind,exId){
  const c=db.clients.find(x=>x.id===d.clientId),o=refOptions(c,kind,exId);
  if(!o.length)return '';
  const b=refBest(o),on=d.refDisc&&d.refDisc.tipo;
- return `<div class="card" style="border:2px solid var(--gold)"><b>🎁 Premios de referidos</b><small>Solo se aplica uno por factura. El mayor es ${b.pct} %.</small>${on?`<small>Aplicado: ${esc((o.find(x=>x.tipo===on)||{label:on}).label)}</small>`:''}
+ return `<div class="card" style="border:2px solid var(--gold)"><b>🎁 Premios de referidos</b><small>Solo se aplica uno por factura. El mayor es ${b.pct}%.</small>${on?`<small>Aplicado: ${esc((o.find(x=>x.tipo===on)||{label:on}).label)}</small>`:''}
  ${o.map(x=>`<button type="button" class="${x===b?'gold':''}" data-rd="${esc(x.tipo)}" style="margin-top:8px">${esc(x.label)}${x===b?' · recomendado':''}</button>`).join('')}
  ${on?'<button type="button" data-rd="" style="margin-top:8px">Quitar el premio</button>':''}</div>`;
 }

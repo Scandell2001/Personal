@@ -156,7 +156,7 @@ V.edit=id=>{
  <div id="fees"></div>
  </section><section class="stp" data-s="3">
  <h3>Cargos y descuento (USD)</h3>
- <label for="tax">Taxes (0.50 hasta 5 USD, 10 % por encima)</label>
+ <label for="tax">Taxes (0.50 hasta 5 USD, 10% por encima)</label>
  <div class="row"><input id="tax" inputmode="decimal" value="${esc(d.taxManual?d.tax:'')}"><button id="auto" style="flex:0 0 auto">Automático</button></div>
  <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
  <div id="rdbox">${refBoxHtml(d,'pedido',old&&old.id)}</div>
@@ -523,8 +523,9 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.8',titulo:'0.10.8 (beta) · Referidos más claros y resumen de clientes',det:'Tus clientes ahora tienen una página «Invita y gana» ordenada en paneles: qué gana cada uno, niveles con requisitos, programa VIP con sus ventajas y sus amigos con las compras pagadas. Su cuenta está en secciones desplegables. En el Resumen de clientes, «Los que más han comprado» y «Los más frecuentes» cuentan solo facturas ya pagadas.'},
  {id:'app:0.10.7',titulo:'0.10.7 (beta) · Registro automático de clientes',det:'Los clientes se registran solos (nombre, apellidos, dirección completa, cumpleaños opcional y su propio PIN) y entran de una vez. Te aparecen en Clientes con la etiqueta «Nuevo» 3 días y en su ficha ves cómo llegaron (enlace de la tienda, referido o app). Puedes volver a aprobar a mano en Ajustes > App de clientes. Nueva página «Privacidad y términos» para tus clientes.'},
- {id:'app:0.10.6',titulo:'0.10.6 (beta) · Premios de referidos',det:'En la factura (pedido o envío) sale «Premios de referidos» con lo que le toca al cliente: bienvenida (10 % o 5 %+5 % con delivery gratis), bono de 5 % por referido, y descuento por nivel (5 % con 10 activos, 10 % con 15). Se aplica uno por factura, el mayor recomendado. A los 5 activos le sale la invitación VIP.'},
+ {id:'app:0.10.6',titulo:'0.10.6 (beta) · Premios de referidos',det:'En la factura (pedido o envío) sale «Premios de referidos» con lo que le toca al cliente: bienvenida (10% o 5%+5% con delivery gratis), bono de 5% por referido, y descuento por nivel (5% con 10 activos, 10% con 15). Se aplica uno por factura, el mayor recomendado. A los 5 activos le sale la invitación VIP.'},
  {id:'app:0.10.5',titulo:'0.10.5 (beta) · Referidos',det:'Cada cliente tiene su enlace «Invita y gana». Quien lo abre pide su acceso con su provincia; la sucursal o tú lo aprueban con un toque y se crea su cliente con PIN. En Clientes: «Solicitudes de acceso» y «Clientes con referidos».'},
  {id:'app:0.10.4',titulo:'0.10.4 (beta) · Aclaraciones y Envíos',det:'Las aclaraciones llegan al cliente ancladas a su factura y puede responder ahí; nuevo menú «Cómo enviarlo». En Envíos, la lista se filtra por la tienda elegida y cada factura tiene «Ver factura», que ahora muestra los artículos agrupados por tienda.'},
  {id:'app:0.10.3',titulo:'0.10.3 (beta) · Envíos',det:'Nueva pantalla Envíos: cada número de seguimiento tiene sus artículos (de una o varias facturas). Al cambiar su estado se actualiza cada artículo, el cliente lo ve y recibe el aviso, y tú ves qué llegó a la agencia.'},

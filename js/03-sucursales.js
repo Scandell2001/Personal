@@ -313,7 +313,7 @@ function accountLines(c,sel,cup){
  const ct=brandOf(c).contact;
  return METHODS.map(m=>({m,info:((db.accounts[m]||'').trim()+(((db.s.holders||{})[m]||'').trim()?'\nTitular: '+db.s.holders[m].trim():'')).trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
   a=m_note(a);
-  if(a.m.startsWith('Transferencia')&&transferPct()){const p=transferPct();a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')} %`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
+  if(a.m.startsWith('Transferencia')&&transferPct()){const p=transferPct();a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')}%`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
   return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
  });
 }
@@ -340,7 +340,7 @@ function payInfo(inv){
  return ms.map(m=>{
   const cup=m.includes('CUP'),pct=m.startsWith('Transferencia')?transferPct():0;
   let monto='',baseT='',cargoT='';
-  if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);baseT=cupText(base);cargoT=pct?cupText(base*pct/100):'';monto=pct?`${baseT} + ${String(pct).replace('.',',')} % de cargo = ${cupText(tot)}`:baseT;var total=cupText(tot)}else monto='(falta la tasa)'}
+  if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);baseT=cupText(base);cargoT=pct?cupText(base*pct/100):'';monto=pct?`${baseT} + ${String(pct).replace('.',',')}% de cargo = ${cupText(tot)}`:baseT;var total=cupText(tot)}else monto='(falta la tasa)'}
   else{monto=usd(t.due);var total=usd(t.due)}
   return {m,nombre:mNice(m),emo:M_EMO[m]||'💰',addr:(db.accounts[m]||'').trim(),holder:((db.s.holders||{})[m]||'').trim(),monto,total,baseT,cargoT,pct,efectivo:m.startsWith('Efectivo'),cup};
  });
@@ -357,7 +357,7 @@ function payMsg(inv,ch){
    L.push('','━━━━━━━━━━━━━━',`${p.emo} *${ps.length>1?'PAGO '+(n+1)+' · ':''}${p.nombre.toUpperCase()}*`);
    if(p.efectivo)L.push(p.addr?p.addr:'Pagas en efectivo al entregar.',`Monto: \`\`\`${p.monto}\`\`\``);
    else{
-    if(p.cargoT)L.push(`Monto: \`\`\`${p.baseT}\`\`\``,`Cargo extra (${String(p.pct).replace('.',',')} %): \`\`\`${p.cargoT}\`\`\``,`Total a transferir: *${p.total}*`);
+    if(p.cargoT)L.push(`Monto: \`\`\`${p.baseT}\`\`\``,`Cargo extra (${String(p.pct).replace('.',',')}%): \`\`\`${p.cargoT}\`\`\``,`Total a transferir: *${p.total}*`);
     else L.push(`Monto: \`\`\`${p.monto}\`\`\``);
     if(p.addr)L.push(`${p.m==='Zelle'||p.m==='PayPal'?'Enviar a':'Cuenta'}: \`\`\`${p.addr.replace(/\n+/g,' · ')}\`\`\``);
     if(p.holder)L.push(`Titular: \`\`\`${p.holder}\`\`\``);

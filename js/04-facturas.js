@@ -405,7 +405,7 @@ V.inv=async id=>{
    const used=rows.filter(r=>amt(r)>0),rate=rateNow();
    const cents_=used.reduce((a,r)=>a+(isCupM(r.m)?(rate?Math.round(eff(r)/rate*100):0):Math.round(amt(r)*100)),0);
    const fee=used.filter(r=>isFee(r.m)).reduce((a,r)=>a+amt(r)-eff(r),0);
-   $('#pt').textContent=used.length>1||used.some(r=>isCupM(r.m))?`Abonado a la factura ≈ ${usd(cents_)}. Falta ${usd(Math.max(0,calc(inv).due-cents_))}.${fee>0?` Del monto recibido, ${cupText(fee)} son el cargo (${String(transferPct()).replace('.',',')} %): se queda en tu tarjeta.`:''}`:'';
+   $('#pt').textContent=used.length>1||used.some(r=>isCupM(r.m))?`Abonado a la factura ≈ ${usd(cents_)}. Falta ${usd(Math.max(0,calc(inv).due-cents_))}.${fee>0?` Del monto recibido, ${cupText(fee)} son el cargo (${String(transferPct()).replace('.',',')}%): se queda en tu tarjeta.`:''}`:'';
   };
   const draw=()=>{
    $('#prows').innerHTML=rows.map((r,n)=>`<div class="row" style="align-items:end"><div><label for="pm${n||''}">Método</label><select id="pm${n||''}" data-n="${n}">${MM.map(m=>`<option ${m===r.m?'selected':''}>${m}</option>`).join('')}</select></div><div><label for="pa${n||''}">${isFee(r.m)?'Monto que llegó a tu tarjeta (CUP, con el cargo)':'Monto en '+(isCupM(r.m)?'CUP':'USD')}</label><input id="pa${n||''}" data-a="${n}" inputmode="decimal" value="${esc(r.a)}"${isFee(r.m)&&rateNow()?` placeholder="Ej.: ${esc(String(Math.round(dueNow(true)*(1+transferPct()/100))))}"`:''}></div>${rows.length>1?`<button class="del" style="flex:0 0 46px;margin:0" data-x="${n}" aria-label="Quitar esta línea">✕</button>`:''}</div>`).join('');
