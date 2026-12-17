@@ -523,6 +523,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9',titulo:'0.10.9 (beta) · Cumpleaños fijo, datos al día y envíos ordenados',det:'El cumpleaños que guarda un cliente ya no se cambia solo: pide el cambio y tú (o su sucursal) lo apruebas desde «Cambios por revisar». Los clientes actuales verán «Actualiza tus datos» para pasar su dirección a la plantilla nueva; te avisamos cuando cambien su dirección o su teléfono (el teléfono se cambia por solicitud). En Envíos, cada envío es una línea que se despliega.'},
  {id:'app:0.10.8',titulo:'0.10.8 (beta) · Referidos más claros y resumen de clientes',det:'Tus clientes ahora tienen una página «Invita y gana» ordenada en paneles: qué gana cada uno, niveles con requisitos, programa VIP con sus ventajas y sus amigos con las compras pagadas. Su cuenta está en secciones desplegables. En el Resumen de clientes, «Los que más han comprado» y «Los más frecuentes» cuentan solo facturas ya pagadas.'},
  {id:'app:0.10.7',titulo:'0.10.7 (beta) · Registro automático de clientes',det:'Los clientes se registran solos (nombre, apellidos, dirección completa, cumpleaños opcional y su propio PIN) y entran de una vez. Te aparecen en Clientes con la etiqueta «Nuevo» 3 días y en su ficha ves cómo llegaron (enlace de la tienda, referido o app). Puedes volver a aprobar a mano en Ajustes > App de clientes. Nueva página «Privacidad y términos» para tus clientes.'},
  {id:'app:0.10.6',titulo:'0.10.6 (beta) · Premios de referidos',det:'En la factura (pedido o envío) sale «Premios de referidos» con lo que le toca al cliente: bienvenida (10% o 5%+5% con delivery gratis), bono de 5% por referido, y descuento por nivel (5% con 10 activos, 10% con 15). Se aplica uno por factura, el mayor recomendado. A los 5 activos le sale la invitación VIP.'},
@@ -568,25 +569,59 @@ const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de 
 const bdMonthN=()=>{const n=new Date();return bdList(31).filter(x=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+x.b.days);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
 const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
-let bdAt=0;
+let bdAt=0,bdSol=[],chgTel=[];
+async function syncCambios(){
+ try{
+  const d=await reqCall('/api/dueno/cambios');let ch=false;const vistos=[];
+  for(const x of d.cambios){
+   const c=db.clients.find(k=>k.id===x.cliente);vistos.push(x.id);
+   if(c&&x.tipo==='direccion'&&!c.branch&&c.address!==x.despues){c.address=x.despues;ch=true}
+   if(c&&x.tipo==='telefono'&&!c.branch&&c.phone!==x.despues){c.phone=x.despues;ch=true}
+   const nm=c?callName(c):x.nombre||'Un cliente';
+   if(!novs.some(n=>n.id==='cambio:'+x.id))novs.push({leido:false,arch:false,ts:Date.now(),t:'cambio',id:'cambio:'+x.id,titulo:x.tipo==='direccion'?nm+' cambió su dirección':nm+' cambió su teléfono',det:x.tipo==='direccion'?'Ahora: '+x.despues+'. Revisa antes de enviarle algo.':'Pasó de '+x.antes+' a '+x.despues+'.',go:c?['client',c.id]:['clients']})
+  }
+  if(vistos.length){try{await reqCall('/api/dueno/cambios-visto',{ids:vistos})}catch(e){}ch=true}
+  const tel=d.telefonos.filter(x=>x.sol&&x.sol.nuevo);const chs=JSON.stringify(tel)!==JSON.stringify(chgTel);chgTel=tel;
+  if(ch){save();novSave();}
+  if(ch||chs){try{novScan()}catch(e){}if(['chg','clients','menu'].includes(view[0]))render()}
+ }catch(e){}
+}
 async function syncCumples(force){
  const p=portal();
  if(!p.server||!p.key||navigator.onLine===false)return;
  if(!force&&Date.now()-bdAt<60000)return;
  try{
-  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();let ch=false;
+  const d=await reqCall('/api/dueno/cumples');bdAt=Date.now();syncCambios();let ch=false;
   for(const x of d.cumples){const c=db.clients.find(k=>k.id===x.id);if(c&&c.birthday!==x.cumple){c.birthday=x.cumple;ch=true}}
-  if(ch){save();if(view[0]==='bday'||view[0]==='menu')render()}
+  const sol=d.cumples.filter(x=>x.sol&&x.sol.nuevo).map(x=>({id:x.id,nombre:x.nombre,actual:x.cumple,sol:x.sol,suc:x.sucursalNombre||''}));
+  const chs=JSON.stringify(sol)!==JSON.stringify(bdSol);bdSol=sol;
+  if(ch)save();
+  if(ch||chs){if(chs)try{novScan()}catch(e){}if(view[0]==='bday'||view[0]==='menu')render()}
  }catch(e){}
 }
+V.chg=()=>{
+ const tel=chgTel;
+ app.innerHTML=`<h2>Cambios por revisar</h2><p class="muted">Tus clientes piden cambiar un dato que protege su cuenta. Tú decides.</p>
+ ${tel.map((x,i)=>`<div class="line"><b>📱 ${esc(x.nombre)}</b>${x.sucursalNombre?` <small>· ${esc(x.sucursalNombre)}</small>`:''}<small style="display:block">Teléfono ahora: ${esc(x.telefono)} · Pide: <b>${esc(x.sol.nuevo)}</b></small><small style="display:block">Motivo: «${esc(x.sol.motivo||'')}»</small><div class="actions"><button class="pri" data-tsa="${i}">Aprobar</button><button class="del" data-tsr="${i}">Rechazar</button></div></div>`).join('')}
+ ${bdSol.map((x,i)=>`<div class="line"><b>🎂 ${esc(x.nombre)}</b>${x.suc?` <small>· ${esc(x.suc)}</small>`:''}<small style="display:block">Cumpleaños ahora: ${esc(bdText(x.actual))} · Pide: <b>${esc(bdText(x.sol.nuevo))}</b></small><small style="display:block">Motivo: «${esc(x.sol.motivo||'')}»</small><div class="actions"><button class="pri" data-bsa="${i}">Aprobar</button><button class="del" data-bsr="${i}">Rechazar</button></div></div>`).join('')}
+ ${tel.length||bdSol.length?'':'<p class="empty">No hay nada por revisar.</p>'}
+ <div class="actions"><button id="back">Volver</button></div>`;
+ $('#back').onclick=back;
+ app.querySelectorAll('[data-tsa],[data-tsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.tsa!==undefined,x=chgTel[+(b.dataset.tsa||b.dataset.tsr)];if(!x)return;b.disabled=true;const c=db.clients.find(k=>k.id===x.id);const old=c&&c.phone;
+  try{if(ap&&c&&!c.branch){c.phone=x.sol.nuevo;save()}await reqCall('/api/dueno/tel-sol',{id:x.id,aprobar:ap});chgTel=chgTel.filter(k=>k!==x);try{novScan()}catch(e){}toast(ap?'Teléfono cambiado.':'Solicitud rechazada.');render()}
+  catch(e){if(c&&old!==undefined){c.phone=old;save()}b.disabled=false;toast(e.message||'No se pudo.')}});
+ app.querySelectorAll('[data-bsa],[data-bsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.bsa!==undefined,x=bdSol[+(b.dataset.bsa||b.dataset.bsr)];if(!x)return;b.disabled=true;try{const r=await reqCall('/api/dueno/cumple-sol',{id:x.id,aprobar:ap});if(ap){const c=db.clients.find(k=>k.id===x.id);if(c){c.birthday=r.cumple;save()}}bdSol=bdSol.filter(k=>k!==x);try{novScan()}catch(e){}toast(ap?'Cambio aprobado.':'Solicitud rechazada.');render()}catch(e){b.disabled=false;toast(e.message||'No se pudo.')}});
+};
 const bdPicker=v=>{const p=bdParse(v)||{};return `<div class="bdrow"><select id="bdd" aria-label="Día"><option value="">Día</option>${Array.from({length:31},(_,i)=>`<option ${p.d===i+1?'selected':''}>${i+1}</option>`).join('')}</select><select id="bdm" aria-label="Mes"><option value="">Mes</option>${BD_MES.map((m,i)=>`<option value="${i+1}" ${p.m===i+1?'selected':''}>${m}</option>`).join('')}</select><input id="bdy" inputmode="numeric" maxlength="4" placeholder="Año (opcional)" aria-label="Año" value="${p.y||''}"></div>`};
 const bdRead=()=>{const d=$('#bdd').value,m=$('#bdm').value,y=$('#bdy').value.trim();if(!d&&!m&&!y)return '';if(!d||!m)return null;if(y&&!/^\d{4}$/.test(y))return null;return (y?y+'-':'')+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0')};
 const bdWish=c=>`¡Feliz cumpleaños, ${callName(c).split(' ')[0]}! 🎂 De parte de todos en ${db.s.name} te deseamos un día lleno de alegría.`;
 V.bday=()=>{
  const l=bdList(31);
- app.innerHTML=`<h2>Cumpleaños</h2><p class="muted">Clientes que cumplen años en los próximos 30 días.</p>
+ const solH=bdSol.length?`<h3>Cambios de cumpleaños por revisar</h3>${bdSol.map((x,i)=>`<div class="line"><b>${esc(x.nombre)}</b>${x.suc?` <small>· ${esc(x.suc)}</small>`:''}<small style="display:block">Ahora: ${esc(bdText(x.actual))} · Pide: <b>${esc(bdText(x.sol.nuevo))}</b></small><small style="display:block">Motivo: «${esc(x.sol.motivo||'')}»</small><div class="actions"><button class="pri" data-bsa="${i}">Aprobar</button><button class="del" data-bsr="${i}">Rechazar</button></div></div>`).join('')}`:'';
+ app.innerHTML=`<h2>Cumpleaños</h2>${solH}<p class="muted">Clientes que cumplen años en los próximos 30 días.</p>
  ${l.map(({c,b},i)=>`<div class="line"><b>${esc(c.name)}</b><small style="display:block">${b.days===0?'¡Hoy!':esc(bdText(c.birthday).replace(/ de \d{4}$/,''))+' · '+bdWhen(b.days)}${b.age?' · cumple '+b.age:''}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small><div class="actions"><button data-bw="${i}">Felicitar por WhatsApp</button><button data-bc="${esc(c.id)}">Ver ficha</button></div></div>`).join('')||'<div class="line">Nadie cumple años en los próximos 30 días. Puedes anotar el cumpleaños en la ficha de cada cliente.</div>'}
  <div class="actions"><button id="back">Volver</button></div>`;
+ app.querySelectorAll('[data-bsa],[data-bsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.bsa!==undefined,x=bdSol[+(b.dataset.bsa||b.dataset.bsr)];if(!x)return;b.disabled=true;try{const r=await reqCall('/api/dueno/cumple-sol',{id:x.id,aprobar:ap});if(ap){const c=db.clients.find(k=>k.id===x.id);if(c){c.birthday=r.cumple;save()}}bdSol=bdSol.filter(k=>k!==x);try{novScan()}catch(e){}toast(ap?'Cambio aprobado.':'Solicitud rechazada.');render()}catch(e){b.disabled=false;toast(e.message||'No se pudo.')}});
  app.querySelectorAll('[data-bw]').forEach(b=>b.onclick=()=>{const c=l[+b.dataset.bw].c;openWa(c.phone,bdWish(c))});
  app.querySelectorAll('[data-bc]').forEach(b=>b.onclick=()=>{backTo=['bday'];go('client',b.dataset.bc)});
  $('#back').onclick=back;
@@ -619,6 +654,8 @@ function novScan(){
  if(regsD.length)want.push({id:'reg:'+regsD.map(x=>x.id).sort().join(',').slice(0,80),t:'reg',titulo:`${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso`,det:regsD.slice(0,3).map(x=>x.nombre.split(' ')[0]).join(', ')+' · apruébalas con un toque',go:['regs']});
  for(const x of db.clients){if(!x.vip&&refActives(x)>=REFP.vipAt)want.push({id:'vipref:'+x.id,t:'vipref',titulo:callName(x)+' tiene '+refActives(x)+' referidos activos',det:'Invítalo al programa VIP: ya le sale la invitación en su app.',go:['client',x.id]})}
  for(const x of db.clients)if(isNewC(x))want.push({id:'nuevoc:'+x.id,t:'nuevoc',titulo:'Cliente nuevo: '+callName(x),det:'Se registró '+(ORIG_TXT[x.origin]||'en la app')+(x.referredBy&&client(x.referredBy)?' (lo invitó '+callName(client(x.referredBy))+')':'')+'. Ya puede hacer pedidos.',go:['client',x.id]});
+ for(const x of bdSol)want.push({id:'bdsol:'+x.id+':'+x.sol.nuevo,t:'bdsol',titulo:'Cambio de cumpleaños: '+x.nombre,det:'Pide pasar del '+bdText(x.actual)+' al '+bdText(x.sol.nuevo)+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.suc?' · '+x.suc:''),go:['chg']});
+ for(const x of chgTel)want.push({id:'telsol:'+x.id+':'+x.sol.nuevo,t:'telsol',titulo:'Cambio de teléfono: '+x.nombre,det:'Pide pasar del '+x.telefono+' al '+x.sol.nuevo+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.sucursalNombre?' · '+x.sucursalNombre:''),go:['chg']});
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}

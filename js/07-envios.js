@@ -41,6 +41,7 @@ const shipStoreOf=it=>(storeLbl(it)||'').trim()||'Otra';
 const sameStore=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
 /* tiendas para filtrar: las de siempre y los nombres que usaron los clientes en artículos sin enviar (se quitan solas cuando ya no quedan compras) */
 const shipStoreList=free=>{const out=[...STORES];for(const f of free){const n=shipStoreOf(f.it);if(n!=='Otra'&&!out.some(x=>sameStore(x,n)))out.push(n)}if(free.some(f=>shipStoreOf(f.it)==='Otra'))out.push('Otra');return out};
+const shipOpen=new Set();
 V.ships=()=>{
  const list=shipAll().slice().sort((a,b)=>shipRank(a)-shipRank(b)||String(b.date).localeCompare(String(a.date)));
  const free=shipFree();
@@ -62,14 +63,15 @@ V.ships=()=>{
  const card=s=>{
   const arts=shipArts(s);
   const clients=new Set(arts.map(a=>a.inv.clientId)).size;
-  const open=shipAdd===s.id;
-  return `<div class="line"><div class="row"><div><b>${esc(s.store)}${s.tracking?' · '+esc(s.tracking):''}</b><small>${arts.length} ${arts.length===1?'artículo':'artículos'} · ${clients} ${clients===1?'cliente':'clientes'}${s.updated?' · '+fdate(String(s.updated).slice(0,10)):''}</small></div>${s.tracking?`<button data-cp="${esc(s.id)}">Copiar</button>`:''}</div>
+  const open=shipAdd===s.id,envOpen=open||shipOpen.has(s.id);
+  const brief=arts.length?esc(String(arts[0].it.desc||'artículo').slice(0,40))+(arts.length>1?' +'+(arts.length-1):''):'Sin artículos';
+  return `<details class="line envd" data-env="${esc(s.id)}" ${envOpen?'open':''}><summary class="envs"><span class="envt"><b>${esc(s.store)}</b> <span class="muted">· ${fdate(String(s.updated||s.date).slice(0,10))} · ${esc(s.status)}</span></span><span class="envb muted">${brief}</span></summary><div class="row"><div><b>${s.tracking?esc(s.tracking):'Sin número de seguimiento'}</b><small>${arts.length} ${arts.length===1?'artículo':'artículos'} · ${clients} ${clients===1?'cliente':'clientes'}${s.updated?' · '+fdate(String(s.updated).slice(0,10)):''}</small></div>${s.tracking?`<button data-cp="${esc(s.id)}">Copiar</button>`:''}</div>
   <div class="actions">${SHIP_ST.map(x=>`<button class="${s.status===x?'pri':''}" data-st="${esc(s.id)}|${esc(x)}">${esc(x)}</button>`).join('')}</div>
   ${ORDER.indexOf(s.status)>=AGENCIA_IDX?`<p class="note">📦 ${esc(s.status)}: ${arts.map(a=>esc(cli(a.inv).name.split(' ')[0])+' ('+esc(a.it.desc||'artículo')+')').join(', ')}</p>`:''}
-  ${arts.map(a=>`<div class="row"><div>${esc(cli(a.inv).name)} · ${esc(a.inv.number)}<small>${esc(artText(a.it))}</small></div><button class="del" data-rm="${esc(s.id)}|${esc(a.r.sid)}">Quitar</button></div>`).join('')||'<p class="empty">Sin artículos.</p>'}
+  ${arts.map(a=>`<div class="envart"><div><span class="envn">${esc(cli(a.inv).name)} · ${esc(a.inv.number)}</span><small>${esc(artText(a.it))}</small></div><button class="del envq" data-rm="${esc(s.id)}|${esc(a.r.sid)}">Quitar</button></div>`).join('')||'<p class="empty">Sin artículos.</p>'}
   <details class="lk" data-add="${esc(s.id)}" ${open?'open':''}><summary style="color:inherit">Añadir artículos</summary>${group(free,'data-na',null)}<div class="actions"><button data-addok="${esc(s.id)}">Añadir los marcados</button></div></details>
   <label for="sn_${esc(s.id)}">Nota (opcional)</label><input id="sn_${esc(s.id)}" data-note="${esc(s.id)}" value="${esc(s.note||'')}">
-  <div class="actions"><button class="del" data-del="${esc(s.id)}">Eliminar envío</button></div></div>`;
+  <div class="actions"><button class="del" data-del="${esc(s.id)}">Eliminar envío</button></div></details>`;
  };
  app.innerHTML=`<h2>Envíos</h2>
  <p>Cada envío tiene su número de seguimiento y los artículos que trae, de una o de varias facturas. Cuando cambias su estado, cambian todos sus artículos y el cliente lo ve.</p>
@@ -77,6 +79,7 @@ V.ships=()=>{
  ${free.length&&!f?`<p class="note">${free.length} ${free.length===1?'artículo todavía no está':'artículos todavía no están'} en ningún envío.</p>`:''}
  <h3>Envíos</h3>${list.map(card).join('')||'<p class="empty">Todavía no hay envíos.</p>'}
  ${(()=>{const w=shipWhy();return w.length?`<details class="lk"><summary style="color:inherit">¿No ves una factura o un artículo aquí?</summary><p class="muted">Estas facturas no ofrecen artículos para un envío nuevo:</p>${w.map(x=>`<div class="line">${esc(x.t)} <button type="button" data-vf="${esc(x.i.id)}" style="min-height:34px;padding:0 12px">Ver factura</button></div>`).join('')}</details>`:''})()}`;
+ app.querySelectorAll('details[data-env]').forEach(d=>d.addEventListener('toggle',()=>{d.open?shipOpen.add(d.dataset.env):shipOpen.delete(d.dataset.env)}));
  if($('#sf_all'))$('#sf_all').onchange=e=>{f.all=e.target.checked;render()};
  app.querySelectorAll('[data-vf]').forEach(b=>b.onclick=()=>go('inv',b.dataset.vf));
  if($('#sf_new'))$('#sf_new').onclick=()=>{shipForm={store:STORES[0],status:SHIP_ST[0],other:'',tracking:'',sel:new Set()};render()};
