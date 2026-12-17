@@ -280,6 +280,22 @@ async function loadRevs(){
 }
 /* "Ya hice el pago": avisos del cliente que el dueño verifica y confirma */
 let pagosAv=[],aclars=[],regsD=[],refsD=[];
+/* clientes que se registraron solos: el servidor ya les dio su cuenta; aquí los recibimos en tu lista con la etiqueta «Nuevo» */
+const NEW_DAYS=3;
+const isNewC=c=>!!(c.alta&&(Date.now()-new Date(c.alta).getTime())<NEW_DAYS*864e5);
+const ORIG_TXT={referido:'por el enlace de un cliente',enlace:'por el enlace de la tienda',app:'desde la app',sucursal:'por el enlace de una sucursal'};
+async function importAutoRegs(){
+ const autos=regsD.filter(r=>r.estado==='auto');let n=0;
+ for(const r of autos){
+  const dup=db.clients.some(c=>c.id===r.cliente||portalPhone(c.phone)===portalPhone(r.telefono));
+  if(!dup&&r.cliente){
+   db.clients.push({id:r.cliente,name:r.nombre,nick:r.apodo||'',useNick:!!r.apodo,phone:r.telefono,address:r.direccion,email:r.correo||'',province:r.provincia,birthday:r.cumple||'',portal:{ver:Date.now()},referredBy:r.ref||'',alta:r.fecha||new Date().toISOString(),origin:r.origen||'enlace'});n++;
+  }
+  try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:r.cliente});regsD=regsD.filter(x=>x.id!==r.id)}catch(e){}
+ }
+ if(n){save();toast(n===1?'Se registró un cliente nuevo.':'Se registraron '+n+' clientes nuevos.')}
+ regsD=regsD.filter(r=>r.estado!=='auto');
+}
 async function loadPagos(){
  const d=await reqCall('/api/dueno/pagos-aviso');pagosAv=d.pagos||[];
  let ch=false;const ult=new Map();
@@ -398,7 +414,7 @@ async function loadReqs(quiet){
   try{await loadRevs()}catch(e){}
   try{await loadPagos()}catch(e){}
   try{const ac=await reqCall('/api/dueno/aclaraciones');aclars=ac.aclaraciones||[]}catch(e){}
-  try{const rg=await reqCall('/api/dueno/registros');regsD=rg.registros||[]}catch(e){}
+  try{const rg=await reqCall('/api/dueno/registros');regsD=rg.registros||[];await importAutoRegs()}catch(e){}
   try{const rf=await reqCall('/api/dueno/referidos');refsD=rf.referidos||[]}catch(e){}
   try{const oc=await reqCall('/api/dueno/ocultos');ocultos=new Map((oc.ocultos||[]).map(x=>[x.cliente+'|'+x.numero,x.modo]))}catch(e){}
   try{const rp=await reqCall('/api/dueno/reportes');reps=rp.reportes}catch(e){}
@@ -507,6 +523,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.7',titulo:'0.10.7 (beta) · Registro automático de clientes',det:'Los clientes se registran solos (nombre, apellidos, dirección completa, cumpleaños opcional y su propio PIN) y entran de una vez. Te aparecen en Clientes con la etiqueta «Nuevo» 3 días y en su ficha ves cómo llegaron (enlace de la tienda, referido o app). Puedes volver a aprobar a mano en Ajustes > App de clientes. Nueva página «Privacidad y términos» para tus clientes.'},
  {id:'app:0.10.6',titulo:'0.10.6 (beta) · Premios de referidos',det:'En la factura (pedido o envío) sale «Premios de referidos» con lo que le toca al cliente: bienvenida (10 % o 5 %+5 % con delivery gratis), bono de 5 % por referido, y descuento por nivel (5 % con 10 activos, 10 % con 15). Se aplica uno por factura, el mayor recomendado. A los 5 activos le sale la invitación VIP.'},
  {id:'app:0.10.5',titulo:'0.10.5 (beta) · Referidos',det:'Cada cliente tiene su enlace «Invita y gana». Quien lo abre pide su acceso con su provincia; la sucursal o tú lo aprueban con un toque y se crea su cliente con PIN. En Clientes: «Solicitudes de acceso» y «Clientes con referidos».'},
  {id:'app:0.10.4',titulo:'0.10.4 (beta) · Aclaraciones y Envíos',det:'Las aclaraciones llegan al cliente ancladas a su factura y puede responder ahí; nuevo menú «Cómo enviarlo». En Envíos, la lista se filtra por la tienda elegida y cada factura tiene «Ver factura», que ahora muestra los artículos agrupados por tienda.'},
@@ -600,6 +617,7 @@ function novScan(){
  for(const x of aclars){if(aclIsSeen(x.id))continue;const iv=db.invoices.find(i=>i.clientId===x.cliente&&i.number===x.numero);if(!iv)continue;want.push({id:'acl:'+x.id,t:'acl',titulo:cli(iv).name+' respondió tu aclaración',det:'Factura '+iv.number+' · «'+String(x.texto).slice(0,80)+'»',go:['inv',iv.id]})}
  if(regsD.length)want.push({id:'reg:'+regsD.map(x=>x.id).sort().join(',').slice(0,80),t:'reg',titulo:`${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso`,det:regsD.slice(0,3).map(x=>x.nombre.split(' ')[0]).join(', ')+' · apruébalas con un toque',go:['regs']});
  for(const x of db.clients){if(!x.vip&&refActives(x)>=REFP.vipAt)want.push({id:'vipref:'+x.id,t:'vipref',titulo:callName(x)+' tiene '+refActives(x)+' referidos activos',det:'Invítalo al programa VIP: ya le sale la invitación en su app.',go:['client',x.id]})}
+ for(const x of db.clients)if(isNewC(x))want.push({id:'nuevoc:'+x.id,t:'nuevoc',titulo:'Cliente nuevo: '+callName(x),det:'Se registró '+(ORIG_TXT[x.origin]||'en la app')+(x.referredBy&&client(x.referredBy)?' (lo invitó '+callName(client(x.referredBy))+')':'')+'. Ya puede hacer pedidos.',go:['client',x.id]});
  for(const w of compNovs())want.push(w);
  for(const r of reps){if(r.estado==='recibido'&&!r.visto)want.push({id:'rep:'+r.id,t:'rep',titulo:r.categoria+' de '+r.nombre+(r.tipo==='sucursal'?' (sucursal)':''),det:r.texto.slice(0,90),go:['report',r.id]})}
  for(const x of sucs){const n=(x.peticiones||[]).length;if(n)want.push({id:'pet:'+x.id+':'+n,t:'pet',titulo:`${n} petición${n>1?'es':''} de anulación`,det:x.nombre+' · quiere que anules una factura',go:['branch',x.id]})}

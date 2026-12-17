@@ -36,7 +36,7 @@ V.clients=()=>{
   <h4 style="margin:14px 0 4px">Los más frecuentes</h4>${top(x=>x.p.n,0).map(x=>trow(x,times(x.p.n),'Última: '+(x.p.last||'—'))).join('')||'<p class="empty">Aún no hay compras.</p>'}
   <h4 style="margin:14px 0 4px">Clientes por sucursal</h4>${(dir?[{k:dir.k,l:dir.l,n:dir.rows.length},...brRank]:brRank).map((b,i)=>`<div class="line lkr" data-cg="${esc(b.k)}" role="button" tabindex="0" style="display:flex;justify-content:space-between"><span>${esc(b.l)}${i===0&&b.n?' 🏆':''}</span><b>${b.n}</b></div>`).join('')||'<p class="empty">Aún no hay sucursales.</p>'}`},bind:pn=>{pn.querySelectorAll('[data-cg]').forEach(x=>x.onclick=()=>{clientOpen=x.dataset.cg;sumOpen=false;render();const e=document.querySelector('.acg.open');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})});pn.querySelectorAll('[data-cc]').forEach(x=>x.onclick=()=>{backTo=['clients'];go('client',x.dataset.cc)})}};
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
- const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
+ const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
  app.innerHTML=`<button class="gold wide" id="new">+ Nuevo cliente</button>${regsD.length?`<button class="gold wide" id="rgb" style="margin-top:10px">${regsD.length} ${regsD.length===1?'persona pide':'personas piden'} acceso</button>`:''}<button class="wide" id="rfb" style="margin-top:10px">🤝 Clientes con referidos${refsD.length?' ('+refsD.length+')':''}</button><button class="wide" id="bdb" style="margin-top:10px">🎂 Cumpleaños${bdMonthN()?' ('+bdMonthN()+' este mes)':''}</button>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
@@ -185,7 +185,7 @@ function envioInfo(){
   return {k,nombre:SVC_NAME[k],precio:String(db.s[k]),dias:ns.length>=3?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0};
  }).filter(Boolean);
 }
-const portalStore=()=>({transferPct:transferPct()||0,grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
+const portalStore=()=>({regAuto:db.s.regAuto!==false,transferPct:transferPct()||0,grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
@@ -283,6 +283,9 @@ function portalSettings(){
  <label for="pky">Clave secreta (la misma que pondrás en Cloudflare)</label><input id="pky" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(p.key)}">
  <div class="actions"><button id="pgen">Crear clave</button><button id="pcopy">Copiar clave</button><button class="pri wide" id="psave">Guardar y enviar</button><button class="wide" id="pall">Enviar todo de nuevo</button></div>
  <p class="eq" id="pstat">${esc(statusText())}</p>
+ <h4 style="margin:18px 0 4px">Registro de clientes nuevos</h4>
+ <label class="chk"><input type="checkbox" id="rauto" ${db.s.regAuto!==false?'checked':''}> Dejar que se registren solos y entren de una vez (recomendado)</label>
+ <p class="muted">Si lo quitas, cada registro espera tu aprobación (o la de la sucursal) antes de poder entrar. Los que se registran solos salen en tu lista con la etiqueta «Nuevo» por 3 días.</p>
  <h4 style="margin:18px 0 4px">Avisar del enlace nuevo</h4>
  <p class="muted">Si el enlace de la app cambió, avisa a cada cliente con un toque: se abre WhatsApp con el mensaje listo y quedan marcados los que ya avisaste.</p>
  <div class="actions"><button class="wide" id="lnc">Ver mis clientes con la app</button><button class="wide" id="lng">Copiar mensaje para el grupo</button></div><div id="lncl"></div>`;
@@ -292,6 +295,7 @@ function portalSettings(){
  };
  $('#pgen').onclick=e=>{const make=()=>{$('#pky').value=randomText(32,'abcdefghjkmnpqrstuvwxyz23456789');store();portalStatus();toast('Clave creada. Cópiala y ponla en Cloudflare.')};$('#pky').value?sure(e.target,make):make()};
  $('#pcopy').onclick=()=>navigator.clipboard.writeText($('#pky').value).then(()=>toast('Clave copiada.')).catch(()=>{$('#pky').select();toast('Mantén el dedo sobre la clave para copiarla.')});
+ $('#rauto').onchange=()=>{db.s.regAuto=$('#rauto').checked;save();syncSoon(300)};
  $('#psave').onclick=async()=>{store();portalStatus();await sync();toast(statusText())};
  $('#pall').onclick=async()=>{store();setPortal({sent:Object.fromEntries(Object.keys(portal().sent).map(k=>[k,''])),store:''});await sync();toast(statusText())};
  $('#lnc').onclick=()=>{const link=webAddress($('#pln').value)||portal().link;if(!link)return toast('Primero escribe el enlace de la app para tus clientes.');store();linkList($('#lncl'),db.clients.filter(c=>c.portal&&!c.branch).map(c=>({id:c.id,name:c.name,phone:c.phone,text:linkMsgCli(c,link)})),'cli|'+link)};
@@ -338,7 +342,8 @@ V.client=id=>{
  const c=db.clients.find(c=>c.id===id)||{name:'',phone:'',address:'',email:''};
  const p=id?purchases(id):null;
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
- ${id?`<p class="cname">${esc(c.name)}${c.nick?` <small>(${esc(c.nick)})</small>`:''}</p>`:''}
+ ${id?`<p class="cname">${esc(c.name)}${c.nick?` <small>(${esc(c.nick)})</small>`:''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}</p>`:''}
+ ${id&&c.origin?`<p class="muted">Se registró ${esc(ORIG_TXT[c.origin]||'en la app')}${c.alta?' el '+fdate(c.alta.slice(0,10)):''}${c.referredBy&&client(c.referredBy)?'. Lo invitó '+esc(callName(client(c.referredBy))):''}.</p>`:''}
  ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.${c.branch.gone?' <b>La sucursal ya lo eliminó.</b> Puedes eliminarlo aquí también.':' Si lo eliminas, la sucursal recibe un aviso con tu motivo.'}</p>`:''}
  ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
  ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
@@ -379,7 +384,7 @@ V.client=id=>{
  $('#back').onclick=back;
  $('#ok').onclick=()=>{
   const bd=bdRead();if(bd===null)return toast('Revisa el cumpleaños: elige día y mes, y el año con 4 números.');
-  const data={...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
+  const data={...c,...(c.portal?{portal:c.portal}:{}),...(c.branch?{branch:c.branch}:{}),id:id||uid(),name:$('#n').value.trim(),nick:$('#nk').value.trim(),useNick:$('#nu').checked&&!!$('#nk').value.trim(),phone:$('#p').value.trim(),address:$('#a').value.trim(),email:$('#e').value.trim(),vip:$('#vip').checked,vipSince:$('#vip').checked?($('#vd').value||today()):'',expressPrice:$('#ve').value.trim(),airPrice:$('#va').value.trim(),seaPrice:$('#vs').value.trim(),birthday:bd};
   if(!data.name)return toast('Escribe el nombre.');
   const i=db.clients.findIndex(x=>x.id===data.id);
   i<0?db.clients.push(data):db.clients[i]=data;
@@ -622,17 +627,23 @@ function rateCheck(month){
 /* ===== referidos y solicitudes de acceso ===== */
 V.regs=()=>{
  app.innerHTML=`<h2>Solicitudes de acceso</h2><p class="muted">Personas que pidieron entrar desde una provincia que atiendes tú. Al aprobar se crea su cliente con su PIN y puedes enviárselo por WhatsApp.</p>
- ${regsD.length?regsD.map(r=>`<div class="card"><b>${esc(r.nombre)}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
+ ${regsD.length?regsD.map(r=>`<div class="card"><b>${esc(r.nombre)}${r.apodo?' ('+esc(r.apodo)+')':''}</b><small>${esc(r.telefono)} · ${esc(r.provincia)}</small><small>${esc(r.direccion)}</small>${r.correo?`<small>${esc(r.correo)}</small>`:''}${r.cumple?`<small>🎂 ${esc(bdText(r.cumple))}</small>`:''}<small>Se registró ${esc(ORIG_TXT[r.origen]||'en la app')}</small>${r.invita?`<small>Lo invitó ${esc(r.invita)}</small>`:''}
  <div class="actions"><button class="pri" data-ra="${esc(r.id)}">Aprobar y crear cliente</button><button class="del" data-rr="${esc(r.id)}">Rechazar</button></div></div>`).join(''):'<p class="empty">No hay solicitudes por ahora.</p>'}`;
  app.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{
   const r=regsD.find(x=>x.id===b.dataset.ra);if(!r)return;
   if(db.clients.some(c=>portalPhone(c.phone)===portalPhone(r.telefono)))return toast('Ya tienes un cliente con ese teléfono.');
   b.disabled=true;
-  const c={id:uid(),name:r.nombre,nick:'',phone:r.telefono,address:r.direccion,email:'',province:r.provincia,portal:newPin(),referredBy:r.ref||''};
-  db.clients.push(c);if(!save()){b.disabled=false;return}
-  try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:c.id});regsD=regsD.filter(x=>x.id!==r.id)}catch(e){toast('Se creó el cliente, pero no se pudo avisar al servidor: '+e.message)}
+  const c={id:uid(),name:r.nombre,nick:r.apodo||'',useNick:!!r.apodo,phone:r.telefono,address:r.direccion,email:r.correo||'',province:r.provincia,birthday:r.cumple||'',portal:r.pinPropio?{ver:Date.now()}:newPin(),referredBy:r.ref||'',alta:new Date().toISOString(),origin:r.origen||'enlace'};
+  if(r.pinPropio){
+   // el servidor crea su cuenta con el PIN que él eligió; si falla, no creamos nada aquí
+   try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:c.id})}catch(e){b.disabled=false;return toast(e.message)}
+   regsD=regsD.filter(x=>x.id!==r.id);db.clients.push(c);save();
+  }else{
+   db.clients.push(c);if(!save()){b.disabled=false;return}
+   try{await reqCall('/api/dueno/registro/resolver',{id:r.id,aprobar:true,cliente:c.id});regsD=regsD.filter(x=>x.id!==r.id)}catch(e){toast('Se creó el cliente, pero no se pudo avisar al servidor: '+e.message)}
+  }
   try{novScan()}catch(e){}
-  toast('Cliente creado. Envíale su PIN.');go('client',c.id);
+  toast(r.pinPropio?'Cliente aprobado. Ya puede entrar con su PIN.':'Cliente creado. Envíale su PIN.');go('client',c.id);
  });
  app.querySelectorAll('[data-rr]').forEach(b=>b.onclick=()=>sure(b,async()=>{try{await reqCall('/api/dueno/registro/resolver',{id:b.dataset.rr,aprobar:false});regsD=regsD.filter(x=>x.id!==b.dataset.rr);novScan();render()}catch(e){toast(e.message)}}));
 };
