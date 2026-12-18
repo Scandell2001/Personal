@@ -153,7 +153,7 @@ const BG=/[?&]bg=1/.test(location.search);
 function avisosBoxO(){
  const b=$('#avbox');if(!b||!(window.Nativo&&Nativo.estado))return;
  const e=Nativo.estado();
- b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada. Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Scandell Dueño › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando llegue algo nuevo (pedidos de clientes, pagos, sucursales…).'}</p>
+ b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada. Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Panel Dueño › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando llegue algo nuevo (pedidos de clientes, pagos, sucursales…).'}</p>
  <div class="actions"><button class="${e==='si'?'':'gold'}" id="avt">${e==='si'?'Apagar los avisos':'Activar los avisos'}</button></div>
  ${e==='si'?`<p style="color:var(--muted);font-size:13px">${esc(Nativo.ultima?Nativo.ultima():'')}</p><div class="actions"><button id="avp">Probar un aviso ahora</button><button id="avr">Revisar ahora</button><button id="avb">Evitar que Android los retrase</button></div><p style="color:var(--muted);font-size:13px">En algunos teléfonos hay que elegir «Sin restricciones» en la batería para que lleguen a tiempo.</p>`:''}`;
  const re=()=>setTimeout(avisosBoxO,1500);
