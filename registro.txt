@@ -1,0 +1,25 @@
+Herramientas: /usr/local/lib/android/sdk/build-tools/37.0.0  Plataforma: /usr/local/lib/android/sdk/platforms/android-36/android.jar
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by org.conscrypt.NativeLibraryUtil in an unnamed module (file:/usr/local/lib/android/sdk/build-tools/37.0.0/lib/apksigner.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+V3.0 Signer: certificate DN: CN=Scandell's Store
+V3.0 Signer: certificate SHA-256 digest: 90467cc0bb7fb8592dcfa67a44eb8e82b06f4722a0f871feb16c19c02bb671c6
+V3.0 Signer: certificate SHA-1 digest: 66ea4e94527f004ae9ccd33f1c7e5a89338acdf0
+V3.0 Signer: certificate MD5 digest: aa9b74346e3e8ff5af0151d4bb12f676
+package: name='cu.scandellstore.sucursal' versionCode='5' versionName='1.5' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+targetSdkVersion:'34'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='android.permission.RECEIVE_BOOT_COMPLETED'
+launchable-activity: name='app.web.Principal'  label='' icon=''
+-rw-r--r-- 1 runner runner 29236 Dec 18 23:27 out/app.apk
