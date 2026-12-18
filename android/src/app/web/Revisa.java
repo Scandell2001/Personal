@@ -135,7 +135,7 @@ public class Revisa extends JobService {
     android.content.SharedPreferences sp = c.getSharedPreferences("avisos", 0);
     String nombre = sp.getString("marca_nombre", "");
     Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
-    b.setSmallIcon(R.drawable.campana).setContentTitle(titulo == null || titulo.isEmpty() ? (nombre.isEmpty() ? "Scandell's Store" : nombre) : titulo)
+    b.setSmallIcon(R.drawable.campana).setContentTitle(titulo == null || titulo.isEmpty() ? (nombre.isEmpty() ? "Panel Dueño" : nombre) : titulo)
       .setContentIntent(pi).setAutoCancel(true);
     android.graphics.Bitmap g = grande(c); if (g != null) b.setLargeIcon(g);
     String col = sp.getString("marca_color", "");
