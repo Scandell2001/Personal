@@ -49,7 +49,7 @@ V.shipedit=({orderId,id})=>{
  <label><input type="checkbox" id="dv" ${d.delivery?'checked':''}>El cliente pide Delivery</label>
  <div class="row" id="dvbox"><div>${f('deliveryFeeCup','Tarifa al cliente (CUP)')}<small class="eq" id="eqf"></small></div><div>${f('deliveryCostCup','Pagas al mensajero (CUP)')}<small class="eq" id="eqc"></small></div></div>
  <div class="row">${f('discount','Descuento o cupón')}${f('rate','Tasa CUP por USD')}</div>
- ${rfixBox(d)}
+ ${branchNote(d)}${rfixBox(d)}
  <div id="rdbox">${refBoxHtml(d,'envio',old&&old.id)}</div>
  ${f('dueDate','Vence (opcional)','date')}
  </section><section class="stp" data-s="3">
@@ -107,7 +107,7 @@ V.shipedit=({orderId,id})=>{
    o.service=d.method;
    if(d.arrived){delete o.pMin;delete o.pMax;freezeProm(order)}
   }
-  if(!d.rateFija)db.s.rate=d.rate;if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
+  if(!d.rateFija){const bt=branchRate(d.clientId);if(bt){if(!(d.payments&&d.payments.length))d.rate=String(bt)}else db.s.rate=d.rate}if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
   else{inv.id=uid();inv.number='E-'+String(db.s.nextShip++).padStart(4,'0');db.invoices.push(inv)}
   if(save()){draft=null;old?back():swap('inv',inv.id)}
@@ -172,7 +172,7 @@ V.edit=id=>{
  <div class="row">${field('discount','Descuento o cupón','text',dec)}${num(d.ship)?field('ship','Envío local','text',dec):''}</div>
  <div id="rdbox">${refBoxHtml(d,'pedido',old&&old.id)}</div>
  ${field('rate','Tasa de cambio (CUP por 1 USD)','text',dec)}
- ${rfixBox(d)}
+ ${branchNote(d)}${rfixBox(d)}
  ${old&&storeCost(old).shared?'':field('costStore','Lo que te cobra la tienda (privado; o regístralo en Compras en tienda)','text',dec)}
  </section><section class="stp" data-s="4">
  <label for="note">Nota para el cliente (opcional)</label><textarea id="note" data-k="note" rows="2">${esc(d.note)}</textarea>
@@ -250,7 +250,7 @@ V.edit=id=>{
   if(!old&&inv.kind==='pedido'&&inv.review===undefined&&c&&(c.portal||c.branch))inv.review=true;
   if(inv.review&&!(c&&(c.portal||c.branch)))inv.review=false;
   if(c){inv.client={name:c.name,nick:c.nick,phone:c.phone,address:c.address,email:c.email};inv.useNick=d.useNick??!!(c.useNick&&c.nick)}
-  if(!d.rateFija)db.s.rate=d.rate;
+  if(!d.rateFija){const bt=branchRate(d.clientId);if(bt){if(!(d.payments&&d.payments.length))d.rate=String(bt)}else db.s.rate=d.rate}
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
   else{inv.id=uid();inv.number='F-'+String(db.s.next++).padStart(4,'0');db.invoices.push(inv)}
   if(save()){if(d._req)resolveReq(d._req,'aprobada','');draft=null;old?back():swap('inv',inv.id)}
@@ -405,6 +405,9 @@ async function aplicarRemesas(suc,d){
 }
 const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true);syncComps(true)}catch(e){}};
 /* casilla «tasa fija» del editor: sin pagos la factura sigue la tasa actual; con pagos o con la casilla, queda fija */
+/* tasa de la sucursal de un cliente (0 si no es de sucursal o no puso tasa) */
+const branchRate=cid=>{const c=db.clients.find(x=>x.id===cid);if(!c||!c.branch)return 0;const b=(typeof sucs!=='undefined'?sucs:[]).find(x=>x.id===c.branch.id);return b&&num(b.tasa)>0?num(b.tasa):0};
+const branchNote=d=>{const c=db.clients.find(x=>x.id===d.clientId);if(!c||!c.branch)return '';const bt=branchRate(d.clientId),b=(typeof sucs!=='undefined'?sucs:[]).find(x=>x.id===c.branch.id);return `<div class="card" style="margin:8px 0"><small>${bt?`<b>Tasa de ${esc(c.branch.name||'la sucursal')}: ${bt}</b>${b&&b.usaTasaDueno?' (usa la tuya)':''}. Esta factura la usa al guardarse. Tu tasa (${esc(String(db.s.rate))}) solo es de referencia.`:`La sucursal ${esc(c.branch.name||'')} aún no puso su tasa: se usa la tuya (${esc(String(db.s.rate))}).`}</small></div>`};
 const rfixBox=d=>{const paid=(d.payments||[]).length>0;return `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="rfix" ${d.rateFija||paid?'checked':''} ${paid?'disabled':''} style="width:auto;margin-top:3px"><span>${paid?'Tasa fijada: ya tiene pagos.':'Tasa fija para esta factura'}<small style="display:block">${paid?'Quedó con la tasa del momento del primer pago.':'Si la dejas sin marcar, mientras no se pague seguirá la tasa actual de Ajustes. Al registrar el primer pago se fija sola.'}</small></span></label>`+(transferPct()>0?`<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="snt" ${d.sinCargoT?'checked':''} style="width:auto;margin-top:3px"><span>Sin cargo de transferencia<small style="display:block">Márcalo si en esta factura no quieres sumar el ${String(transferPct()).replace('.',',')}% a lo que se pague por Transferencia CUP.</small></span></label>`:'')};
 async function reqCall(path,body){
  const p=portal();
@@ -492,10 +495,12 @@ V.request=id=>{
  $('#rap').onclick=async()=>{
   let cl=c;
   if(!cl&&r.deSucursal){await syncBranchClients(true);cl=reqClient(r)}
+  if(cl&&cl.branch&&typeof loadSucs==='function'){try{await loadSucs()}catch(e){}}
   if(!cl)return toast('Ese cliente ya no está en tu lista. Créalo primero o rechaza la solicitud.');
   draft={kind:'pedido',taxManual:false,costStore:'',date:today(),dueDate:'',clientId:cl.id,
    items:a.map(x=>({desc:[x.nombre,x.detalle].filter(Boolean).join(' - ')||('Artículo de '+(x.tienda||'tienda')),qty:String(num(x.cantidad)||1),price:'',store:STORES.includes(x.tienda)?x.tienda:(x.tienda?'Otra':''),...(x.tienda==='Otra'&&x.otra?{storeName:x.otra}:{}),link:x.enlace||'',...(/^data:image\/jpeg;base64,/.test(x.foto||'')?{foto:x.foto}:{})})),
    discount:'',tax:'',ship:'',rate:db.s.rate,note:'',showAccounts:true,payments:[],order:{status:ORDER[0],tracking:'',note:[r.entrega?('Entregar en: '+(r.entrega.receptor?r.entrega.receptor+' · ':'')+(r.entrega.direccion||'')):'',r.envio&&SVC_NAME[r.envio]?('Envío preferido: '+SVC_NAME[r.envio]):'',r.pagadorCuba?('Pagará en Cuba: '+r.pagadorCuba.nombre+' ('+r.pagadorCuba.telefono+') con '+r.pagadorCuba.metodo):''].filter(Boolean).join(' | '),...(r.pesoDet?{pesoDet:true}:{})},_for:'new',_req:r.id,via:(r.sucursal&&r.sucursal.id)||'',payMethods:Array.isArray(r.metodos)?r.metodos.slice():[]};
+  draft.rate=String(branchRate(cl.id)||db.s.rate);
   go('edit');
  };
 };
@@ -546,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9t',titulo:'0.10.9 (beta) · Tasa por sucursal',det:'Cada sucursal puede usar su propia tasa de cambio o marcar «Usar la tasa del dueño». Cuando apruebas y guardas la factura de un cliente de sucursal, sale con la tasa de esa sucursal; tu tasa solo queda como referencia (y ella la ve como «Tasa de referencia (Dueño)»). En el editor verás una nota con la tasa que se aplica.'},
  {id:'app:0.10.9s',titulo:'0.10.9 (beta) · Tutoriales por capítulos para el cliente',det:'En la app del cliente, Cuenta → «Ver el tutorial» abre un menú con 4 tutoriales (recorrido general, hacer un pedido, pagar y avisar el pago, y la cuenta). El señalador ya no se descuadra si cambia la pantalla. También quedaron en inglés el distintivo «Partner», las cuentas de pago y las pestañas de Novedades.'},
  {id:'app:0.10.9r',titulo:'0.10.9 (beta) · Sin cargo de transferencia y app sin internet',det:'En el editor de cada factura hay un interruptor «Sin cargo de transferencia»: si lo marcas, lo que se pague por Transferencia CUP no lleva el % extra (ni en el cobro ni en los mensajes). Además arreglé la app para que vuelva a abrir sin internet: el archivo que la guarda estaba vacío. Ábrela una vez con internet para que se reinstale.'},
  {id:'app:0.10.9q',titulo:'0.10.9 (beta) · App del cliente totalmente en inglés',det:'Revisé todas las pantallas de la app del cliente en modo inglés y traduje lo que faltaba: Privacidad y términos, Novedades (también las antiguas), Pagos, Reportes, Tarifas, avisos del teléfono, registro, mensajes de error y fechas. Hay una prueba automática que vigila que no vuelva a quedar español suelto.'},

@@ -66,8 +66,10 @@ function floatRates(){
  const r=num(db.s.rate);if(!r)return 0;
  let n=0;
  for(const i of db.invoices){
-  if(i.cancelled||i.rateFija||(i.payments&&i.payments.length)||!num(i.rate)||num(i.rate)===r)continue;
-  i.rate=String(db.s.rate);n++;
+  if(i.cancelled||i.rateFija||(i.payments&&i.payments.length)||!num(i.rate))continue;
+  const tg=(typeof branchRate==='function'&&branchRate(i.clientId))||r;
+  if(num(i.rate)===tg)continue;
+  i.rate=String(tg);n++;
  }
  return n;
 }

@@ -196,7 +196,7 @@ function envioInfo(){
   return {k,nombre:SVC_NAME[k],precio:String(db.s[k]),dias:ns.length>=3?Math.round(ns.reduce((a,b)=>a+b,0)/ns.length):0};
  }).filter(Boolean);
 }
-const portalStore=()=>({regAuto:db.s.regAuto!==false,transferPct:transferPct()||0,grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
+const portalStore=()=>({tasaDueno:num(db.s.rate)||0,regAuto:db.s.regAuto!==false,transferPct:transferPct()||0,grupo:/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,40}$/.test((db.s.groupLink||'').trim())?db.s.groupLink.trim():'',envios:envioInfo(),nombre:db.s.name,telefono:db.s.phone,correo:db.s.email||'',logo:db.s.logo,prov:provCfg(),cuentas:accountLines().map(a=>({metodo:a.m,info:a.info})),remesas:['Zelle','PayPal','Transferencia CUP (Transfermóvil)'].map(m=>({metodo:m.startsWith('Transferencia')?'Transferencia CUP':m,info:(db.accounts[m]||'').trim()})).filter(a=>a.info)});
 const portalItem=c=>{const x=c.branch&&!c.portal?{id:c.id,telefono:portalPhone(c.phone),rama:true,datos:portalData(c)}:{id:c.id,telefono:portalPhone(c.phone),pinVer:c.portal.ver,datos:portalData(c)};return {x,hash:digest(JSON.stringify(x))}};
 let syncTimer,syncing=false,syncAgain=false;
 function syncSoon(ms=2500){clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms)}
