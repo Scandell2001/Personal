@@ -551,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9zz',titulo:'0.10.9 (beta) · Punto de atención de las sucursales',det:'Cada sucursal puede poner su municipio, dirección, teléfono y horario en su app (Cuenta → Mi punto de atención). En tu lista de Sucursales ves quién ya lo completó. Cuando lo hagan, el siguiente paso es sugerir la sucursal más cercana al cliente cuando se registre por su municipio.'},
  {id:'app:0.10.9z',titulo:'0.10.9 (beta) · Regalos con nombre, sorpresa y fondo por cliente',det:'Al marcar un pedido como «Recibido en Cuba» (o al crear su factura de envío con esa fecha) te pregunta si quieres añadir un regalo. Ves el fondo de regalos de ese cliente, le pones el nombre que verá y puedes marcarlo como Sorpresa: el cliente solo ve que va una sorpresa con su pedido. En su ficha, «Regalos y premios», están todos y puedes revelar la sorpresa o anular.'},
  {id:'app:0.10.9y',titulo:'0.10.9 (beta) · Avisos de clientes eliminados',det:'Si borras un cliente, ya no te sigue saliendo «Revisa: Cliente eliminado…» en la conexión con el servidor.'},
  {id:'app:0.10.9x',titulo:'0.10.9 (beta) · Inicio más limpio en clientes y sucursales',det:'La app de clientes muestra un solo botón dorado (Hacer un pedido) y los avisos extra quedan en «Ver más». En sucursales, «Para atender» muestra 5 y el resto en «Ver N más».'},
@@ -881,6 +882,7 @@ V.branches=async()=>{
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(x.nombre)}${x.prueba?' <span class="chip" style="background:#ece8fb;color:#4b3aa6">PRUEBA</span>':''}</b>${c.remesasPendientes?`<span class="chip Pendiente">${c.remesasPendientes} por confirmar</span>`:''}</div>
   <small>${esc(x.provincias.join(', ')||'Sin provincias')} · ${esc(x.telefono)}</small>
   ${x.tasa?`<small>1 USD = ${esc(String(x.tasa))} CUP</small>`:''}
+  <small>${x.punto&&x.punto.completo?'📍 '+esc(x.punto.municipio)+' · '+esc(x.punto.direccion):'⚠️ Aún no puso su dirección y contacto'}</small>
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:left">
    <div><small>Te debe</small><b>${usd(c.saldo||0)}</b></div>
    <div><small>Clientes</small><b>${x.nClientes||0}</b></div>
