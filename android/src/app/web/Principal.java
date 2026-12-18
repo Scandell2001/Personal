@@ -21,6 +21,11 @@ public class Principal extends Activity {
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
     s.setAllowFileAccess(false); s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    final Thread.UncaughtExceptionHandler antes = Thread.getDefaultUncaughtExceptionHandler();
+    Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+      try { java.io.StringWriter w = new java.io.StringWriter(); e.printStackTrace(new java.io.PrintWriter(w)); getSharedPreferences("avisos", 0).edit().putString("error", w.toString()).apply(); } catch (Throwable x) { }
+      if (antes != null) antes.uncaughtException(t, e);
+    });
     s.setCacheMode(WebSettings.LOAD_DEFAULT);
     web.addJavascriptInterface(new Puente(), "Nativo");
     web.setWebViewClient(new WebViewClient() {
@@ -57,6 +62,9 @@ public class Principal extends Activity {
   }
   private String destino(Intent i) { String ir = i == null ? null : i.getStringExtra("ir"); return INICIO + (ir != null && ir.matches("#[a-z]+") ? ir : ""); }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (web != null) web.loadUrl(destino(i)); }
+  @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) {
+    if (q == 9) { Revisa.poner(this, r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED); }
+  }
   @Override protected void onActivityResult(int q, int r, Intent d) {
     if (q == 7 && archivos != null) { archivos.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r, d)); archivos = null; }
     else super.onActivityResult(q, r, d);
@@ -73,7 +81,7 @@ public class Principal extends Activity {
     web.loadDataWithBaseURL(null, "<meta name=viewport content='width=device-width'><body style='font:18px sans-serif;padding:24px'><h2>No hay internet</h2><p>Revisa la conexión.</p><button onclick='Nativo.recarga()' style='font-size:20px;width:100%;padding:18px'>Intentar otra vez</button>", "text/html", "utf-8", null);
   }
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else moveTaskToBack(true); }
-  @Override protected void onResume() { super.onResume(); visible = true; web.onResume(); }
+  @Override protected void onResume() { super.onResume(); visible = true; Revisa.asegurar(this); web.onResume(); }
   @Override protected void onPause() { visible = false; web.onPause(); super.onPause(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
@@ -108,6 +116,26 @@ public class Principal extends Activity {
       final Intent i = new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, t == null ? "" : t);
       runOnUiThread(() -> startActivity(Intent.createChooser(i, "Compartir")));
     }
+    /** "si": avisos activos; "permiso": los quiere pero Android no los deja; "no": apagados. */
+    @JavascriptInterface public String estado() {
+      if (!Revisa.activo(Principal.this)) return "no";
+      if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return "permiso";
+      return "si";
+    }
+    @JavascriptInterface public void activar() { runOnUiThread(() -> {
+      if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 9);
+      else Revisa.poner(Principal.this, true);
+    }); }
+    @JavascriptInterface public String ultima() { return Revisa.resumen(Principal.this); }
+    @JavascriptInterface public void aviso(String titulo, String texto) {
+      if (!Revisa.activo(Principal.this)) return;
+      if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+      Revisa.mostrar(Principal.this, "", (titulo == null ? "" : titulo) + (texto != null && !texto.isEmpty() ? "\n" + texto : ""));
+    }
+    @JavascriptInterface public void probar() { Revisa.mostrar(Principal.this, "", "Prueba de aviso: si ves esto y suena, las notificaciones funcionan ✔"); }
+    @JavascriptInterface public void revisarYa() { Revisa.ahora(Principal.this); }
+    @JavascriptInterface public void apagar() { Revisa.poner(Principal.this, false); }
+    @JavascriptInterface public void bateria() { runOnUiThread(() -> { try { startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception x) { } }); }
     @JavascriptInterface public void recarga() { runOnUiThread(() -> web.loadUrl(INICIO)); }
   }
 }
