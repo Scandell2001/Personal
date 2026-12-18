@@ -1,0 +1,26 @@
+name: Android
+on:
+  push: { paths: ['android/**', '.github/workflows/android.yml'], branches-ignore: [apk] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: android
+jobs:
+  compila:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar
+        shell: bash
+        env:
+          LLAVE_B64: ${{ secrets.LLAVE_B64 }}
+          LLAVE_CLAVE: ${{ secrets.LLAVE_CLAVE }}
+        run: android/compila.sh ${{ github.run_number }} 2>&1 | tee registro.txt
+      - name: Guardar el resultado en la rama apk
+        if: always()
+        run: |
+          mkdir salida && cp registro.txt salida/ && cp android/out/app.apk salida/ || true
+          echo "${{ github.sha }} ${{ job.status }}" > salida/estado.txt
+          cd salida && git init -q -b apk && git config user.name Compilador && git config user.email noreply@github.com
+          git add -A && git commit -qm "Compilación ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk

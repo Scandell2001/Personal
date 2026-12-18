@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cu.scandellstore.dueno">
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <application android:label="Scandell Dueño" android:icon="@mipmap/icono" android:theme="@style/Tema" android:allowBackup="false" android:usesCleartextTraffic="false">
+    <provider android:name="app.web.Archivos" android:authorities="cu.scandellstore.dueno.archivos" android:exported="false" android:grantUriPermissions="true"/>
+    <activity android:name="app.web.Principal" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode|density|fontScale|smallestScreenSize|screenLayout">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
