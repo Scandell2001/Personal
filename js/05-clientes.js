@@ -108,9 +108,12 @@ const sucClientLink=(x,base)=>{const b=slash(String(base||'').replace(/[?#].*$/,
 const LNK_KEY='scandell-lnotice';
 const linkSeen=()=>{try{return JSON.parse(read(LNK_KEY)||'{}')}catch(e){return {}}};
 function linkList(box,rows,key){
- const done=linkSeen()[key]||{};
- box.innerHTML=rows.map(r=>`<div class="item"><div>${esc(r.name)}<small>${esc(r.phone)}</small></div><button data-ln="${esc(r.id)}" class="${done[r.id]?'':'gold'}">${done[r.id]?'✓ Avisado · otra vez':'Avisar'}</button></div>`).join('')||'<p class="empty">No hay a quién avisar.</p>';
- box.querySelectorAll('[data-ln]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.ln);if(!r)return;openWa(r.phone,r.text);const sn=linkSeen();(sn[key]=sn[key]||{})[r.id]=1;write(LNK_KEY,JSON.stringify(sn));b.textContent='✓ Avisado · otra vez';b.classList.remove('gold')});
+ const done=linkSeen()[key]||{},pend=rows.filter(r=>!done[r.id]);
+ box.innerHTML=(rows.length?`<div class="actions"><button class="gold wide" data-lnext>${pend.length?`Avisar al siguiente (${pend.length} sin avisar)`:'Todos avisados ✓'}</button><button class="wide" data-lclose>Cerrar la lista</button></div>`:'')+rows.map(r=>`<div class="item"><div>${esc(r.name)}<small>${esc(r.phone)}</small></div><button data-ln="${esc(r.id)}" class="${done[r.id]?'':'gold'}">${done[r.id]?'✓ Avisado · otra vez':'Avisar'}</button></div>`).join('')||'<p class="empty">No hay a quién avisar.</p>';
+ const mark=r=>{openWa(r.phone,r.text);const sn=linkSeen();(sn[key]=sn[key]||{})[r.id]=1;write(LNK_KEY,JSON.stringify(sn));const b=box.querySelector(`[data-ln="${CSS.escape(r.id)}"]`);if(b){b.textContent='✓ Avisado · otra vez';b.classList.remove('gold')}const left=rows.filter(x=>!linkSeen()[key]?.[x.id]).length,nb=box.querySelector('[data-lnext]');if(nb)nb.textContent=left?`Avisar al siguiente (${left} sin avisar)`:'Todos avisados ✓'};
+ box.querySelectorAll('[data-ln]').forEach(b=>b.onclick=()=>{const r=rows.find(x=>x.id===b.dataset.ln);if(r)mark(r)});
+ const nx=box.querySelector('[data-lnext]');if(nx)nx.onclick=()=>{const r=rows.find(x=>!linkSeen()[key]?.[x.id]);if(!r)return toast('Ya avisaste a todos.');mark(r)};
+ const cl=box.querySelector('[data-lclose]');if(cl)cl.onclick=()=>{box.innerHTML=''};
 }
 const LINK_HOW='Tu teléfono y tu PIN siguen siendo los mismos. Instálala otra vez (menú del navegador > Añadir a pantalla de inicio) y borra el icono viejo.';
 const slash=u=>!u||/\/$/.test(u)||/[?#]/.test(u)?u:u+'/';
@@ -355,7 +358,7 @@ V.client=id=>{
  app.innerHTML=`<h2>${id?'Ficha del cliente':'Nuevo cliente'}</h2>
  ${id?`<p class="cname">${esc(c.name)}${c.nick?` <small>(${esc(c.nick)})</small>`:''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}</p>`:''}
  ${id&&c.origin?`<p class="muted">Se registró ${esc(ORIG_TXT[c.origin]||'en la app')}${c.alta?' el '+fdate(c.alta.slice(0,10)):''}${c.referredBy&&client(c.referredBy)?'. Lo invitó '+esc(callName(client(c.referredBy))):''}.</p>`:''}
- ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.${c.branch.gone?' <b>La sucursal ya lo eliminó.</b> Puedes eliminarlo aquí también.':' Si lo eliminas, la sucursal recibe un aviso con tu motivo.'}</p>`:''}
+ ${c.branch?`<p class="note">Cliente de <b>${esc(c.branch.name||'una sucursal')}</b>. Su nombre, teléfono y acceso los maneja la sucursal; aquí solo ves sus pedidos y facturas.${c.branch.gone?' <b>La sucursal ya lo eliminó.</b> Puedes eliminarlo aquí también o quedártelo como cliente tuyo.</p><button type="button" class="wide" id="rcl">Quedármelo como cliente mío (pasarlo a mi app)</button><p class="note" style="margin:0">':' Si lo eliminas, la sucursal recibe un aviso con tu motivo.'}</p>`:''}
  ${p?`<div class="totals"><button class="tot main" data-to="sec-hist"><span>Ha comprado</span><b>${times(p.n)}</b><small>${p.last?'Última: '+fdate(p.last):'Todavía ninguna'}</small></button><button class="tot" data-to="sec-hist"><span>Total comprado</span><b>${usd(p.total)}</b><small>${p.due?'Debe '+usd(p.due):'Sin deudas'}</small></button><button class="tot" data-to="sec-fondo"><span>Fondo</span><b>${fundLine(fundBal(id))}</b><small>ver fondo</small></button><button class="tot" data-to="sec-regalos"><span>Ganancia real con este cliente</span><b>${signed(p.profit)}</b><small>ya restados sus regalos</small></button></div>`:''}
  ${id&&c.phone?`<h3>Contactar</h3><div class="actions"><button id="kcall">Llamar</button><button id="ksms">SMS</button><button id="kwa">WhatsApp</button>${c.email?'<button id="kmail">Correo</button>':''}</div>`:''}
  ${dt('sec-datos','Datos del cliente',`
@@ -402,6 +405,7 @@ V.client=id=>{
   i<0?db.clients.push(data):db.clients[i]=data;
   if(save()){if(backTo[0]==='edit'&&draft)draft.clientId=data.id;if(bd!==(c.birthday||'')&&portal().server&&portal().key)reqCall('/api/dueno/cumple',{id:data.id,cumple:bd}).catch(()=>{});back()}
  };
+ if(id&&$('#rcl'))$('#rcl').onclick=e=>sure(e.target,()=>{const k=db.clients.find(x=>x.id===id);if(!k||!k.branch)return;k.fromBranch=k.branch.name||'';k.branch=null;if(save()){toast('Ahora es cliente tuyo. Dale acceso a la app desde su ficha.');go('client',id)}});
  if(id&&$('#rm'))$('#rm').onclick=e=>{
   const invs=db.invoices.filter(i=>i.clientId===id),exps=db.expenses.filter(x=>x.clientId===id),fnd=db.fund.filter(f=>f.clientId===id);
   const br=!!(c.branch&&!c.branch.gone);

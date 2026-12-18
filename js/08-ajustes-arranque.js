@@ -67,6 +67,7 @@ V.settings=()=>{
  <div class="actions"><button class="pri wide" id="ok">Guardar ajustes</button></div>
  <details data-o="cli"${op('cli')}><summary>App de clientes</summary><div id="port"></div></details>
  <details data-o="seg"${op('seg')}><summary>Seguridad</summary><div id="sec"></div></details>
+ ${window.Nativo&&Nativo.estado?`<details data-o="avt"${op('avt')}><summary>Avisos en el teléfono</summary><div id="avbox"></div></details>`:''}
  <details data-o="cop"${op('cop')}><summary>Copia de seguridad</summary>
  <p>Tus datos viven solo en este teléfono. Haz una copia cada semana y envíatela por WhatsApp.</p>
  <label class="tg" style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><span>Sonido en los avisos</span><input type="checkbox" id="sndck" ${db.s.snd!=='no'?'checked':''}></label>
@@ -88,8 +89,8 @@ V.settings=()=>{
  };
  $('#upd').onclick=()=>{$('#upd').textContent='Actualizando…';forceUpdate()};
  $('#exp').onclick=async()=>{if(await makeBackup())securityBox()};
- $('#dl').onclick=()=>{download(new Blob([JSON.stringify(db)],{type:'application/json'}),backupName()+'.json');write(BACKUP_KEY,today());toast('Copia guardada en Descargas.')};
- securityBox();
+ $('#dl').onclick=()=>{download(new Blob([backupText()],{type:'application/json'}),backupName()+'.json');write(BACKUP_KEY,today());toast('Copia guardada en Descargas.')};
+ securityBox();avisosBoxO();
  portalSettings();
  checkServer();
  $('#sndck').onchange=e=>{db.s.snd=e.target.checked?'':'no';save();if(e.target.checked)snd('aviso')};
@@ -105,7 +106,7 @@ V.settings=()=>{
    if(!d.s||!Array.isArray(d.clients)||!Array.isArray(d.invoices)||!d.invoices.every(i=>i&&Array.isArray(i.items)))throw 0;
    if(d.s.logo&&!String(d.s.logo).startsWith('data:image/'))d.s.logo='';
    const b=$('#restore');b.hidden=false;
-   b.onclick=()=>{db={...blank(),...d,s:{...DEF,...d.s}};upgrade();if(save()){go('home');toast('Copia restaurada.')}};
+   b.onclick=()=>{const pc=d.portalCfg;delete d.portalCfg;db={...blank(),...d,s:{...DEF,...d.s}};upgrade();if(pc&&typeof pc==='object'){const o={};for(const k of ['server','link','key'])if(typeof pc[k]==='string'&&pc[k])o[k]=pc[k].slice(0,300);if(Object.keys(o).length)setPortal(o)}if(save()){go('home');toast(pc&&pc.server?'Copia restaurada, con la conexión al servidor.':'Copia restaurada. Revisa la dirección del servidor y la clave en Ajustes.')}};
   }catch(err){toast('Ese archivo no es una copia válida.')}
  };
 };
@@ -146,8 +147,35 @@ if(!kept)lock();
 if(damaged)setTimeout(()=>toast('Tus datos guardados estaban dañados y la app abrió vacía. Dejé una copia aparte para intentar recuperarlos.'),1200);
 addEventListener('online',()=>syncSoon(500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncSoon(500);loadReqs()}});
-setTimeout(loadReqs,1200);setTimeout(()=>{novScan();loadSucs().then(novScan)},2500);setInterval(()=>{if(!document.hidden)novScan()},60000);
-setInterval(()=>{if(!document.hidden)sync()},60000);
+
+/* ---- avisos del teléfono (solo dentro de la APK de Android): revisa cada 2 a 5 minutos aunque la app esté cerrada y suena ---- */
+const BG=/[?&]bg=1/.test(location.search);
+function avisosBoxO(){
+ const b=$('#avbox');if(!b||!(window.Nativo&&Nativo.estado))return;
+ const e=Nativo.estado();
+ b.innerHTML=`<p>${e==='si'?'Activados ✓ Te avisamos con sonido aunque la app esté cerrada. Se revisa cada 2 a 5 minutos.':e==='permiso'?'Android no deja mostrar avisos. Actívalos en Ajustes del teléfono › Aplicaciones › Scandell Dueño › Notificaciones.':'Apagados. Actívalos para recibir un aviso con sonido cuando llegue algo nuevo (pedidos de clientes, pagos, sucursales…).'}</p>
+ <div class="actions"><button class="${e==='si'?'':'gold'}" id="avt">${e==='si'?'Apagar los avisos':'Activar los avisos'}</button></div>
+ ${e==='si'?`<p style="color:var(--muted);font-size:13px">${esc(Nativo.ultima?Nativo.ultima():'')}</p><div class="actions"><button id="avp">Probar un aviso ahora</button><button id="avr">Revisar ahora</button><button id="avb">Evitar que Android los retrase</button></div><p style="color:var(--muted);font-size:13px">En algunos teléfonos hay que elegir «Sin restricciones» en la batería para que lleguen a tiempo.</p>`:''}`;
+ const re=()=>setTimeout(avisosBoxO,1500);
+ $('#avt').onclick=()=>{if(Nativo.estado()==='si')Nativo.apagar();else Nativo.activar();re()};
+ if($('#avp'))$('#avp').onclick=()=>{Nativo.probar();toast('Debe salir un aviso con sonido en la barra del teléfono.')};
+ if($('#avr'))$('#avr').onclick=()=>{Nativo.revisarYa();toast('Revisando… si hay algo nuevo saldrá un aviso.');setTimeout(avisosBoxO,6000)};
+ if($('#avb'))$('#avb').onclick=()=>Nativo.bateria();
+}
+/* revisión sin pantalla: mira si hay algo nuevo y lo manda como aviso del teléfono */
+async function bgCheck(){
+ try{
+  const t0=Date.now();
+  await loadReqs(true);try{await loadSucs()}catch(e){}novScan();
+  const nu=novs.filter(n=>n.ts>=t0&&!n.leido&&!n.arch&&n.t!=='app');
+  nu.slice(0,4).forEach(n=>Nativo.aviso(String(n.titulo||'').slice(0,160),String(n.det||'').slice(0,200)));
+  if(nu.length>4)Nativo.aviso("Scandell's Store",'Y '+(nu.length-4)+' novedades más en la app');
+ }catch(e){}
+ try{Nativo.listo()}catch(e){}
+}
+if(BG&&window.Nativo&&Nativo.aviso)setTimeout(bgCheck,1800);
+setTimeout(loadReqs,1200);setTimeout(()=>{novScan();loadSucs().then(novScan)},2500);setInterval(()=>{if(!document.hidden)novScan()},120000);
+setInterval(()=>{if(!document.hidden)sync()},120000);
 syncSoon(1500);
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');

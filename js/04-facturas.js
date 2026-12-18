@@ -129,9 +129,11 @@ function makePdf(cv){
 }
 
 const backupName=()=>`copia-scandell-${today()}`;
+/* la copia incluye también la conexión con el servidor (dirección, enlace y clave), para que al pasar a otro teléfono o a la APK no queden campos vacíos */
+const backupText=()=>{const q=portal();return JSON.stringify({...db,portalCfg:{server:q.server||'',link:q.link||'',key:q.key||''}})};
 /* .txt porque Android no permite compartir archivos .json */
 async function makeBackup(){
- const ok=await share(new Blob([JSON.stringify(db)],{type:'text/plain'}),backupName()+'.txt','','Copia de seguridad');
+ const ok=await share(new Blob([backupText()],{type:'text/plain'}),backupName()+'.txt','','Copia de seguridad');
  if(ok)write(BACKUP_KEY,today());
  return ok;
 }
