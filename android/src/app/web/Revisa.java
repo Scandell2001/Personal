@@ -12,6 +12,7 @@ public class Revisa extends JobService {
   private WebView web;
   private JobParameters pj;
   private int avisos = 0;
+  private boolean hecho = false;
   private final Handler h = new Handler(Looper.getMainLooper());
   private final Runnable limite = () -> fin();
 
@@ -66,7 +67,7 @@ public class Revisa extends JobService {
   @Override public boolean onStartJob(JobParameters p) {
     if (!activo(this) && p.getJobId() != AHORA) return false;
     if (Principal.visible) { anota(this, "res", "La app estaba abierta, no hizo falta."); getSharedPreferences("avisos", 0).edit().putLong("ult", System.currentTimeMillis()).apply(); if (p.getJobId() == TAREA) programar(this); return false; }
-    avisos = 0; pj = p;
+    avisos = 0; hecho = false; pj = p;
     getSharedPreferences("avisos", 0).edit().putLong("ult", System.currentTimeMillis()).putString("res", "Revisando…").apply();
     h.post(() -> { try { abrir(); } catch (Throwable x) { falla(this, x); fin(); } });
     h.postDelayed(limite, 45000);
@@ -90,10 +91,23 @@ public class Revisa extends JobService {
     h.removeCallbacks(limite);
     if (web != null) { web.destroy(); web = null; }
   }
+  /** Si la revisión falla varias veces seguidas (la web instalada quedó vieja o no responde), avisa una vez al día que hay que abrir y actualizar la app. */
+  private void vigila() {
+    android.content.SharedPreferences sp = getSharedPreferences("avisos", 0);
+    if (hecho) { sp.edit().putInt("mal", 0).putLong("okTs", System.currentTimeMillis()).apply(); return; }
+    int mal = sp.getInt("mal", 0) + 1;
+    sp.edit().putInt("mal", mal).apply();
+    long ahora = System.currentTimeMillis();
+    if (mal >= 6 && ahora - sp.getLong("nagTs", 0) > 24L * 3600000L) {
+      sp.edit().putLong("nagTs", ahora).apply();
+      mostrar(this, "Actualiza la app", "Para seguir recibiendo avisos de tus pedidos, abre la app con internet y espera a que se actualice. Si hay una versión nueva, instálala.");
+    }
+  }
   private void fin() {
     if (pj == null) return;
     JobParameters p = pj; pj = null;
     try { cerrar(); } catch (Throwable x) { }
+    vigila();
     anota(this, "res", avisos > 0 ? "Mostró " + avisos + " aviso(s)." : "Sin novedades.");
     jobFinished(p, false);
     if (activo(this)) programar(this);
@@ -103,7 +117,7 @@ public class Revisa extends JobService {
     @JavascriptInterface public int version() { return 2; }
     @JavascriptInterface public void recarga() { }
     @JavascriptInterface public void aviso(String titulo, String texto) { avisos++; mostrar(Revisa.this, "", (titulo == null ? "" : titulo) + (texto != null && !texto.isEmpty() ? "\n" + texto : "")); }
-    @JavascriptInterface public void listo() { h.post(() -> fin()); }
+    @JavascriptInterface public void listo() { hecho = true; h.post(() -> fin()); }
   }
 
   /** Logo de la tienda que te atiende (lo manda la app web); si no hay, el icono de la app. */
