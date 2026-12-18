@@ -859,7 +859,7 @@ V.notices=async()=>{
   <label for="avo">Ordenar por</label><select id="avo">${[['recientes','Más recientes'],['antiguos','Más antiguos'],['leidos','Más leídos'],['positivos','Más 👍'],['negativos','Más 👎']].map(([v,t])=>`<option value="${v}" ${avO===v?'selected':''}>${t}</option>`).join('')}</select>
   ${l.map(a=>{const lei=cnt(a,q=>q.leido),si=cnt(a,q=>q.voto==='si'),no=cnt(a,q=>q.voto==='no'),ms=cnt(a,q=>q.mensaje),nu=cnt(a,q=>q.nueva);
    const rows=a.respuestas.filter(pasa);
-   return `<article class="avc"><div class="avh"><div><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(a.fecha)}</small></div>${nu?`<span class="chip Pendiente">${nu} nueva${nu>1?'s':''}</span>`:''}</div>
+   return `<article class="avc"><div class="avh"><div><b>${esc(a.titulo)}</b><small>${esc(nm(a.suc))} · ${fdate(a.fecha)}</small></div>${nu?`<span class="avnew"><b>${nu}</b> nueva${nu>1?'s':''}</span>`:''}</div>
    <p class="avt">${esc(a.texto)}</p>
    <div class="avs"><div><span>Leído</span><b>${lei}/${a.total}</b></div><div><span>👍</span><b>${si}</b></div><div><span>👎</span><b>${no}</b></div><div><span>Mensajes</span><b>${ms}</b></div></div>
    <details${no||ms||nu?' open':''}><summary>Respuestas</summary>${rows.map(q=>{const k=a.id+'|'+q.suc;return `<div style="padding:9px 0;border-top:1px solid var(--line)${q.nueva?';background:#fff8e1':''}">
