@@ -398,17 +398,17 @@ V.inv=async id=>{
   const isCupM=m=>m.includes('CUP'),rateNow=()=>num($('#pr').value);
   const amt=r=>isCupM(r.m)?cupNum(r.a):num(r.a);
   /* Transferencia CUP con cargo extra: lo que llega a la tarjeta incluye el cargo; a la factura solo se le abona la parte sin cargo y el cargo se queda en tu tarjeta */
-  const isFee=m=>m.startsWith('Transferencia')&&transferPct()>0,eff=r=>isFee(r.m)?amt(r)/(1+transferPct()/100):amt(r);
+  const isFee=m=>m.startsWith('Transferencia')&&transferPct(inv)>0,eff=r=>isFee(r.m)?amt(r)/(1+transferPct(inv)/100):amt(r);
   /* lo que falta, en la moneda del cobro */
   const dueNow=cup=>{const due=calc(inv).due;return !cup?due/100:rateNow()===num(inv.rate)?dueCup(inv):due/100*rateNow()};
   const total=()=>{
    const used=rows.filter(r=>amt(r)>0),rate=rateNow();
    const cents_=used.reduce((a,r)=>a+(isCupM(r.m)?(rate?Math.round(eff(r)/rate*100):0):Math.round(amt(r)*100)),0);
    const fee=used.filter(r=>isFee(r.m)).reduce((a,r)=>a+amt(r)-eff(r),0);
-   $('#pt').textContent=used.length>1||used.some(r=>isCupM(r.m))?`Abonado a la factura ≈ ${usd(cents_)}. Falta ${usd(Math.max(0,calc(inv).due-cents_))}.${fee>0?` Del monto recibido, ${cupText(fee)} son el cargo (${String(transferPct()).replace('.',',')}%): se queda en tu tarjeta.`:''}`:'';
+   $('#pt').textContent=used.length>1||used.some(r=>isCupM(r.m))?`Abonado a la factura ≈ ${usd(cents_)}. Falta ${usd(Math.max(0,calc(inv).due-cents_))}.${fee>0?` Del monto recibido, ${cupText(fee)} son el cargo (${String(transferPct(inv)).replace('.',',')}%): se queda en tu tarjeta.`:''}`:'';
   };
   const draw=()=>{
-   $('#prows').innerHTML=rows.map((r,n)=>`<div class="row" style="align-items:end"><div><label for="pm${n||''}">Método</label><select id="pm${n||''}" data-n="${n}">${MM.map(m=>`<option ${m===r.m?'selected':''}>${m}</option>`).join('')}</select></div><div><label for="pa${n||''}">${isFee(r.m)?'Monto que llegó a tu tarjeta (CUP, con el cargo)':'Monto en '+(isCupM(r.m)?'CUP':'USD')}</label><input id="pa${n||''}" data-a="${n}" inputmode="decimal" value="${esc(r.a)}"${isFee(r.m)&&rateNow()?` placeholder="Ej.: ${esc(String(Math.round(dueNow(true)*(1+transferPct()/100))))}"`:''}></div>${rows.length>1?`<button class="del" style="flex:0 0 46px;margin:0" data-x="${n}" aria-label="Quitar esta línea">✕</button>`:''}</div>`).join('');
+   $('#prows').innerHTML=rows.map((r,n)=>`<div class="row" style="align-items:end"><div><label for="pm${n||''}">Método</label><select id="pm${n||''}" data-n="${n}">${MM.map(m=>`<option ${m===r.m?'selected':''}>${m}</option>`).join('')}</select></div><div><label for="pa${n||''}">${isFee(r.m)?'Monto que llegó a tu tarjeta (CUP, con el cargo)':'Monto en '+(isCupM(r.m)?'CUP':'USD')}</label><input id="pa${n||''}" data-a="${n}" inputmode="decimal" value="${esc(r.a)}"${isFee(r.m)&&rateNow()?` placeholder="Ej.: ${esc(String(Math.round(dueNow(true)*(1+transferPct(inv)/100))))}"`:''}></div>${rows.length>1?`<button class="del" style="flex:0 0 46px;margin:0" data-x="${n}" aria-label="Quitar esta línea">✕</button>`:''}</div>`).join('');
    $('#prbox').hidden=!rows.some(r=>isCupM(r.m));
    $('#prows').querySelectorAll('[data-n]').forEach(e=>e.onchange=()=>{rows[+e.dataset.n].m=e.value;$('#over').innerHTML='';draw()});
    $('#prows').querySelectorAll('[data-a]').forEach(e=>e.oninput=()=>{rows[+e.dataset.a].a=e.value;$('#over').innerHTML='';total()});
@@ -433,7 +433,7 @@ V.inv=async id=>{
    if(!used.length){
     if(!full)return toast('Escribe el monto recibido.');
     const m=rows[0].m,cup=isCupM(m);
-    return pay(due,m,dueNow(cup),cup?'CUP':'USD',cup?rate:undefined,isFee(m)?{got:Math.round(dueNow(true)*(1+transferPct()/100))}:{});
+    return pay(due,m,dueNow(cup),cup?'CUP':'USD',cup?rate:undefined,isFee(m)?{got:Math.round(dueNow(true)*(1+transferPct(inv)/100))}:{});
    }
    used.forEach(l=>l.c=Math.round(l.a/(l.cur==='CUP'?rate:1)*100));
    let sum=used.reduce((a,l)=>a+l.c,0);

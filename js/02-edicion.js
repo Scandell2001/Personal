@@ -72,7 +72,7 @@ V.shipedit=({orderId,id})=>{
  };
  sum();
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
- if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};
+ if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};if($('#snt'))$('#snt').onchange=()=>{d.sinCargoT=$('#snt').checked};
  const wsync=()=>{if(!d.perItem)return;const t=Math.round((d.itemW||[]).reduce((a,x)=>a+Math.round(num(x.w)*100),0))/100;d.weight=t?String(t):'';if($('#wsum'))$('#wsum').textContent='Total: '+(t||0)+' lb';sum()};
  app.querySelectorAll('[data-iw]').forEach(e=>e.oninput=()=>{d.itemW[+e.dataset.iw].w=e.value;wsync()});
  if($('#pi'))$('#pi').onchange=e=>{d.perItem=e.target.checked;$('#pibox').hidden=!d.perItem;$('#wtbox').hidden=d.perItem;if(d.perItem)wsync();else sum()};
@@ -187,7 +187,7 @@ V.edit=id=>{
  if($('#rvw'))$('#rvw').onchange=e=>d.review=e.target.checked;
  if($('#un'))$('#un').onchange=e=>d.useNick=e.target.checked;
  app.querySelectorAll('[data-k]').forEach(e=>e.oninput=()=>{d[e.dataset.k]=e.value;sum()});
- if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};
+ if($('#rfix'))$('#rfix').onchange=()=>{d.rateFija=$('#rfix').checked};if($('#snt'))$('#snt').onchange=()=>{d.sinCargoT=$('#snt').checked};
  const rdWire=()=>app.querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{refApply(d,'pedido',b.dataset.rd,old&&old.id);if($('#discount'))$('#discount').value=d.discount||'';if($('#dv'))$('#dv').checked=!!d.delivery;if($('#deliveryFeeCup'))$('#deliveryFeeCup').value=d.deliveryFeeCup||'';$('#rdbox').innerHTML=refBoxHtml(d,'pedido',old&&old.id);rdWire();sum()});rdWire();
  const fees=()=>{
   const rows=[];let n=0;
@@ -405,7 +405,7 @@ async function aplicarRemesas(suc,d){
 }
 const NET_SAY=m=>toast(m),NET_PING=()=>{const p=portal();return p&&p.server?p.server+'/api/version':''},NET_BACK=()=>{try{syncBranchClients(true);loadReqs(true);syncCumples(true);syncComps(true)}catch(e){}};
 /* casilla «tasa fija» del editor: sin pagos la factura sigue la tasa actual; con pagos o con la casilla, queda fija */
-const rfixBox=d=>{const paid=(d.payments||[]).length>0;return `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="rfix" ${d.rateFija||paid?'checked':''} ${paid?'disabled':''} style="width:auto;margin-top:3px"><span>${paid?'Tasa fijada: ya tiene pagos.':'Tasa fija para esta factura'}<small style="display:block">${paid?'Quedó con la tasa del momento del primer pago.':'Si la dejas sin marcar, mientras no se pague seguirá la tasa actual de Ajustes. Al registrar el primer pago se fija sola.'}</small></span></label>`};
+const rfixBox=d=>{const paid=(d.payments||[]).length>0;return `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="rfix" ${d.rateFija||paid?'checked':''} ${paid?'disabled':''} style="width:auto;margin-top:3px"><span>${paid?'Tasa fijada: ya tiene pagos.':'Tasa fija para esta factura'}<small style="display:block">${paid?'Quedó con la tasa del momento del primer pago.':'Si la dejas sin marcar, mientras no se pague seguirá la tasa actual de Ajustes. Al registrar el primer pago se fija sola.'}</small></span></label>`+(transferPct()>0?`<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><input type="checkbox" id="snt" ${d.sinCargoT?'checked':''} style="width:auto;margin-top:3px"><span>Sin cargo de transferencia<small style="display:block">Márcalo si en esta factura no quieres sumar el ${String(transferPct()).replace('.',',')}% a lo que se pague por Transferencia CUP.</small></span></label>`:'')};
 async function reqCall(path,body){
  const p=portal();
  let r;try{r=await fetch(p.server+path,{method:'POST',headers:{Authorization:'Bearer '+p.key},body:JSON.stringify(body||{})})}catch(e){if(NET.on&&p.server)netSet(false);throw e}
@@ -546,6 +546,8 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9s',titulo:'0.10.9 (beta) · Tutoriales por capítulos para el cliente',det:'En la app del cliente, Cuenta → «Ver el tutorial» abre un menú con 4 tutoriales (recorrido general, hacer un pedido, pagar y avisar el pago, y la cuenta). El señalador ya no se descuadra si cambia la pantalla. También quedaron en inglés el distintivo «Partner», las cuentas de pago y las pestañas de Novedades.'},
+ {id:'app:0.10.9r',titulo:'0.10.9 (beta) · Sin cargo de transferencia y app sin internet',det:'En el editor de cada factura hay un interruptor «Sin cargo de transferencia»: si lo marcas, lo que se pague por Transferencia CUP no lleva el % extra (ni en el cobro ni en los mensajes). Además arreglé la app para que vuelva a abrir sin internet: el archivo que la guarda estaba vacío. Ábrela una vez con internet para que se reinstale.'},
  {id:'app:0.10.9q',titulo:'0.10.9 (beta) · App del cliente totalmente en inglés',det:'Revisé todas las pantallas de la app del cliente en modo inglés y traduje lo que faltaba: Privacidad y términos, Novedades (también las antiguas), Pagos, Reportes, Tarifas, avisos del teléfono, registro, mensajes de error y fechas. Hay una prueba automática que vigila que no vuelva a quedar español suelto.'},
  {id:'app:0.10.9p',titulo:'0.10.9 (beta) · La factura sigue la tasa hasta que se paga',det:'En Ajustes → Mi negocio hay una «Tasa de cambio actual» y un interruptor. Mientras una factura no tenga pagos, su total en CUP sigue esa tasa: si el USD cambia, tu cliente la ve más cara o más barata. Al registrar el primer pago (o al aplicar Fondo) la factura se queda con la tasa de ese momento. En el editor de cada factura hay «Tasa fija para esta factura» para congelarla a mano. El cliente ve una nota que le explica que la tasa puede cambiar hasta que pague. Idea para sucursales: que sus facturas sigan la tasa de su provincia de la misma manera.'},
  {id:'app:0.10.9o',titulo:'0.10.9 (beta) · Tutorial guiado para clientes nuevos',det:'Cuando una clienta entra por primera vez a su app, la pantalla se oscurece y una guía le señala, paso a paso, dónde hacer un pedido, sus pedidos, pagos, novedades y cuenta. Puede saltarlo y repetirlo desde Cuenta → «Ver el tutorial». Idea para sucursales: una guía igual para quien abra su panel por primera vez (solicitudes, cobros y clientes), sin mostrar nada de costos ni ganancias.'},

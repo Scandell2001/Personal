@@ -308,12 +308,12 @@ async function brandLogo(c){
 }
 const PAYSEL=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
 const payKeep=(m,sel)=>!sel||!sel.length||sel.some(s=>m===s||m.startsWith(s));
-const transferPct=()=>{const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
-function accountLines(c,sel,cup){
+const transferPct=inv=>{if(inv&&inv.sinCargoT)return 0;const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
+function accountLines(c,sel,cup,inv){
  const ct=brandOf(c).contact;
  return METHODS.map(m=>({m,info:((db.accounts[m]||'').trim()+(((db.s.holders||{})[m]||'').trim()?'\nTitular: '+db.s.holders[m].trim():'')).trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
   a=m_note(a);
-  if(a.m.startsWith('Transferencia')&&transferPct()){const p=transferPct();a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')}%`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
+  if(a.m.startsWith('Transferencia')&&transferPct(inv)){const p=transferPct(inv);a={...a,info:a.info+`\nCargo extra por transferencia: ${String(p).replace('.',',')}%`+(cup>0?`. Pagas ${cupText(cup*(1+p/100))} (${cupText(cup)} + ${cupText(cup*p/100)})`:'')}}
   return ct&&a.m.startsWith('Transferencia')?{...a,info:a.info+`\nDespués de transferir, avisa a ${ct.name}: ${ct.phone}`}:a;
  });
 }
@@ -338,7 +338,7 @@ function payInfo(inv){
  const t=calc(inv),rate=num(inv.rate),sel=inv.payMethods||[];
  const ms=METHODS.filter(m=>sel.length?payKeep(m,sel):!!(db.accounts[m]||'').trim());
  return ms.map(m=>{
-  const cup=m.includes('CUP'),pct=m.startsWith('Transferencia')?transferPct():0;
+  const cup=m.includes('CUP'),pct=m.startsWith('Transferencia')?transferPct(inv):0;
   let monto='',baseT='',cargoT='';
   if(cup){if(rate){const base=dueCup(inv),tot=base*(1+pct/100);baseT=cupText(base);cargoT=pct?cupText(base*pct/100):'';monto=pct?`${baseT} + ${String(pct).replace('.',',')}% de cargo = ${cupText(tot)}`:baseT;var total=cupText(tot)}else monto='(falta la tasa)'}
   else{monto=usd(t.due);var total=usd(t.due)}
@@ -580,7 +580,7 @@ function drawInvoice(inv,logo,S=1){
   if(db.s.rateNote&&t.due&&!inv.cancelled){y+=34;text(db.s.rateNote,W/2,y,22,400,'#8b8990','center')}
   y+=34;
 
-  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c,inv.payMethods,num(inv.rate)?dueCup(inv):0):[];
+  const acc=inv.showAccounts&&t.due&&!inv.cancelled?accountLines(c,inv.payMethods,num(inv.rate)?dueCup(inv):0,inv):[];
   if(acc.length)card('accounts',top=>{
    y=top+16;block('Formas de pago',L,R-L,30,'#7d6420',700);
    for(const a of acc){y+=14;block(a.m,L,R-L,27,'#16151a',700);block(a.info,L,R-L,27,'#55535a')}
