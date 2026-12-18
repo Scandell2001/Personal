@@ -20,7 +20,7 @@ const myLogo=()=>(db&&db.s&&db.s.logo)||LOGO_DEF;
 const STORE_DEF={feeAmazon:'6.99',feeShein:'2.99',feeTemu:'2.99',minAmazon:'',minShein:'29',minTemu:'20'};
 const RATES={express:'9.00',air:'6.00',sea:'3.50',airCost:'2.60',seaCost:'1.79',vipExpress:'',vipAir:'',vipSea:'',vipProExpress:'',vipProAir:'',vipProSea:'',socioExpress:'',socioAir:'',socioSea:''};
 const DEF={socioPerks:'Un bono por cada compra pagada de tus amigos.\nDelivery gratis en Cuba (la tienda te dice cuántas veces).\nTarifa por libra preferencial.\nAtención directa y prioridad máxima, con sesión con el CEO incluida.\nEres de los primeros en enterarte de ofertas y servicios nuevos, y tu voto cuenta más en las encuestas.\nInsignia «★ Socio», tu nombre en el muro de socios si quieres y un regalo de la tienda cada año.\nTu enlace de invitación con un premio mejor para quien invites.',groupLink:'https://chat.whatsapp.com/JA842CWFUVRDkPWBQlSh8e',name:"Scandell's Store",phone:'',logo:'',rate:'',next:1,nextShip:1,deliveryCup:'',withdrawPct:'20',rateNote:'Tasa válida por 24 horas.',vipPerks:'Tarifas más económicas para los envíos.\nAcceso a información más detallada sobre tus pedidos, envíos, estados de la cuenta y demás servicios.\nPrioridad a la hora de revisar y realizar tus pedidos.\nPrioridad de entrega a la hora de distribuir cada pedido.\nAtención VIP y reservación de sesiones de conversación e intercambio con el CEO del negocio sobre las dudas y/o problemas existentes.',transferNote:'Las transferencias tienen un cargo adicional del 10%.',...RATES,...STORE_DEF};
-const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],shipments:[],moves:[],credits:[],fund:[],arch:{}});
+const blank=()=>({s:{...DEF},clients:[],invoices:[],accounts:{},expenses:[],lots:[],buys:[],shipments:[],moves:[],credits:[],fund:[],giftw:[],arch:{}});
 /* adapta datos guardados con versiones anteriores */
 function upgrade(){
  /* si la copia vino incompleta o dañada, cada lista y cada tabla vuelve a tener su forma */
@@ -35,6 +35,7 @@ function upgrade(){
   db.credits=[];
  }
  if(!db.fund)db.fund=[];
+ if(!Array.isArray(db.giftw))db.giftw=[];
  if(db.s.vipPerks==='Tarifa especial por libra\nAtención prioritaria\nSorpresas y regalos durante el año')db.s.vipPerks=DEF.vipPerks;
  if(!db.arch)db.arch={};
  for(const i of db.invoices){

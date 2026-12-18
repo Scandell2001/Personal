@@ -180,6 +180,33 @@ function stats(match){
  return r;
 }
 let gSortP='rec',gSortC='may';
+/* Fondo de regalos del dueño: un % de la ganancia ya cobrada (pedidos + envíos). Retirarlo no cambia la ganancia real. */
+function giftFund(){
+ const r=stats(()=>true),pct=Math.max(0,Math.min(100,parseFloat(db.s.giftPct)||0));
+ const base=Math.max(0,r.pedido+r.envio),fondo=Math.round(base*pct/100);
+ const list=(db.giftw||[]).filter(x=>!x.void),out=list.reduce((a,x)=>a+x.cents,0);
+ return {pct,base,fondo,out,left:Math.max(0,fondo-out),list:(db.giftw||[]).slice().reverse()};
+}
+function giftFundBox(){
+ const g=giftFund();
+ return fold('g-regalos','🎁 Fondo de regalos',usd(g.left),`<p class="muted">Apartas un porcentaje de lo que ya cobraste de ganancia (pedidos y envíos) para regalos a clientes. Retirar del fondo no cambia tu ganancia real.</p>
+ <label for="gfp">Porcentaje para regalos</label><input id="gfp" inputmode="decimal" value="${esc(String(g.pct||''))}" placeholder="Ej.: 5">
+ <div class="sum"><div><span>Ganancia cobrada (pedidos + envíos)</span><span>${usd(g.base)}</span></div><div><span>Reservado para regalos</span><span>${usd(g.fondo)}</span></div><div><span>Ya retirado</span><span>${usd(g.out)}</span></div><div><b>Disponible</b><b>${usd(g.left)}</b></div></div>
+ <label for="gfa">Retirar (USD)</label><input id="gfa" inputmode="decimal" placeholder="0.00"><label for="gfn">Para qué (nota)</label><input id="gfn" maxlength="80" placeholder="Ej.: regalo de cumpleaños de Ana">
+ <div class="actions"><button class="pri" id="gfr">Retirar como regalo</button></div>
+ ${g.list.map(x=>`<div class="item"><div>${esc(x.note||'Regalo')}<small>${fdate(x.date)}${x.void?' · anulado':''}</small></div><div class="r">${x.void?'<s>'+usd(x.cents)+'</s>':usd(x.cents)} ${x.void?'':`<button class="del" data-gfx="${esc(x.id)}" aria-label="Anular retiro">Anular</button>`}</div></div>`).join('')}`);
+}
+function bindGiftFund(){
+ const p=$('#gfp');if(!p)return;
+ p.onchange=()=>{db.s.giftPct=String(Math.max(0,Math.min(100,parseFloat(String(p.value).replace(',','.'))||0)));save();render()};
+ $('#gfr').onclick=()=>{
+  const c=cents($('#gfa').value),g=giftFund();
+  if(!c)return toast('Escribe cuánto vas a retirar.');
+  if(c>g.left)return toast('No hay tanto en el fondo. Disponible: '+usd(g.left));
+  (db.giftw=db.giftw||[]).push({id:uid(),cents:c,note:$('#gfn').value.trim(),date:today()});save();toast('Regalo retirado del fondo.');render();
+ };
+ app.querySelectorAll('[data-gfx]').forEach(b=>b.onclick=()=>sure(b,()=>{const x=(db.giftw||[]).find(y=>y.id===b.dataset.gfx);if(x){x.void=true;save();render()}}));
+}
 V.profit=()=>{
  const now=today().slice(0,7);
  if(period===null)period=now;
@@ -225,11 +252,13 @@ V.profit=()=>{
  ${ordersS.map(x=>`<button class="item" data-inv="${esc(x.o.id)}"><div>${esc(cli(x.o).name)}<small>${fdate(x.o.date)} · Pedido ${x.a.known?signed(x.a.profit):'sin costo'}, Envío ${x.b?signed(x.b.profit):'sin factura'}</small></div><div class="r"><b>${signed(x.total)}</b><small>${x.real?'real':'estimada'}</small></div></button>`).join('')||'<p class="empty">No hay compras en este período.</p>'}`)}
  ${fold('g-cli','Por cliente (real)',people.length,`<label for="gsl">Ordenar por</label><select id="gsl">${[['may','Mayor ganancia'],['men','Menor ganancia'],['nom','Nombre (A-Z)']].map(([k,l])=>`<option value="${k}" ${gSortC===k?'selected':''}>${l}</option>`).join('')}</select>
  ${peopleS.map(x=>`<div class="item"><div>${esc(x.c.name)}</div><div class="r">${signed(x.g)}</div></div>`).join('')||'<p class="empty">Sin ganancias cobradas en este período.</p>'}`)}
+ ${giftFundBox()}
  <h3>Gastos generales del negocio</h3>
  ${general.map(x=>`<div class="item"><div>${esc(x.type)}<small>${fdate(x.date)} ${esc(x.desc)}</small></div><div class="r">${usd(x.usdCents)} <button class="del" data-rmx="${esc(x.id)}" aria-label="Quitar gasto">✕</button></div></div>`).join('')}
  <p>Los regalos para un cliente se registran en su ficha.</p>
  ${expenseForm()}`;
  $('#ag').onclick=()=>go('agency');
+ bindGiftFund();
  $('#bs').onclick=()=>go('buys');
  $('#per').onchange=e=>{period=e.target.value;render()};
  app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{period=b.dataset.m;render()});
