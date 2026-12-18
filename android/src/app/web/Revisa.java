@@ -116,6 +116,7 @@ public class Revisa extends JobService {
   final class Puente {
     @JavascriptInterface public int version() { return 2; }
     @JavascriptInterface public void recarga() { }
+    @JavascriptInterface public void aviso(String titulo, String texto, String n) { avisos++; mostrar(Revisa.this, "", (titulo == null ? "" : titulo) + (texto != null && !texto.isEmpty() ? "\n" + texto : ""), n); }
     @JavascriptInterface public void aviso(String titulo, String texto) { avisos++; mostrar(Revisa.this, "", (titulo == null ? "" : titulo) + (texto != null && !texto.isEmpty() ? "\n" + texto : "")); }
     @JavascriptInterface public void listo() { hecho = true; h.post(() -> fin()); }
   }
@@ -142,10 +143,14 @@ public class Revisa extends JobService {
     try { return android.graphics.BitmapFactory.decodeResource(c.getResources(), R.mipmap.icono); } catch (Throwable x) { return null; }
   }
 
-  static void mostrar(Context c, String titulo, String texto) {
+  static void mostrar(Context c, String titulo, String texto) { mostrar(c, titulo, texto, ""); }
+  static void mostrar(Context c, String titulo, String texto, String n) {
     NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
     if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel(CANAL, "Avisos de tu negocio", NotificationManager.IMPORTANCE_HIGH));
-    PendingIntent pi = PendingIntent.getActivity(c, 0, new Intent(c, Principal.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    int rc = (int) (System.nanoTime() & 0x7fffffff);
+    Intent abre = new Intent(c, Principal.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    if (n != null && n.matches("[A-Za-z0-9:._,-]{1,120}")) abre.putExtra("n", n);
+    PendingIntent pi = PendingIntent.getActivity(c, rc, abre, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     android.content.SharedPreferences sp = c.getSharedPreferences("avisos", 0);
     String nombre = sp.getString("marca_nombre", "");
     Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CANAL) : new Notification.Builder(c);
