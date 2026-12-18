@@ -108,12 +108,12 @@ V.branch=id=>{
  ${bd('bd','Datos y marca',`
  <label for="bn">Nombre de la sucursal</label><input id="bn" value="${esc(x?x.nombre:'')}" placeholder="Nombre de la sucursal">
  <label for="bre">Nombre de la persona responsable</label><input id="bre" maxlength="60" autocomplete="off" value="${esc(m.responsable||'')}" placeholder="Nombre y apellido">
- <label for="bp">Teléfono de la persona responsable</label><input id="bp" type="tel" value="${esc(x?x.telefono:'')}">
+ ${telBox('bp','Teléfono de la persona responsable',x?x.telefono:'')}
  <h3>📍 Punto de atención (lo ven sus clientes)</h3>
  <small class="muted">Municipio, dirección y contacto de la sucursal. Si cambias de lugar o de persona, marca el aviso de abajo y los clientes lo verán en su app, con el motivo.</small>
  <label for="bpm">Municipio</label><input id="bpm" maxlength="60" value="${esc((x&&x.punto&&x.punto.municipio)||'')}" placeholder="Ej.: Marianao">
  <label for="bpd">Dirección</label><input id="bpd" maxlength="160" value="${esc((x&&x.punto&&x.punto.direccion)||'')}" placeholder="Calle, número, entre calles, reparto">
- <label for="bpt">Teléfono de contacto para los clientes (si lo dejas vacío, el de la persona responsable)</label><input id="bpt" type="tel" value="${esc((x&&x.punto&&x.punto.telefono)||'')}">
+ ${telBox('bpt','Teléfono de contacto para los clientes (si lo dejas vacío, el de la persona responsable)',(x&&x.punto&&x.punto.telefono)||'')}
  <label for="bph">Horario (opcional)</label><input id="bph" maxlength="80" value="${esc((x&&x.punto&&x.punto.horario)||'')}">
  ${x?`<label style="display:flex;gap:10px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="bav" style="width:19px;flex:none;margin-top:2px"><span><b>Avisar a los clientes de este cambio</b><small style="display:block">Les llega una novedad y ven el contacto y la ubicación nuevos en «Mi sucursal».</small></span></label>
  <div id="bavb" hidden><label for="bmo">Motivo (lo leen los clientes)</label><textarea id="bmo" rows="2" maxlength="240" placeholder="Ej.: Nuestra responsable se mudó de provincia; ahora te atiende Dean desde Marianao."></textarea></div>`:''}
@@ -235,13 +235,13 @@ V.branch=id=>{
  if(pin)$('#spw').onclick=()=>send(pin.pin,pin.tel,pin.name,pin.id);
  const tarifasForm=()=>{const c=v=>Math.round(num($(v).value)*100);return {air:{cliente:c('#ta1'),deuda:c('#ta2')},sea:{cliente:c('#tm1'),deuda:c('#tm2')}}};
  const save_=async reset=>{
-  const nombre=$('#bn').value.trim(),telefono=$('#bp').value.trim();
+  const nombre=$('#bn').value.trim(),telefono=telVal('bp');
   if(!nombre)return toast('Escribe el nombre de la sucursal.');
   if(telefono.replace(/\D/g,'').length<8)return toast('Escribe el teléfono completo de la responsable.');
   {const t=tarifasForm();if(t.air.cliente<=0||t.sea.cliente<=0||t.air.deuda>t.air.cliente||t.sea.deuda>t.sea.cliente)return toast('Revisa las tarifas: lo que te debe no puede pasar de lo que cobra al cliente.')}
   const body={id:x?x.id:uid(),nombre,telefono,provincias:[...app.querySelectorAll('#bpv input:checked')].map(i=>i.value),
    marca:{responsable:$('#bre').value.trim(),color:$('#bc').value,correo:$('#bco').value.trim(),lema:$('#bl').value.trim(),enlace:webAddress($('#be').value),logo:curLogo,redondo:curRound&&!!curLogo},tarifas:tarifasForm(),prueba:$('#bpr').checked};
-  {const pm=$('#bpm').value.trim(),pd=$('#bpd').value.trim(),pt=$('#bpt').value.trim(),ph=$('#bph').value.trim();
+  {const pm=$('#bpm').value.trim(),pd=$('#bpd').value.trim(),pt=telVal('bpt'),ph=$('#bph').value.trim();
    if(pm||pd||pt||ph){if(!pm||pd.length<6)return toast('En el punto de atención escribe el municipio y la dirección.');body.punto={municipio:pm,direccion:pd,telefono:pt||telefono,horario:ph,provincia:body.provincias[0]||''}}
    if(x&&$('#bav').checked){if($('#bmo').value.trim().length<3)return toast('Cuéntales a los clientes el motivo del cambio.');body.mudanza={avisar:true,motivo:$('#bmo').value.trim()}}}
   const np=!x||reset?newPin().pin:'';

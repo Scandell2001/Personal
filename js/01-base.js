@@ -591,4 +591,24 @@ V.home=()=>{
  app.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;render()});
  if($('#org'))$('#org').onchange=e=>{origin=e.target.value;render()};
 };
-
+const PAISES=[['CU','Cuba','53'],['US','Estados Unidos','1'],['ES','España','34'],['MX','México','52'],['CA','Canadá','1'],['GY','Guyana','592'],['PA','Panamá','507'],['DO','República Dominicana','1'],['PR','Puerto Rico','1'],['VE','Venezuela','58'],['CO','Colombia','57'],['EC','Ecuador','593'],['PE','Perú','51'],['AR','Argentina','54'],['CL','Chile','56'],['BR','Brasil','55'],['UY','Uruguay','598'],['CR','Costa Rica','506'],['GT','Guatemala','502'],['HN','Honduras','504'],['SV','El Salvador','503'],['NI','Nicaragua','505'],['BZ','Belice','501'],['JM','Jamaica','1'],['BS','Bahamas','1'],['HT','Haití','509'],['TT','Trinidad y Tobago','1'],['FR','Francia','33'],['IT','Italia','39'],['DE','Alemania','49'],['GB','Reino Unido','44'],['PT','Portugal','351'],['NL','Países Bajos','31'],['BE','Bélgica','32'],['CH','Suiza','41'],['SE','Suecia','46'],['RU','Rusia','7'],['UA','Ucrania','380'],['CN','China','86'],['IN','India','91'],['JP','Japón','81'],['KR','Corea del Sur','82'],['AE','Emiratos Árabes','971'],['TR','Turquía','90'],['AU','Australia','61'],['ZA','Sudáfrica','27'],['XX','Otro país','']];
+const flag=c=>c==='XX'?'🌐':String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+/* teléfono con país: por defecto Cuba (+53); el número se escribe sin prefijo */
+function telSplit(full){
+ const d=String(full||'').replace(/\D/g,'');
+ if(!d)return {pais:'CU',n:''};
+ if(d.length<=8)return {pais:'CU',n:d};
+ if(d.length===10&&d.startsWith('53'))return {pais:'CU',n:d.slice(2)};
+ const p=[...PAISES].filter(x=>x[0]!=='CU'&&x[2]).sort((a,b)=>b[2].length-a[2].length).find(x=>d.startsWith(x[2]));
+ return p?{pais:p[0],n:d.slice(p[2].length)}:{pais:'CU',n:d};
+}
+function telBox(id,label,full,ph){
+ const m=telSplit(full);
+ return `<label for="${id}">${label}</label><div class="phrow"><select id="${id}_p" aria-label="País">${PAISES.map(x=>`<option value="${x[0]}"${x[0]===m.pais?' selected':''}>${flag(x[0])} ${esc(x[1])}${x[2]?' (+'+x[2]+')':''}</option>`).join('')}</select><input id="${id}" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="${esc(ph||'Ej.: 5X XXX XXXX')}" value="${esc(m.n)}"></div>`;
+}
+function telVal(id){
+ const e=document.getElementById(id);if(!e)return '';
+ const n=String(e.value||'').replace(/\D/g,''),s=document.getElementById(id+'_p'),p=s&&PAISES.find(x=>x[0]===s.value);
+ if(!n)return '';
+ return !p||p[0]==='CU'||p[2]==='53'?n:p[2]+n;
+}
