@@ -261,7 +261,7 @@ function statusText(){
  const p=portal();
  if(!p.server||!p.key)return 'Todavía no está configurada.';
  if(p.error)return p.error;
- const bad=Object.entries(p.errors).map(([id,e])=>`${client(id).name}: ${e}`);
+ const bad=Object.entries(p.errors||{}).filter(([id])=>findClient(id)).map(([id,e])=>`${client(id).name}: ${e}`);
  if(bad.length)return 'Revisa: '+bad.join('; ')+'.';
  return p.at?'Último envío: '+p.at:'Aún no se ha enviado nada.';
 }
