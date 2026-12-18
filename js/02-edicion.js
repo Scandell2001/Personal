@@ -110,7 +110,7 @@ V.shipedit=({orderId,id})=>{
   if(!d.rateFija){const bt=branchRate(d.clientId);if(bt){if(!(d.payments&&d.payments.length))d.rate=String(bt)}else db.s.rate=d.rate}if(d.delivery)db.s.deliveryCup=d.deliveryFeeCup;
   if(old)db.invoices[db.invoices.indexOf(old)]=inv;
   else{inv.id=uid();inv.number='E-'+String(db.s.nextShip++).padStart(4,'0');db.invoices.push(inv)}
-  if(save()){draft=null;old?back():swap('inv',inv.id)}
+  if(save()){const ask=!old&&order&&d.arrived;draft=null;if(ask)giftAsk={invId:order.id};old?back():swap('inv',inv.id)}
  };
 };
 
@@ -551,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9z',titulo:'0.10.9 (beta) · Regalos con nombre, sorpresa y fondo por cliente',det:'Al marcar un pedido como «Recibido en Cuba» (o al crear su factura de envío con esa fecha) te pregunta si quieres añadir un regalo. Ves el fondo de regalos de ese cliente, le pones el nombre que verá y puedes marcarlo como Sorpresa: el cliente solo ve que va una sorpresa con su pedido. En su ficha, «Regalos y premios», están todos y puedes revelar la sorpresa o anular.'},
  {id:'app:0.10.9y',titulo:'0.10.9 (beta) · Avisos de clientes eliminados',det:'Si borras un cliente, ya no te sigue saliendo «Revisa: Cliente eliminado…» en la conexión con el servidor.'},
  {id:'app:0.10.9x',titulo:'0.10.9 (beta) · Inicio más limpio en clientes y sucursales',det:'La app de clientes muestra un solo botón dorado (Hacer un pedido) y los avisos extra quedan en «Ver más». En sucursales, «Para atender» muestra 5 y el resto en «Ver N más».'},
  {id:'app:0.10.9w',titulo:'0.10.9 (beta) · Fondo de regalos en tu app',det:'En Ganancias hay un «🎁 Fondo de regalos»: eliges un porcentaje de la ganancia ya cobrada (pedidos y envíos) y lo reservas para regalos. Puedes retirar con una nota y anular un retiro. Retirar no cambia tu ganancia real.'},

@@ -176,7 +176,7 @@ function portalData(c){
  let closed=0;
  const list=orders.filter(o=>open(o)||closed++<20).map(o=>{
   const e=shipOf(o),tr=o.order||{},n=days(o.date,tr.arrived);
-  return {...(o.via?{via:o.via}:{}),...((o.payMethods||[]).length?{metodos:o.payMethods}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,...(tr.comp?{comp:{monto:usd(Math.round(num(tr.comp.usd)*100)),estado:tr.comp.state}}:{}),rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
+  return {...(hasSurprise(o)?{sorpresa:true}:{}),...(o.via?{via:o.via}:{}),...((o.payMethods||[]).length?{metodos:o.payMethods}:{}),factura:portalInvoice(o),envio:e?portalInvoice(e):null,paso:stepOf(o),cancelado:!!o.cancelled,...(tr.comp?{comp:{monto:usd(Math.round(num(tr.comp.usd)*100)),estado:tr.comp.state}}:{}),rastreo:tr.tracking||'',detalle:tr.note||'',demora:n!==null&&n>=0?`Tu pedido demoró ${dayText(n)}.`:''};
  });
  /* envíos cuyo pedido ya no existe */
  for(const e of mine.filter(i=>isShip(i)&&!i.cancelled&&!orders.some(o=>o.id===i.orderId)).sort(newest))list.push({factura:null,envio:portalInvoice(e)});
@@ -185,7 +185,7 @@ function portalData(c){
  return {nombre:firstName(callName(c))||callName(c),compras:purchases(c.id).n,fondo:portalFund(c.id),
   envios:SVC.filter(k=>parseFloat(db.s[k])>0),
   vip:vs?{nivel:c.socio?'Socio':c.vipPro?'Pro':'VIP',...(c.socio?{socio:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),desde:c.vipSince||'',ahorro:usd(vs.sav),libras:vs.lbs+' lb',envios:vs.n,tarifas:['express','air','sea'].filter(k=>num(db.s[k])).map(k=>({k,nombre:SVC_NAME[k],normal:String(db.s[k]),tuya:String(ratePrice(c,k))})),...(c.socio?{modo:c.socioDesc?'descuento':'comision',comPct:REFP.comPct,comVence:REFP.comVence,comTotal:usd(Math.round(db.invoices.filter(i=>i.comision&&i.comision.to===c.id&&!i.comision.rev).reduce((a,i)=>a+i.comision.usd,0)*100))}:{}),ventajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)}:null,
-  regalos:db.expenses.filter(x=>x.clientId===c.id&&x.show).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30).map(x=>({fecha:x.date,titulo:x.type,valor:x.giftValue?usd(cents(x.giftValue)):'',detalle:x.giftNote||''})),
+  regalos:portalGifts(c.id).map(x=>({fecha:x.date,titulo:x.titulo,valor:x.valor,detalle:x.detalle,...(x.sorpresa?{sorpresa:true}:{})})),
   mensajes:(c.appMsgs||[]).slice(-10),
   ref:{activos:refActives(c),bonos:refBonos(c),nivel:refTier(c),bienvenida:!!(c.referredBy&&firstOrder(c)),compras:vipBuys(c),vipInvita:vipElig(c)!==''&&!c.vip,proInvita:['pro','socio'].includes(vipElig(c))&&!c.vipPro,socioInvita:vipElig(c)==='socio'&&!c.socio,hijos:refKids(c).length,amigos:refKids(c).map(k=>({n:firstName(callName(k)),c:paidInvs(k).length,a:refActive(k)})),socioVentajas:String(db.s.socioPerks||'').split('\n').map(x=>x.trim()).filter(Boolean),vipVentajas:String(db.s.vipPerks||'').split('\n').map(x=>x.trim()).filter(Boolean)},
   debe:usd(owing.reduce((a,i)=>a+calc(i).due,0)),debeCup:owing.length?cupText(owing.reduce((a,i)=>a+dueCup(i),0)):'',pedidos:list};
@@ -379,10 +379,13 @@ V.client=id=>{
  ${p&&p.n?'<div class="actions"><button class="gold wide" id="sumc">Resumen para el cliente</button></div>':''}
  ${p?dt('sec-regalos','Regalos y premios',`
  ${p.gifts.map(x=>`<div class="item"><div>${esc(x.type)}<small>${fdate(x.date)} ${esc(x.desc)}${x.show?' · el cliente lo ve':''}</small></div><div class="r">${usd(x.usdCents)} ${x.type==='Otro gasto'?'':`<button data-tgx="${esc(x.id)}" style="font-size:12px;padding:6px 9px">${x.show?'Ocultar':'Mostrar'}</button> `}<button class="del" data-rmx="${esc(x.id)}" aria-label="Quitar regalo">✕</button></div></div>`).join('')||'<p class="empty">Todavía ninguno.</p>'}
+ <h4 style="margin:14px 0 4px">Regalos del fondo de regalos</h4>
+ ${giftSection(id)}
+ <h4 style="margin:14px 0 4px">Gastos y otros regalos</h4>
  ${expenseForm()}`):''}
  ${p&&p.n?dt('sec-hist','Historial de compras',`${p.list.map(i=>`<button class="item" data-inv="${esc(i.id)}"><div>${esc(i.number)}<small>${fdate(i.date)}${shipOf(i)?', envío '+esc(shipOf(i).number):''}</small></div><div class="r">${usd(calc(i).total)}<br>${chip(status(i))}</div></button>`).join('')}`):''}`;
  app.querySelectorAll('[data-inv]').forEach(b=>b.onclick=()=>go('inv',b.dataset.inv));
- if(id){bindExpenses(id);accessBox(c)}
+ if(id){bindExpenses(id);bindGiftSection(id);accessBox(c)}
  if($('#kcall')){
   const n='+'+waPhone(c.phone),hi=`Hola ${callName(c)}, te escribimos de ${db.s.name}.`;
   $('#kcall').onclick=()=>{location.href='tel:'+n};
@@ -448,12 +451,68 @@ V.client=id=>{
 };
 
 const walletOptions=(sel,list=WALLETS)=>list.map(w=>`<option ${w===sel?'selected':''}>${w}</option>`).join('');
+/* ---- Regalos con el fondo: nombre para el cliente, sorpresa y pedido al que van ---- */
+let giftAsk=null;
+function clientFund(cid){
+ const pct=giftFund().pct;let prof=0;
+ for(const i of db.invoices){if(i.clientId!==cid||i.cancelled)continue;const m=money(i);if(m.known&&m.real)prof+=m.profit}
+ const fondo=Math.max(0,Math.round(Math.max(0,prof)*pct/100));
+ const out=(db.giftw||[]).filter(x=>x.clientId===cid&&!x.void).reduce((a,x)=>a+x.cents,0);
+ return {pct,fondo,out,left:Math.max(0,fondo-out)};
+}
+function hasSurprise(o){
+ const ids=[o.id];const e=shipOf(o);if(e)ids.push(e.id);
+ return (db.giftw||[]).some(x=>!x.void&&x.surprise&&x.invoiceId&&ids.includes(x.invoiceId));
+}
+function portalGifts(cid){
+ const a=db.expenses.filter(x=>x.clientId===cid&&x.show).map(x=>({date:x.date,name:x.giftName||x.type,val:x.giftValue?usd(cents(x.giftValue)):'',msg:x.giftNote||'',sur:!!x.surprise,inv:''}));
+ const b=(db.giftw||[]).filter(x=>x.clientId===cid&&!x.void).map(x=>({date:x.date,name:x.name,val:'',msg:x.msg||'',sur:!!x.surprise,inv:x.invoiceId}));
+ return [...a,...b].sort((p,q)=>q.date.localeCompare(p.date)).slice(0,30).map(x=>{
+  if(!x.sur)return {date:x.date,titulo:x.name,valor:x.val,detalle:x.msg};
+  const iv=x.inv&&db.invoices.find(i=>i.id===x.inv),o=iv&&(isShip(iv)?db.invoices.find(i=>i.id===iv.orderId)||iv:iv);
+  return {date:x.date,titulo:'🎁 Sorpresa',valor:'',detalle:o?'Va junto a tu pedido '+o.number+'. ¡Es una sorpresa!':'Te preparamos una sorpresa. ¡Pronto la verás!',sorpresa:true};
+ });
+}
+function giftForm(cid,invId){
+ const cf=clientFund(cid),c=findClient(cid);
+ const invs=db.invoices.filter(i=>i.clientId===cid&&!i.cancelled&&!isShip(i)).slice().reverse().slice(0,15);
+ return `<div class="card" id="gfm"><b>🎁 Regalo para ${esc(c?c.name:'el cliente')}</b>
+ <small>Fondo de este cliente: ${esc(String(cf.pct))}% de la ganancia que ya cobraste de él. Disponible: <b>${usd(cf.left)}</b> (reservado ${usd(cf.fondo)}, regalado ${usd(cf.out)}).${cf.pct?'':' Primero pon el porcentaje en Ganancias → Fondo de regalos.'}</small>
+ <label for="gn">Nombre que verá el cliente</label><input id="gn" maxlength="60" placeholder="Ej.: Detalle de agradecimiento">
+ <label for="gc">Lo que cuesta (USD)</label><input id="gc" inputmode="decimal" placeholder="0.00">
+ ${invId?'':`<label for="gi">Va junto al pedido</label><select id="gi"><option value="">Ninguno</option>${invs.map(i=>`<option value="${esc(i.id)}">${esc(i.number)} · ${fdate(i.date)}</option>`).join('')}</select>`}
+ <label class="chk"><input type="checkbox" id="gs"> Es una sorpresa: el cliente solo verá que va una sorpresa con su pedido</label>
+ <label for="gt">Mensaje para el cliente (opcional)</label><textarea id="gt" rows="2" maxlength="200"></textarea>
+ <div class="actions"><button class="pri" id="gok">Añadir regalo</button>${invId?'<button id="gno">Ahora no</button>':''}</div></div>`;
+}
+function bindGiftForm(cid,invId,done){
+ const ok=$('#gok');if(!ok)return;
+ ok.onclick=()=>{
+  const name=$('#gn').value.trim(),c=cents($('#gc').value),cf=clientFund(cid),gl=giftFund().left,inv=invId||($('#gi')&&$('#gi').value)||'';
+  if(!name)return toast('Escribe el nombre del regalo.');
+  if(c>cf.left)return toast('El fondo de este cliente solo tiene '+usd(cf.left)+'.');
+  if(c>gl)return toast('El fondo general solo tiene '+usd(gl)+'.');
+  (db.giftw=db.giftw||[]).push({id:uid(),cents:c,note:name,name,clientId:cid,invoiceId:inv,surprise:$('#gs').checked,msg:$('#gt').value.trim(),date:today()});
+  if(save()){toast('Regalo añadido.');done()}
+ };
+ if($('#gno'))$('#gno').onclick=done;
+}
+function giftSection(cid){
+ const list=(db.giftw||[]).filter(x=>x.clientId===cid).slice().reverse();
+ return `${list.map(x=>{const iv=x.invoiceId&&db.invoices.find(i=>i.id===x.invoiceId);return `<div class="item"><div>${esc(x.name)}<small>${fdate(x.date)}${iv?' · pedido '+esc(iv.number):''}${x.surprise?' · 🎁 sorpresa (el cliente no ve el nombre)':' · el cliente lo ve'}${x.void?' · anulado':''}</small></div><div class="r">${x.void?'<s>'+usd(x.cents)+'</s>':usd(x.cents)} ${x.void?'':`${x.surprise?`<button data-gwr="${esc(x.id)}" style="font-size:12px;padding:6px 9px">Revelar</button> `:''}<button class="del" data-gwx="${esc(x.id)}" aria-label="Anular regalo">Anular</button>`}</div></div>`}).join('')}
+ ${giftForm(cid,'')}`;
+}
+function bindGiftSection(cid){
+ bindGiftForm(cid,'',render);
+ app.querySelectorAll('[data-gwr]').forEach(b=>b.onclick=()=>{const x=(db.giftw||[]).find(y=>y.id===b.dataset.gwr);if(x){x.surprise=false;save();render()}});
+ app.querySelectorAll('[data-gwx]').forEach(b=>b.onclick=()=>sure(b,()=>{const x=(db.giftw||[]).find(y=>y.id===b.dataset.gwx);if(x){x.void=true;save();render()}}));
+}
 function expenseForm(){
  return `<div class="line"><div class="row"><div><label for="xt">Tipo</label><select id="xt">${GIFTS.map(g=>`<option>${g}</option>`).join('')}</select></div><div><label for="xw">Pagado con</label><select id="xw">${walletOptions('Efectivo CUP')}</select></div></div>
  <div class="row"><div><label for="xa" id="xal">Costo (CUP)</label><input id="xa" inputmode="decimal"></div><div id="xrbox"><label for="xr">Tasa CUP por USD</label><input id="xr" inputmode="decimal"></div></div>
  <div class="row"><div><label for="xd">Detalle (opcional, privado)</label><input id="xd"></div><div><label for="xf">Fecha</label><input id="xf" type="date" value="${today()}"></div></div>
  <div id="xsw"><label><input type="checkbox" id="xs">Mostrar al cliente como regalo</label>
- <div id="xsbox" hidden><div class="row"><div><label for="xv">Valor simbólico (USD)</label><input id="xv" inputmode="decimal" placeholder="Opcional"></div></div><label for="xn">Detalles que verá el cliente</label><textarea id="xn" rows="2" placeholder="Ej: Por tu compra número 10. ¡Gracias!"></textarea></div></div>
+ <div id="xsbox" hidden><label for="xgn">Nombre que verá el cliente (opcional)</label><input id="xgn" maxlength="60" placeholder="Si lo dejas vacío, usa el tipo"><label class="chk"><input type="checkbox" id="xsu"> Es una sorpresa (no se ve el nombre)</label><div class="row"><div><label for="xv">Valor simbólico (USD)</label><input id="xv" inputmode="decimal" placeholder="Opcional"></div></div><label for="xn">Detalles que verá el cliente</label><textarea id="xn" rows="2" placeholder="Ej: Por tu compra número 10. ¡Gracias!"></textarea></div></div>
  <div class="actions"><button class="wide" id="xok">Registrar gasto</button></div></div>`;
 }
 function bindExpenses(clientId){
@@ -464,7 +523,7 @@ function bindExpenses(clientId){
   const account=$('#xw').value,c=inCup(account),amount=c?cupNum($('#xa').value):num($('#xa').value),rate=num($('#xr').value);
   if(!amount)return toast('Escribe cuánto te costó.');
   if(c&&!rate)return toast('Escribe la tasa de este gasto.');
-  db.expenses.push({id:uid(),clientId,type:$('#xt').value,desc:$('#xd').value.trim(),account,amount,rate:c?rate:undefined,usdCents:Math.round(amount/(c?rate:1)*100),date:$('#xf').value||today(),...($('#xs').checked&&$('#xt').value!=='Otro gasto'?{show:true,giftValue:$('#xv').value.trim(),giftNote:$('#xn').value.trim()}:{})});
+  db.expenses.push({id:uid(),clientId,type:$('#xt').value,desc:$('#xd').value.trim(),account,amount,rate:c?rate:undefined,usdCents:Math.round(amount/(c?rate:1)*100),date:$('#xf').value||today(),...($('#xs').checked&&$('#xt').value!=='Otro gasto'?{show:true,giftValue:$('#xv').value.trim(),giftNote:$('#xn').value.trim(),giftName:$('#xgn').value.trim(),surprise:$('#xsu').checked}:{})});
   if(save())render();
  };
  app.querySelectorAll('[data-rmx]').forEach(b=>b.onclick=()=>sure(b,()=>{db.expenses=db.expenses.filter(x=>x.id!==b.dataset.rmx);save();render()}));
