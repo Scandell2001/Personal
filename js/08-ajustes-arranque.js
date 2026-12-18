@@ -168,12 +168,24 @@ async function bgCheck(){
   const t0=Date.now();
   await loadReqs(true);try{await loadSucs()}catch(e){}novScan();
   const nu=novs.filter(n=>n.ts>=t0&&!n.leido&&!n.arch&&n.t!=='app');
-  nu.slice(0,4).forEach(n=>Nativo.aviso(String(n.titulo||'').slice(0,160),String(n.det||'').slice(0,200)));
-  if(nu.length>4)Nativo.aviso("Scandell's Store",'Y '+(nu.length-4)+' novedades más en la app');
+  nu.slice(0,4).forEach(n=>Nativo.aviso(String(n.titulo||'').slice(0,160),String(n.det||'').slice(0,200),String(n.id||'').replace(/[^A-Za-z0-9:._,-]/g,'').slice(0,120)));
+  if(nu.length>4)Nativo.aviso('Panel Dueño','Y '+(nu.length-4)+' novedades más en la app','_news');
  }catch(e){}
  try{Nativo.listo()}catch(e){}
 }
 if(BG&&window.Nativo&&Nativo.aviso)setTimeout(bgCheck,1800);
+/* al tocar un aviso del teléfono: tras el PIN, abre justo esa novedad (o la lista si no la encuentra) */
+(()=>{
+ let q='';try{q=(new URLSearchParams(location.search).get('n')||'').slice(0,120)}catch(e){}
+ if(!q||BG)return;
+ let tries=0;const t=setInterval(()=>{
+  const l=document.getElementById('lock');if(l&&!l.hidden)return;
+  tries++;
+  const n=q==='_news'?null:novs.find(x=>x.id===q);
+  if(n&&Array.isArray(n.go)){clearInterval(t);n.leido=true;n.arch=true;try{novSave();novBell()}catch(e){}backTo=['news'];try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}go(...n.go);return}
+  if(tries>=14||q==='_news'){clearInterval(t);try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}go('news')}
+ },600);
+})();
 setTimeout(loadReqs,1200);setTimeout(()=>{novScan();loadSucs().then(novScan)},2500);setInterval(()=>{if(!document.hidden)novScan()},120000);
 setInterval(()=>{if(!document.hidden)sync()},120000);
 syncSoon(1500);
