@@ -39,7 +39,7 @@ V.clients=()=>{
  if(clientOpen&&![...groups,...byBr].some(g=>g.k===clientOpen))clientOpen='todos';
  const row=({c,p},gk)=>`<button class="item" data-id="${esc(c.id)}"><div>${countryOf(c)!=='CU'?flagOf(countryOf(c))+' ':''}${esc(c.name)}${c.nick?` <small style="display:inline">(${esc(c.nick)})</small>`:''}${c.vip?' <span class="chip Pendiente">VIP</span>':''}${isNewC(c)?' <span class="chip Pagada">Nuevo</span>':''}<small>${esc(c.phone)}${c.branch?' · '+esc(c.branch.name||'sucursal'):''}</small></div><div class="r">${gk==='fondo'?`<b>${fundText(fundBal(c.id))}</b><small>${times(p.n)}${p.due?' · Debe '+usd(p.due):''}</small>`:`<b>${times(p.n)}</b><small>${p.due?'Debe '+usd(p.due):hasFund(c.id)?'Fondo '+fundText(fundBal(c.id)):''}</small>`}</div></button>`;
  const sec=g=>{const open=clientOpen===g.k;return `<section class="acg${open?' open':''}"><button class="ach" data-a="${esc(g.k)}" aria-expanded="${open}"><span>${esc(g.l)}</span><i class="n">${g.rows.length}</i><b aria-hidden="true">▾</b></button>${open?`<div class="acb">${g.rows.map(x=>row(x,g.k)).join('')||'<p class="empty">No hay clientes aquí.</p>'}</div>`:''}</section>`};
- const nRev=regsD.length+chgTel.length+bdSol.length+blqPendN();
+ const nRev=regsD.length+chgTel.length+chgDir.length+bdSol.length+blqPendN();
  const tile=(id,ico,t,n)=>`<button id="${id}" style="padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:2px"><span style="font-size:20px">${ico}</span><span style="font-size:12px">${t}</span>${n?`<b style="font-size:12px">${n}</b>`:''}</button>`;
  app.innerHTML=`<button class="${nRev?'':'gold '}wide" id="new">+ Nuevo cliente</button>${nRev?`<button class="gold wide" id="revb" style="margin-top:10px">${nRev} por revisar</button>`:''}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">${tile('rfb','🤝','Referidos',refsD.length||'')}${tile('bdb','🎂','Cumpleaños',bdMonthN()||'')}${tile('blqb','🚫','Lista negra',blqPendN()||'')}</div>
   <label for="cq">Buscar cliente</label><input id="cq" type="search" placeholder="Nombre, apodo o teléfono" autocomplete="off" value="${esc(clientQ)}">
@@ -705,6 +705,7 @@ let revF='todo';
 V.rev=()=>{
  const it=[];
  if(regsD.length)it.push({g:'acc',ico:'🔑',t:regsD.length+(regsD.length===1?' persona pide acceso':' personas piden acceso'),d:regsD.slice(0,3).map(x=>String(x.nombre||'').split(' ')[0]).join(', '),go:'regs'});
+ for(const x of chgDir)it.push({g:'cam',ico:'📍',t:'Cambio de dirección: '+(x.nombre||'Cliente'),d:'Pedido '+x.pedido,go:'chg'});
  for(const x of chgTel)it.push({g:'cam',ico:'📱',t:'Cambio de teléfono: '+x.nombre,d:'Pide pasar a '+x.sol.nuevo,go:'chg'});
  for(const x of bdSol)it.push({g:'cam',ico:'🎂',t:'Cambio de cumpleaños: '+x.nombre,d:'Pide pasar al '+bdText(x.sol.nuevo),go:'chg'});
  for(const x of blqs){

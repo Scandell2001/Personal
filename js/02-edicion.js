@@ -551,7 +551,8 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
- {id:'app:0.10.9zv',titulo:'Nombres neutros para las apps',det:'Las apps de Android y las instaladas desde el navegador ahora tienen nombres neutros que valen para todos: «Mis Pedidos» (clientes), «Panel Sucursal» y «Panel Dueño». Así un cliente de otra sucursal no ve el nombre de tu tienda en el icono. Dentro de la app, cada cliente sigue viendo el nombre de su propia sucursal. Para ver el nombre nuevo en el icono hay que reinstalar la APK.'},
+ {id:'app:0.10.9zu',titulo:'Cambio de dirección en pedidos en curso',det:'Tus clientes pueden pedir otra dirección de entrega en un pedido que todavía no sale hacia Cuba. La solicitud te llega a «Cambios por revisar»: con «Aplicar el cambio» se actualiza la nota de entrega del pedido y el cliente lo ve; también puedes rechazarla con un motivo.'},
+  {id:'app:0.10.9zv',titulo:'Nombres neutros para las apps',det:'Las apps de Android y las instaladas desde el navegador ahora tienen nombres neutros que valen para todos: «Mis Pedidos» (clientes), «Panel Sucursal» y «Panel Dueño». Así un cliente de otra sucursal no ve el nombre de tu tienda en el icono. Dentro de la app, cada cliente sigue viendo el nombre de su propia sucursal. Para ver el nombre nuevo en el icono hay que reinstalar la APK.'},
   {id:'app:0.10.9zw',titulo:'App de Android para sucursales y clientes',det:'Ya existe la APK de Panel Sucursal (avisos con sonido de solicitudes, avisos tuyos y accesos por aprobar) y los clientes y sucursales la descargan desde Mi cuenta. En iPhone se explica cómo añadirla a la pantalla de inicio. Además, el recuadro de los tutoriales ahora salta limpio de un paso al siguiente, sin esconderse.'},
   {id:'app:0.10.9zx',titulo:'0.10.9 (beta) · Teléfonos con país',det:'En los datos de una sucursal, su teléfono de contacto y el de la persona responsable ahora llevan selector de país (Cuba por defecto): escribes solo el número, sin el +53.'},
  {id:'app:0.10.9zy',titulo:'0.10.9 (beta) · Cambiar de lugar o de responsable una sucursal',det:'En la ficha de la sucursal editas su municipio, dirección, teléfono y horario, y también su nombre y teléfono, sin perder sus clientes. Marca «Avisar a los clientes de este cambio», escribe el motivo y ellos reciben una novedad y ven el contacto y la ubicación nuevos en Mi cuenta → «Mi sucursal». Si la persona responsable cambia, genera un PIN nuevo para ella.'},
@@ -624,7 +625,7 @@ const bdText=v=>{const p=bdParse(v);return p?p.d+' de '+BD_MES[p.m-1]+(p.y?' de 
 const bdMonthN=()=>{const n=new Date();return bdList(31).filter(x=>{const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+x.b.days);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear()}).length};
 const bdWhen=n=>n===0?'hoy':n===1?'mañana':'en '+n+' días';
 const bdList=lim=>db.clients.map(c=>({c,b:bdDays(c.birthday)})).filter(x=>x.b&&x.b.days<=lim).sort((a,b)=>a.b.days-b.b.days||a.c.name.localeCompare(b.c.name,'es'));
-let bdAt=0,bdSol=[],chgTel=[],blqs=[],blqCo=[],blqForm=false;
+let bdAt=0,bdSol=[],chgTel=[],chgDir=[],blqs=[],blqCo=[],blqForm=false;
 const blqPend=()=>blqs.filter(x=>x.estado==='propuesto'||(x.estado==='activo'&&x.apelEstado==='pendiente'));
 const blqPendN=()=>blqPend().length+blqCo.length;
 async function syncBloqueos(){
@@ -642,7 +643,8 @@ async function syncCambios(){
    if(!novs.some(n=>n.id==='cambio:'+x.id))novs.push({leido:false,arch:false,ts:Date.now(),t:'cambio',id:'cambio:'+x.id,titulo:x.tipo==='direccion'?nm+' cambió su dirección':x.tipo==='socioModo'?nm+' eligió '+(x.despues==='descuento'?'el descuento':'la comisión'):nm+' cambió su teléfono',det:x.tipo==='direccion'?'Ahora: '+x.despues+'. Revisa antes de enviarle algo.':x.tipo==='socioModo'?(x.despues==='descuento'?'Usará el descuento por amigos activos y no ganará comisión.':'Ganará el '+REFP.comPct+'% de la ganancia de las compras de sus amigos y no usará el descuento por amigos activos.'):'Pasó de '+x.antes+' a '+x.despues+'.',go:c?['client',c.id]:['clients']})
   }
   if(vistos.length){try{await reqCall('/api/dueno/cambios-visto',{ids:vistos})}catch(e){}ch=true}
-  const tel=d.telefonos.filter(x=>x.sol&&x.sol.nuevo);const chs=JSON.stringify(tel)!==JSON.stringify(chgTel);chgTel=tel;
+  let dirCh=false;try{const dp=await reqCall('/api/dueno/dir-pedidos',{});dirCh=JSON.stringify(dp.cambios)!==JSON.stringify(chgDir);chgDir=dp.cambios||[]}catch(e){}
+  const tel=d.telefonos.filter(x=>x.sol&&x.sol.nuevo);const chs=dirCh||JSON.stringify(tel)!==JSON.stringify(chgTel);chgTel=tel;
   if(ch){save();novSave();}
   if(ch||chs){try{novScan()}catch(e){}if(['chg','clients','menu'].includes(view[0]))render()}
  }catch(e){}
@@ -698,11 +700,26 @@ V.blq=()=>{
 V.chg=()=>{
  const tel=chgTel;
  app.innerHTML=`<h2>Cambios por revisar</h2><p class="muted">Tus clientes piden cambiar un dato que protege su cuenta. Tú decides.</p>
+ ${chgDir.map((x,i)=>`<div class="line"><b>📍 ${esc(x.nombre||'Cliente')}</b> <small>· pedido ${esc(x.pedido)}</small><small style="display:block">Pide que se entregue en: <b>${esc((x.entrega.receptor?x.entrega.receptor+' · ':'')+(x.entrega.direccion||''))}</b>${x.entrega.telefono?' · Tel. '+esc(x.entrega.telefono):''}</small>${x.nota?`<small style="display:block">«${esc(x.nota)}»</small>`:''}<input data-dpm="${i}" maxlength="200" placeholder="Motivo si lo rechazas (opcional)" style="margin-top:6px"><div class="actions"><button class="gold" data-dpa="${i}">Aplicar el cambio</button><button data-dpr="${i}">Rechazar</button></div></div>`).join('')}
  ${tel.map((x,i)=>`<div class="line"><b>📱 ${esc(x.nombre)}</b>${x.sucursalNombre?` <small>· ${esc(x.sucursalNombre)}</small>`:''}<small style="display:block">Teléfono ahora: ${esc(x.telefono)} · Pide: <b>${esc(x.sol.nuevo)}</b></small><small style="display:block">Motivo: «${esc(x.sol.motivo||'')}»</small><div class="actions"><button class="pri" data-tsa="${i}">Aprobar</button><button class="del" data-tsr="${i}">Rechazar</button></div></div>`).join('')}
  ${bdSol.map((x,i)=>`<div class="line"><b>🎂 ${esc(x.nombre)}</b>${x.suc?` <small>· ${esc(x.suc)}</small>`:''}<small style="display:block">Cumpleaños ahora: ${esc(bdText(x.actual))} · Pide: <b>${esc(bdText(x.sol.nuevo))}</b></small><small style="display:block">Motivo: «${esc(x.sol.motivo||'')}»</small><div class="actions"><button class="pri" data-bsa="${i}">Aprobar</button><button class="del" data-bsr="${i}">Rechazar</button></div></div>`).join('')}
- ${tel.length||bdSol.length?'':'<p class="empty">No hay nada por revisar.</p>'}
+ ${tel.length||bdSol.length||chgDir.length?'':'<p class="empty">No hay nada por revisar.</p>'}
  <div class="actions"><button id="back">Volver</button></div>`;
  $('#back').onclick=back;
+ app.querySelectorAll('[data-dpa],[data-dpr]').forEach(b=>b.onclick=async()=>{
+  const ap=b.dataset.dpa!==undefined,x=chgDir[+(b.dataset.dpa||b.dataset.dpr)];if(!x)return;b.disabled=true;
+  try{
+   if(ap){
+    const cand=db.invoices.filter(i=>i.number===x.pedido&&!isShip(i)),inv=cand.find(i=>i.clientId===x.cliente)||(cand.length===1?cand[0]:null);
+    if(!inv)throw new Error('No encuentro la factura '+x.pedido+'. Revisa que el cliente esté en tu lista.');
+    const nuevo='Entregar en: '+(x.entrega.receptor?x.entrega.receptor+' · ':'')+(x.entrega.direccion||'');
+    inv.order=inv.order||{};const parts=String(inv.order.note||'').split(' | ').filter(p=>p&&!/^Entregar en:/.test(p));
+    inv.order.note=[nuevo,...parts].join(' | ');save();
+    if(inv.cancelled||stepOf(inv)>=4)toast('Ojo: ese pedido ya iba avanzado. Revisa que aún llegues a tiempo.');
+   }
+   await reqCall('/api/dueno/dir-pedido',{id:x.id,aprobar:ap,resp:ap?'':((app.querySelector('[data-dpm="'+(b.dataset.dpa||b.dataset.dpr)+'"]')||{}).value||'')});
+   chgDir=chgDir.filter(k=>k!==x);try{novScan()}catch(e){}try{if(ap&&typeof syncSoon==='function')syncSoon(500)}catch(e){}toast(ap?'Dirección cambiada. Se la mostramos al cliente.':'Solicitud rechazada.');render();
+  }catch(e){b.disabled=false;toast(e.message||'No se pudo.')}});
  app.querySelectorAll('[data-tsa],[data-tsr]').forEach(b=>b.onclick=async()=>{const ap=b.dataset.tsa!==undefined,x=chgTel[+(b.dataset.tsa||b.dataset.tsr)];if(!x)return;b.disabled=true;const c=db.clients.find(k=>k.id===x.id);const old=c&&c.phone;
   try{if(ap&&c&&!c.branch){c.phone=x.sol.nuevo;save()}await reqCall('/api/dueno/tel-sol',{id:x.id,aprobar:ap});chgTel=chgTel.filter(k=>k!==x);try{novScan()}catch(e){}toast(ap?'Teléfono cambiado.':'Solicitud rechazada.');render()}
   catch(e){if(c&&old!==undefined){c.phone=old;save()}b.disabled=false;toast(e.message||'No se pudo.')}});
@@ -752,6 +769,7 @@ function novScan(){
  for(const x of db.clients){const e=vipElig(x),NV={vip:'VIP',pro:'VIP Pro',socio:'Socio'};if(!x.vip&&e)want.push({id:'vipref:'+x.id+':'+e,t:'vipref',titulo:callName(x)+' cumple los requisitos de '+NV[e],det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Ya le sale la invitación en su app.',go:['client',x.id]});else if(x.vip&&!x.vipPro&&(e==='pro'||e==='socio'))want.push({id:'vippro:'+x.id,t:'vipref',titulo:callName(x)+' cumple los requisitos de '+NV[e],det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Actívale el nivel en su ficha.',go:['client',x.id]});else if(x.vip&&!x.socio&&e==='socio')want.push({id:'vipsoc:'+x.id,t:'vipref',titulo:callName(x)+' cumple los requisitos de Socio',det:vipBuys(x)+' compras pagadas y '+refActives(x)+' amigos activos. Puedes nombrarlo Socio en su ficha.',go:['client',x.id]})}
  for(const x of db.clients)if(isNewC(x))want.push({id:'nuevoc:'+x.id,t:'nuevoc',titulo:'Cliente nuevo: '+callName(x),det:'Se registró '+(ORIG_TXT[x.origin]||'en la app')+(x.referredBy&&client(x.referredBy)?' (lo invitó '+callName(client(x.referredBy))+')':'')+'. Ya puede hacer pedidos.',go:['client',x.id]});
  for(const x of bdSol)want.push({id:'bdsol:'+x.id+':'+x.sol.nuevo,t:'bdsol',titulo:'Cambio de cumpleaños: '+x.nombre,det:'Pide pasar del '+bdText(x.actual)+' al '+bdText(x.sol.nuevo)+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.suc?' · '+x.suc:''),go:['chg']});
+ for(const x of chgDir)want.push({id:'dirped:'+x.id,t:'dirped',titulo:'Cambio de dirección: '+(x.nombre||'Cliente')+' · '+x.pedido,det:'Pide entregar en '+String(x.entrega.direccion||'').slice(0,100),go:['chg']});
  for(const x of chgTel)want.push({id:'telsol:'+x.id+':'+x.sol.nuevo,t:'telsol',titulo:'Cambio de teléfono: '+x.nombre,det:'Pide pasar del '+x.telefono+' al '+x.sol.nuevo+' · «'+String(x.sol.motivo||'').slice(0,80)+'»'+(x.sucursalNombre?' · '+x.sucursalNombre:''),go:['chg']});
  for(const x of blqCo)want.push({id:'blqn:'+x.bloqueo+':'+x.telefono,t:'blq',titulo:'Mismo nombre que una persona bloqueada: '+x.nombre,det:x.origen+' con el teléfono '+x.telefono+'. Sugerencia: bloquear también este número.',go:['blq']});
  for(const x of blqs){
