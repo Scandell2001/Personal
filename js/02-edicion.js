@@ -547,7 +547,7 @@ async function loadSucs(){
 const NOVK='scandell-novs';
 let novs=[],novSeen={},novF='nuevas';
 let novC='todas';
-/* categoría de cada novedad: «Mi app» (novedades de mi propia app), «Sucursales» (todo lo que viene de sucursales o de su app) y «Clientes» (lo de mis clientes y de su app) */
+/* categoría de cada novedad: «Personal» (novedades de mi propia app), «Sucursales» (todo lo que viene de sucursales o de su app) y «Clientes» (lo de mis clientes y de su app) */
 const NOV_SUC=new Set(['cli','rem','pet','av','cfg']);
 const novCat=n=>n.t==='app'?(n.part||'app'):(NOV_SUC.has(n.t)||(n.t==='rep'&&/\(sucursal\)/.test(n.titulo||'')))?'suc':'cli';
 try{const d=JSON.parse(read(NOVK)||'{}');novs=d.l||[];novSeen=d.s||{}}catch(e){}
@@ -556,7 +556,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
- {id:'app:0.10.9zc',titulo:'Novedades en pestañas',det:'Arriba de Novedades ahora puedes elegir entre Todas, Mi app, Sucursales y Clientes. «Marcar todas como leídas» y «Vaciar el archivo» actúan solo sobre la pestaña que estás viendo.'},
+ {id:'app:0.10.9zc',titulo:'Novedades en pestañas',det:'Arriba de Novedades ahora puedes elegir entre Todas, Personal, Sucursales y Clientes. «Marcar todas como leídas» y «Vaciar el archivo» actúan solo sobre la pestaña que estás viendo.'},
  {id:'app:0.10.9zd',part:'suc',titulo:'Mover clientes entre sucursales',det:'En la ficha de una sucursal, sección «Puntos y clientes por punto»: marca clientes, elige la sucursal (o tu atención directa) y confirma. Lo ya hecho se queda donde estaba; lo nuevo va a la nueva sucursal. Las sucursales reciben un aviso.'},
  {id:'app:0.10.9ze',part:'suc',titulo:'Puntos y clientes por punto en cada sucursal',det:'En la ficha de cada sucursal, sección «Puntos y clientes por punto»: ves los puntos que atiende y qué clientes viven en el municipio de cada uno. Los que no coinciden con ningún punto salen en «Sin punto asignado».'},
  {id:'app:0.10.9zf',part:'suc',titulo:'Te avisamos cuando una sucursal cambia su configuración',det:'Cuando una sucursal cambie su punto de atención, sus otros puntos, su tasa, sus reglas de cobro, su PIN o similares, te llega un aviso en la campana (⚙️). Nunca incluye el PIN ni datos privados.'},
@@ -833,7 +833,7 @@ V.news=()=>{
  const nN=vis.filter(n=>!n.arch).length,nA=vis.filter(n=>n.arch).length;
  const list=vis.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
  const cn=k=>novs.filter(n=>!n.arch&&(k==='todas'||novCat(n)===k)).length;
- const CT=[['todas','Todas'],['app','Mi app'],['suc','Sucursales'],['cli','Clientes']];
+ const CT=[['todas','Todas'],['app','Personal'],['suc','Sucursales'],['cli','Clientes']];
  app.innerHTML=`<h2>Novedades</h2>
  <div class="seg" role="group" aria-label="Categoría">${CT.map(([k,t])=>`<button data-nc="${k}" class="${novC===k?'on':''}" aria-pressed="${novC===k}">${t}${cn(k)?' ('+cn(k)+')':''}</button>`).join('')}</div>
  <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivo (Leídas) (${nA})</button></div>
