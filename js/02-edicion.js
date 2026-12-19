@@ -534,12 +534,12 @@ async function syncBranchClients(force){
 /* sucursales: la lista vive en el servidor; aquí solo se guarda una copia para verla sin internet */
 const SUCK='scandell-suc';
 const PROVS=['Pinar del Río','Artemisa','La Habana','Mayabeque','Matanzas','Cienfuegos','Villa Clara','Sancti Spíritus','Ciego de Ávila','Camagüey','Las Tunas','Holguín','Granma','Santiago de Cuba','Guantánamo','Isla de la Juventud'];
-let sucs=[],sucErr='',sucPin=null,brOpen=[],avNuevos=0;
+let sucs=[],sucErr='',sucPin=null,brOpen=[],avNuevos=0,sucCambios=[];
 try{sucs=JSON.parse(read(SUCK)||'[]')}catch(e){}
 async function loadSucs(){
  const p=portal();
  if(!p.server||!p.key){sucErr='';return}
- try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;write(SUCK,JSON.stringify(sucs));sucErr='';novScan();fixSucs()}
+ try{const d=await reqCall('/api/dueno/sucursales');sucs=d.sucursales;avNuevos=d.avisosNuevos||0;sucCambios=d.cambios||[];write(SUCK,JSON.stringify(sucs));sucErr='';novScan();fixSucs()}
  catch(e){sucErr=(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)+' Se muestra la última lista guardada.'}
 }
 /* ---- Novedades del dueño (campana del encabezado) ---- */
@@ -551,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9zf',titulo:'Te avisamos cuando una sucursal cambia su configuración',det:'Cuando una sucursal cambie su punto de atención, sus otros puntos, su tasa, sus reglas de cobro, su PIN o similares, te llega un aviso en la campana (⚙️). Nunca incluye el PIN ni datos privados.'},
  {id:'app:0.10.9zg',titulo:'Varias sucursales en la misma provincia',det:'Ya puedes crear varias sucursales que atiendan la misma provincia o el mismo municipio; se quitó el aviso «ya la atiende…». El cliente va a la sucursal que tenga un punto de atención en su municipio (principal u otros puntos); si ninguna lo tiene, va a la más antigua de esa provincia. Al registrarse, el cliente ve todas las sucursales de su provincia.'},
  {id:'app:0.10.9zh',titulo:'La dirección exacta de cada sucursal es decisión suya',det:'Ahora la dirección exacta (calle y número) de una sucursal solo se muestra a sus clientes y a ti si la propia sucursal marca «Mostrar mi dirección exacta» en su app. Si no, ves solo el municipio y la provincia. Las direcciones que ya estaban guardadas quedan ocultas hasta que la sucursal decida mostrarlas. En tu formulario de sucursal ya no se escribe la dirección.'},
  {id:'app:0.10.9zi',titulo:'Una sucursal puede tener varios puntos de atención',det:'Cada sucursal puede añadir hasta 4 puntos más además del principal (por ejemplo La Lisa en La Habana y Bauta en Artemisa) desde su app, en Cuenta → «Otros puntos de atención». Tú los ves en la lista de sucursales. Para que pueda poner un punto en otra provincia, esa provincia debe estar en las provincias de la sucursal (Ajustes → Sucursales). Al registrarse, el cliente ve los puntos de su provincia.'},
@@ -802,6 +803,7 @@ function novScan(){
  novs=novs.filter(n=>!(n.done&&Date.now()-(n.dts||n.ts)>30*864e5));if(novs.length!==n0)ch=true;
  const add=(o)=>{novs.push({leido:false,arch:false,ts:Date.now(),...o});ch=true};
  for(const w of want){if(novs.some(n=>n.id===w.id)||novSeen[w.id])continue;novSeen[w.id]=1;add({...w,auto:true})}
+ for(const k of sucCambios){const id='cfg:'+k.id;if(novSeen[id])continue;novSeen[id]=1;ch=true;if(first)continue;const x=sucs.find(q=>q.id===k.suc);add({id,t:'cfg',titulo:(x?x.nombre:'Una sucursal')+' '+k.texto,det:'Cambio en la configuración de la sucursal',go:['branch',k.suc]})}
  const gn=[];for(const c of db.clients)if(c.branch&&c.branch.gone){const id='gone:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)gn.push(c)}}
  const nc=[];for(const c of db.clients)if(c.branch){const id='cli:'+c.id;if(!novSeen[id]){novSeen[id]=1;ch=true;if(!first)nc.push(c)}}
  for(const c of gn)add({id:'gone:'+c.id,t:'cli',titulo:(c.branch.name||'La sucursal')+' eliminó a '+c.name,det:'Sigue aquí porque tiene facturas. Puedes eliminarlo desde su ficha.',go:['client',c.id]});
@@ -813,7 +815,7 @@ function novScan(){
  if(!first&&novs.filter(n=>!n.leido&&!n.arch&&n.t!=='app').length>un0)snd('aviso');
  if(ch){novSave();novBell();if(view[0]==='news')render()}else novBell();
 }
-const NOVI={pay:'💰',rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',ven:'⏰',ret:'⏳'};
+const NOVI={pay:'💰',rep:'💬',cmp:'🎁',bd:'🎂',rev:'🧾',app:'🆕',req:'📥',rem:'💵',av:'📣',cli:'👤',cfg:'⚙️',ven:'⏰',ret:'⏳'};
 const hace=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'ahora':m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
 let novDel=null;
 V.news=()=>{
