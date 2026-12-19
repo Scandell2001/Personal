@@ -517,11 +517,12 @@ async function syncBranchClients(force){
   for(const x of d.clientes){
    ids.add(x.id);
    const br={id:x.sucursal,name:x.sucursalNombre||''},c=db.clients.find(k=>k.id===x.id);
-   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',country:x.pais||'CU',branch:br});changed=true}
+   if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',country:x.pais||'CU',municipio:x.municipio||'',prov:x.provincia||'',branch:br});changed=true}
    else if(c.branch&&(c.name!==x.nombre||c.phone!==x.telefono||c.branch.id!==br.id||c.branch.name!==br.name)){c.name=x.nombre;c.phone=x.telefono;c.branch=br;changed=true}
   }
   for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&x.pais&&(c.country||'CU')!==x.pais){c.country=x.pais;changed=true}if(c&&c.branch&&x.idioma&&c.lang!==x.idioma){c.lang=x.idioma;changed=true}}
   for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&(c.birthday||'')!==(x.cumple||'')){c.birthday=x.cumple||'';changed=true}}
+  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&((c.municipio||'')!==(x.municipio||'')||(c.prov||'')!==(x.provincia||''))){c.municipio=x.municipio||'';c.prov=x.provincia||'';changed=true}}
   const before=db.clients.length;
   db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
   if(db.clients.length!==before)changed=true;
@@ -551,6 +552,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9ze',titulo:'Puntos y clientes por punto en cada sucursal',det:'En la ficha de cada sucursal, sección «Puntos y clientes por punto»: ves los puntos que atiende y qué clientes viven en el municipio de cada uno. Los que no coinciden con ningún punto salen en «Sin punto asignado».'},
  {id:'app:0.10.9zf',titulo:'Te avisamos cuando una sucursal cambia su configuración',det:'Cuando una sucursal cambie su punto de atención, sus otros puntos, su tasa, sus reglas de cobro, su PIN o similares, te llega un aviso en la campana (⚙️). Nunca incluye el PIN ni datos privados.'},
  {id:'app:0.10.9zg',titulo:'Varias sucursales en la misma provincia',det:'Ya puedes crear varias sucursales que atiendan la misma provincia o el mismo municipio; se quitó el aviso «ya la atiende…». El cliente va a la sucursal que tenga un punto de atención en su municipio (principal u otros puntos); si ninguna lo tiene, va a la más antigua de esa provincia. Al registrarse, el cliente ve todas las sucursales de su provincia.'},
  {id:'app:0.10.9zh',titulo:'La dirección exacta de cada sucursal es decisión suya',det:'Ahora la dirección exacta (calle y número) de una sucursal solo se muestra a sus clientes y a ti si la propia sucursal marca «Mostrar mi dirección exacta» en su app. Si no, ves solo el municipio y la provincia. Las direcciones que ya estaban guardadas quedan ocultas hasta que la sucursal decida mostrarlas. En tu formulario de sucursal ya no se escribe la dirección.'},

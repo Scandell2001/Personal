@@ -134,6 +134,13 @@ V.branch=id=>{
  <div><label for="tm1">Marítimo: cobra al cliente (USD)</label><input id="tm1" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).cliente)||350)/100}"></div>
  <div><label for="tm2">Marítimo: te debe (USD)</label><input id="tm2" inputmode="decimal" value="${(((x&&x.tarifas&&x.tarifas.sea||{}).deuda)??250)/100}"></div></div>
 `)}
+ ${x?bd('bz','Puntos y clientes por punto',(()=>{
+  const pts=[x.punto,...(x.puntos||[])].filter(q=>q&&q.municipio),cl=db.clients.filter(c=>c.branch&&c.branch.id===x.id),usados=new Set();
+  const same=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+  const lista=a=>a.length?`<ul style="margin:6px 0 10px;padding-left:18px">${a.map(c=>`<li><button type="button" data-zc="${esc(c.id)}" style="background:none;border:0;box-shadow:none;padding:2px 0;color:inherit;font:inherit;text-decoration:underline;min-height:0;width:auto">${esc(c.name)}</button></li>`).join('')}</ul>`:'<small class="muted">Ningún cliente por ahora.</small>';
+  const bloques=pts.map(q=>{const m=cl.filter(c=>same(c.municipio,q.municipio)&&(!c.prov||!q.provincia||same(c.prov,q.provincia)));m.forEach(c=>usados.add(c.id));return `<div class="line"><b>📍 ${esc(q.municipio)}${q.provincia?', '+esc(q.provincia):''}</b><small style="display:block">${q.telefono?'Tel. '+esc(q.telefono):''}${q.horario?' · '+esc(q.horario):''}</small><small>${m.length} cliente${m.length===1?'':'s'}</small>${lista(m)}</div>`}).join('');
+  const resto=cl.filter(c=>!usados.has(c.id));
+  return (pts.length?bloques:'<p class="muted">Esta sucursal todavía no tiene punto de atención con municipio.</p>')+`<div class="line"><b>Sin punto asignado</b><small style="display:block">Clientes cuyo municipio no coincide con ninguno de sus puntos, o que no lo tienen anotado.</small><small>${resto.length} cliente${resto.length===1?'':'s'}</small>${lista(resto)}</div>`+`<small class="muted">Total: ${cl.length} cliente${cl.length===1?'':'s'}.</small>`})()):''}
  ${bd('bp','Provincias que atiende',`
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
  <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por la sucursal. Varias sucursales pueden atender la misma provincia: el cliente va a la que tenga un punto de atención en su municipio; si no hay una, a la más antigua de esa provincia.</p>
@@ -263,6 +270,7 @@ V.branch=id=>{
   try{await reqCall('/api/dueno/peticion',{id:p.id,estado:'hecha',respuesta:r?r.value:''})}catch(e){return toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}
   db.invoices.splice(db.invoices.indexOf(inv),1);save();if(!isShip(inv))reqClean(inv.reqId);toast('Factura eliminada y sucursal avisada.');await loadSucs();go('branch',x.id);
  }));
+ app.querySelectorAll('[data-zc]').forEach(b=>b.onclick=()=>go('client',b.dataset.zc));
  app.querySelectorAll('[data-pd],[data-px]').forEach(b=>b.onclick=async()=>{const id=b.dataset.pd||b.dataset.px,r=app.querySelector(`[data-pr="${id}"]`);b.disabled=true;try{await reqCall('/api/dueno/peticion',{id,estado:b.dataset.pd?'hecha':'rechazada',respuesta:r?r.value:''});toast('Respuesta enviada a la sucursal.');await loadSucs();go('branch',x.id)}catch(e){b.disabled=false;toast(e instanceof TypeError?'No hubo conexión con el servidor.':e.message)}});
  if(x){
   $('#bnp').onclick=()=>{
