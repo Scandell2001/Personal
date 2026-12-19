@@ -365,6 +365,7 @@ V.client=id=>{
  <label for="n">Nombre</label><input id="n" value="${esc(c.name)}" ${c.branch?'readonly':''}>
  <label for="nk">Apodo (opcional)</label><input id="nk" value="${esc(c.nick)}">
  <label><input type="checkbox" id="nu" ${c.useNick?'checked':''}>Usar el apodo en facturas nuevas, mensajes y su app</label>
+ ${c.branch&&c.lang?`<p class="muted" style="margin:0 0 8px">🌐 Idioma de su app: <b>${c.lang==='en'?'English':'Español'}</b></p>`:''}
  <label for="pais">País ${flagOf(countryOf(c))}</label><select id="pais">${PAISES_D.map(x=>`<option value="${x[0]}" ${x[0]===countryOf(c)?'selected':''}>${flagOf(x[0])} ${esc(x[1])}</option>`).join('')}</select>
  <label for="p">Teléfono</label><input id="p" type="tel" value="${esc(c.phone)}" ${c.branch?'readonly':''}>
  <label for="a">Dirección</label><textarea id="a" rows="2">${esc(c.address)}</textarea>

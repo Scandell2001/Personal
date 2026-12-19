@@ -520,7 +520,7 @@ async function syncBranchClients(force){
    if(!c){db.clients.push({id:x.id,name:x.nombre,nick:'',useNick:false,phone:x.telefono,address:'',email:'',vip:false,vipSince:'',airPrice:'',seaPrice:'',birthday:x.cumple||'',country:x.pais||'CU',branch:br});changed=true}
    else if(c.branch&&(c.name!==x.nombre||c.phone!==x.telefono||c.branch.id!==br.id||c.branch.name!==br.name)){c.name=x.nombre;c.phone=x.telefono;c.branch=br;changed=true}
   }
-  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&x.pais&&(c.country||'CU')!==x.pais){c.country=x.pais;changed=true}}
+  for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&x.pais&&(c.country||'CU')!==x.pais){c.country=x.pais;changed=true}if(c&&c.branch&&x.idioma&&c.lang!==x.idioma){c.lang=x.idioma;changed=true}}
   for(const x of d.clientes){const c=db.clients.find(k=>k.id===x.id);if(c&&c.branch&&(c.birthday||'')!==(x.cumple||'')){c.birthday=x.cumple||'';changed=true}}
   const before=db.clients.length;
   db.clients=db.clients.filter(c=>!c.branch||ids.has(c.id)||db.invoices.some(i=>i.clientId===c.id));
@@ -551,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9zk',titulo:'Idioma del cliente y «Sin cargo por transferencia»',det:'En la ficha de un cliente de sucursal ahora ves el idioma de su app (Español o English). Además, cada sucursal puede activar «Sin cargo por transferencia» en su Cuenta: sus clientes dejan de pagar ese cargo extra, y tus facturas de esos clientes ya lo respetan.'},
  {id:'app:0.10.9zl',titulo:'Iconos nuevos en blanco y negro',det:'Las apps de clientes y de sucursales estrenan icono: una bolsa con un globo (clientes) y una tienda con un globo (sucursales). Es el icono neutro de las APK y de las apps instaladas desde el navegador cuando la sucursal no tiene logo propio.'},
  {id:'app:0.10.9zm',titulo:'Iconos neutros en las apps de Android',det:'Las apps de Android de clientes y de sucursales ya no llevan tu logo: la de clientes usa una bolsa y la de sucursales una tienda. Quien quiera el icono de su sucursal puede instalarla desde el navegador (Añadir a pantalla de inicio).'},
  {id:'app:0.10.9zn',titulo:'🔔 Avisos en el teléfono para clientes (iPhone y Chrome)',det:'Tus clientes pueden activar los avisos en Cuenta → «Avisos en el teléfono». Les llegan cuando su pedido avanza o responde su sucursal. En iPhone deben instalar antes la app en la pantalla de inicio. Está en «Lo que viene» como disponible.'},
