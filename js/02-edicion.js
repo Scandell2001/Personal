@@ -551,6 +551,7 @@ const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
+ {id:'app:0.10.9zh',titulo:'La dirección exacta de cada sucursal es decisión suya',det:'Ahora la dirección exacta (calle y número) de una sucursal solo se muestra a sus clientes y a ti si la propia sucursal marca «Mostrar mi dirección exacta» en su app. Si no, ves solo el municipio y la provincia. Las direcciones que ya estaban guardadas quedan ocultas hasta que la sucursal decida mostrarlas. En tu formulario de sucursal ya no se escribe la dirección.'},
  {id:'app:0.10.9zi',titulo:'Una sucursal puede tener varios puntos de atención',det:'Cada sucursal puede añadir hasta 4 puntos más además del principal (por ejemplo La Lisa en La Habana y Bauta en Artemisa) desde su app, en Cuenta → «Otros puntos de atención». Tú los ves en la lista de sucursales. Para que pueda poner un punto en otra provincia, esa provincia debe estar en las provincias de la sucursal (Ajustes → Sucursales). Al registrarse, el cliente ve los puntos de su provincia.'},
  {id:'app:0.10.9zj',titulo:'Las sucursales saben qué pasó con su propuesta',det:'Al aceptar o rechazar una propuesta de lista negra hecha por una sucursal, ella recibe un aviso (y notificación si la tiene activada).'},
  {id:'app:0.10.9zk',titulo:'Idioma del cliente y «Sin cargo por transferencia»',det:'En la ficha de un cliente de sucursal ahora ves el idioma de su app (Español o English). Además, cada sucursal puede activar «Sin cargo por transferencia» en su Cuenta: sus clientes dejan de pagar ese cargo extra, y tus facturas de esos clientes ya lo respetan.'},
@@ -916,8 +917,8 @@ V.branches=async()=>{
   <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="font-size:16px">${esc(x.nombre)}${x.prueba?' <span class="chip" style="background:#ece8fb;color:#4b3aa6">PRUEBA</span>':''}</b>${c.remesasPendientes?`<span class="chip Pendiente">${c.remesasPendientes} por confirmar</span>`:''}</div>
   <small>${esc(x.provincias.join(', ')||'Sin provincias')} · ${esc(x.telefono)}</small>
   ${x.tasa?`<small>1 USD = ${esc(String(x.tasa))} CUP</small>`:''}
-  <small>${x.punto&&x.punto.completo?'📍 '+esc(x.punto.municipio)+' · '+esc(x.punto.direccion):'⚠️ Aún no puso su dirección y contacto'}</small>
-  ${(x.puntos||[]).filter(q=>q.completo).map(q=>`<small>📍 ${esc(q.municipio)}${q.provincia?', '+esc(q.provincia):''} · ${esc(q.direccion)}</small>`).join('')}
+  <small>${x.punto&&x.punto.completo?'📍 '+esc(x.punto.municipio)+(x.punto.provincia?', '+esc(x.punto.provincia):'')+(x.punto.direccion?' · '+esc(x.punto.direccion):''):'⚠️ Aún no puso su municipio y contacto'}</small>
+  ${(x.puntos||[]).filter(q=>q.completo).map(q=>`<small>📍 ${esc(q.municipio)}${q.provincia?', '+esc(q.provincia):''}${q.direccion?' · '+esc(q.direccion):''}</small>`).join('')}
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;text-align:left">
    <div><small>Te debe</small><b>${usd(c.saldo||0)}</b></div>
    <div><small>Clientes</small><b>${x.nClientes||0}</b></div>
