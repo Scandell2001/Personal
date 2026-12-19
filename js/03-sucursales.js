@@ -136,7 +136,7 @@ V.branch=id=>{
 `)}
  ${bd('bp','Provincias que atiende',`
  <div id="bpv">${PROVS.map(v=>`<label style="display:block;margin:6px 0"><input type="checkbox" value="${esc(v)}" ${x&&x.provincias.includes(v)?'checked':''}>${esc(v)}</label>`).join('')}</div>
- <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por la sucursal.</p>
+ <p class="muted">Los clientes que elijan esas provincias al hacer un pedido pasan primero por la sucursal. Varias sucursales pueden atender la misma provincia: el cliente va a la que tenga un punto de atención en su municipio; si no hay una, a la más antigua de esa provincia.</p>
 `)}
  <div class="actions"><button id="sbk">Volver</button><button class="pri" id="bs">${x?'Guardar':'Crear sucursal'}</button>${x?'<button class="wide" id="bnp">Generar PIN nuevo</button><button class="del wide" id="bdel">Eliminar sucursal</button>':''}</div><div id="bmsg"></div>`;
  app.querySelectorAll('details[data-bb]').forEach(d=>d.ontoggle=()=>{brSt[d.dataset.bb]=d.open});
