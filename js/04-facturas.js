@@ -305,6 +305,7 @@ V.inv=async id=>{
  const t=calc(inv),c=cli(inv),st=status(inv);
  const ord=orderOf(inv);
  const o=ord?(ord.order||(ord.order={status:ORDER[0],tracking:'',note:''})):{status:ORDER[0],tracking:'',note:''};
+ if(ord&&!o.agencyId&&agDefault())o.agencyId=agDefault().id;
  const sh=ord&&shipOf(ord);
  const m=money(inv);
  if(view[0]!=='inv'||view[1]!==id)return;
@@ -334,7 +335,7 @@ V.inv=async id=>{
  ${isShip(inv)?'':storeCost(inv).shared?`<p>Tu parte en las compras en tienda: ${usd(storeCost(inv).cents)}</p>`:`<label for="cs">Lo que te cobró la tienda (USD)</label><input id="cs" inputmode="decimal" value="${esc(inv.costStore)}">`}
  <p class="note" id="gain"></p>
  ${ord?`<div class="actions">${isShip(inv)?`<button class="wide" id="goo">Ver pedido ${esc(ord.number)}</button>`:sh?`<button class="wide" id="gos">Ver factura de envío ${esc(sh.number)}</button>`:inv.cancelled?'':'<button class="gold wide" id="mks">Crear factura de envío</button>'}</div>`:''}
- ${ord&&ord.clientId&&findClient(ord.clientId)?(giftAsk&&giftAsk.invId===ord.id?`<div class="card" style="border:2px solid var(--gold)"><b>Recibido en Cuba</b><small>¿Quieres añadir un regalo para el cliente junto con su pedido?</small></div>${giftForm(ord.clientId,ord.id)}`:`<div class="actions"><button class="wide" id="gadd">🎁 Añadir un regalo a este pedido</button></div>`):''}
+ ${ord&&isShip(inv)&&ord.clientId&&findClient(ord.clientId)?(giftAsk&&giftAsk.invId===ord.id?`<div class="card" style="border:2px solid var(--gold)"><b>Recibido en Cuba</b><small>¿Quieres añadir un regalo para el cliente junto con su pedido?</small></div>${giftForm(ord.clientId,ord.id)}`:`<div class="actions"><button class="wide" id="gadd">🎁 Añadir un regalo a este pedido</button></div>`):''}
  ${ord?`<h3>Seguimiento del pedido</h3>
  ${o.arrived?`<label for="ar">Recibido en Cuba el</label><input id="ar" type="date" value="${esc(o.arrived)}"><p>Demoró ${dayText(days(ord.date,o.arrived))||'(revisa la fecha)'}.</p>`:'<div class="actions"><button class="pri wide" id="got">Marcar como recibido hoy</button></div>'}
  <label for="os">¿Dónde está?</label><select id="os">${ORDER.map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select>
@@ -544,7 +545,7 @@ V.inv=async id=>{
  if($('#goo'))$('#goo').onclick=()=>go('inv',ord.id);
  if($('#gos'))$('#gos').onclick=()=>go('inv',sh.id);
  if($('#mks'))$('#mks').onclick=()=>newShip(ord.id);
- if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<5)o.status=ORDER[5];delete o.pMin;delete o.pMax;freezeProm(ord);giftAsk={invId:ord.id};save();render()};
+ if($('#got'))$('#got').onclick=()=>{o.arrived=today();if(ORDER.indexOf(o.status)<5)o.status=ORDER[5];delete o.pMin;delete o.pMax;freezeProm(ord);save();render()};
  if($('#gadd'))$('#gadd').onclick=()=>{giftAsk={invId:ord.id};render()};
  if(ord&&$('#gok'))bindGiftForm(ord.clientId,ord.id,()=>{giftAsk=null;render()});
  if($('#ar'))$('#ar').onchange=e=>{o.arrived=e.target.value;delete o.pMin;delete o.pMax;freezeProm(ord);save();render()};
