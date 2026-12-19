@@ -339,7 +339,7 @@ async function brandLogo(c){
 }
 const PAYSEL=['Zelle','PayPal','Efectivo USD','Efectivo CUP','Transferencia CUP'];
 const payKeep=(m,sel)=>!sel||!sel.length||sel.some(s=>m===s||m.startsWith(s));
-const transferPct=inv=>{if(inv&&inv.sinCargoT)return 0;if(inv&&inv.clientId){const c=db.clients.find(x=>x.id===inv.clientId),b=c&&c.branch&&(typeof sucs!=='undefined'?sucs:[]).find(x=>x.id===c.branch.id);if(b&&b.sinCargoT)return 0}const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
+const transferPct=inv=>{if(inv&&inv.sinCargoT)return 0;if(inv&&inv.clientId){const c=db.clients.find(x=>x.id===inv.clientId),b=c&&c.branch&&(typeof sucs!=='undefined'?sucs:[]).find(x=>x.id===c.branch.id);if(b&&b.sinCargoT)return 0;if(b&&typeof b.cargoT==='number')return b.cargoT}const v=num(db.s.transferPct);return v>0&&v<=100?v:0};
 function accountLines(c,sel,cup,inv){
  const ct=brandOf(c).contact;
  return METHODS.map(m=>({m,info:((db.accounts[m]||'').trim()+(((db.s.holders||{})[m]||'').trim()?'\nTitular: '+db.s.holders[m].trim():'')).trim()})).filter(a=>a.info&&payKeep(a.m,sel)).map(a=>{
