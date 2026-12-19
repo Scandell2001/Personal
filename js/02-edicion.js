@@ -546,16 +546,21 @@ async function loadSucs(){
 /* ---- Novedades del dueño (campana del encabezado) ---- */
 const NOVK='scandell-novs';
 let novs=[],novSeen={},novF='nuevas';
+let novC='todas';
+/* categoría de cada novedad: «Mi app» (novedades de mi propia app), «Sucursales» (todo lo que viene de sucursales o de su app) y «Clientes» (lo de mis clientes y de su app) */
+const NOV_SUC=new Set(['cli','rem','pet','av','cfg']);
+const novCat=n=>n.t==='app'?(n.part||'app'):(NOV_SUC.has(n.t)||(n.t==='rep'&&/\(sucursal\)/.test(n.titulo||'')))?'suc':'cli';
 try{const d=JSON.parse(read(NOVK)||'{}');novs=d.l||[];novSeen=d.s||{}}catch(e){}
 const novSave=()=>{write(NOVK,JSON.stringify({l:novs.slice(-200),s:novSeen}))};
 const novUn=()=>novs.filter(n=>!n.leido&&!n.arch).length;
 function novBell(){const b=$('#hnov'),e=$('#hnb');if(!b)return;const n=novUn();e.hidden=!n;e.textContent=n>99?'99+':n;b.classList.toggle('ring',n>0);b.setAttribute('aria-label',n?`Novedades: ${n} sin leer`:'Novedades')}
 /* lo nuevo de la app, para que quede en tu campana (se agrega una sola vez por versión) */
 const APP_NEWS=[
- {id:'app:0.10.9zd',titulo:'Mover clientes entre sucursales',det:'En la ficha de una sucursal, sección «Puntos y clientes por punto»: marca clientes, elige la sucursal (o tu atención directa) y confirma. Lo ya hecho se queda donde estaba; lo nuevo va a la nueva sucursal. Las sucursales reciben un aviso.'},
- {id:'app:0.10.9ze',titulo:'Puntos y clientes por punto en cada sucursal',det:'En la ficha de cada sucursal, sección «Puntos y clientes por punto»: ves los puntos que atiende y qué clientes viven en el municipio de cada uno. Los que no coinciden con ningún punto salen en «Sin punto asignado».'},
- {id:'app:0.10.9zf',titulo:'Te avisamos cuando una sucursal cambia su configuración',det:'Cuando una sucursal cambie su punto de atención, sus otros puntos, su tasa, sus reglas de cobro, su PIN o similares, te llega un aviso en la campana (⚙️). Nunca incluye el PIN ni datos privados.'},
- {id:'app:0.10.9zg',titulo:'Varias sucursales en la misma provincia',det:'Ya puedes crear varias sucursales que atiendan la misma provincia o el mismo municipio; se quitó el aviso «ya la atiende…». El cliente va a la sucursal que tenga un punto de atención en su municipio (principal u otros puntos); si ninguna lo tiene, va a la más antigua de esa provincia. Al registrarse, el cliente ve todas las sucursales de su provincia.'},
+ {id:'app:0.10.9zc',titulo:'Novedades en pestañas',det:'Arriba de Novedades ahora puedes elegir entre Todas, Mi app, Sucursales y Clientes. «Marcar todas como leídas» y «Vaciar el archivo» actúan solo sobre la pestaña que estás viendo.'},
+ {id:'app:0.10.9zd',part:'suc',titulo:'Mover clientes entre sucursales',det:'En la ficha de una sucursal, sección «Puntos y clientes por punto»: marca clientes, elige la sucursal (o tu atención directa) y confirma. Lo ya hecho se queda donde estaba; lo nuevo va a la nueva sucursal. Las sucursales reciben un aviso.'},
+ {id:'app:0.10.9ze',part:'suc',titulo:'Puntos y clientes por punto en cada sucursal',det:'En la ficha de cada sucursal, sección «Puntos y clientes por punto»: ves los puntos que atiende y qué clientes viven en el municipio de cada uno. Los que no coinciden con ningún punto salen en «Sin punto asignado».'},
+ {id:'app:0.10.9zf',part:'suc',titulo:'Te avisamos cuando una sucursal cambia su configuración',det:'Cuando una sucursal cambie su punto de atención, sus otros puntos, su tasa, sus reglas de cobro, su PIN o similares, te llega un aviso en la campana (⚙️). Nunca incluye el PIN ni datos privados.'},
+ {id:'app:0.10.9zg',part:'suc',titulo:'Varias sucursales en la misma provincia',det:'Ya puedes crear varias sucursales que atiendan la misma provincia o el mismo municipio; se quitó el aviso «ya la atiende…». El cliente va a la sucursal que tenga un punto de atención en su municipio (principal u otros puntos); si ninguna lo tiene, va a la más antigua de esa provincia. Al registrarse, el cliente ve todas las sucursales de su provincia.'},
  {id:'app:0.10.9zh',titulo:'La dirección exacta de cada sucursal es decisión suya',det:'Ahora la dirección exacta (calle y número) de una sucursal solo se muestra a sus clientes y a ti si la propia sucursal marca «Mostrar mi dirección exacta» en su app. Si no, ves solo el municipio y la provincia. Las direcciones que ya estaban guardadas quedan ocultas hasta que la sucursal decida mostrarlas. En tu formulario de sucursal ya no se escribe la dirección.'},
  {id:'app:0.10.9zi',titulo:'Una sucursal puede tener varios puntos de atención',det:'Cada sucursal puede añadir hasta 4 puntos más además del principal (por ejemplo La Lisa en La Habana y Bauta en Artemisa) desde su app, en Cuenta → «Otros puntos de atención». Tú los ves en la lista de sucursales. Para que pueda poner un punto en otra provincia, esa provincia debe estar en las provincias de la sucursal (Ajustes → Sucursales). Al registrarse, el cliente ve los puntos de su provincia.'},
  {id:'app:0.10.9zj',titulo:'Las sucursales saben qué pasó con su propuesta',det:'Al aceptar o rechazar una propuesta de lista negra hecha por una sucursal, ella recibe un aviso (y notificación si la tiene activada).'},
@@ -800,7 +805,7 @@ function novScan(){
  for(const x of sucs){const n=(x.cuenta&&x.cuenta.remesasPendientes)||0;if(n)want.push({id:'rem:'+x.id+':'+n,t:'rem',titulo:`${n} remesa${n>1?'s':''} por confirmar`,det:x.nombre+' · dime si te llegó',go:['branches']})}
  if(avNuevos)want.push({id:'av:'+avNuevos,t:'av',titulo:`${avNuevos} respuesta${avNuevos>1?'s':''} nueva${avNuevos>1?'s':''} a tus avisos`,det:'Lecturas, votos y mensajes de las sucursales',go:['notices']});
  let ch=false;const ids=new Set(want.map(w=>w.id)),n0=novs.length;
- for(const a of APP_NEWS)if(!novSeen[a.id]){novSeen[a.id]=1;novs.push({leido:false,arch:false,ts:Date.now(),t:'app',id:a.id,titulo:a.titulo,det:a.det,go:['settings']});ch=true}
+ for(const a of APP_NEWS)if(!novSeen[a.id]){novSeen[a.id]=1;novs.push({leido:false,arch:false,ts:Date.now(),t:'app',id:a.id,titulo:a.titulo,det:a.det,part:a.part||'app',go:['settings']});ch=true}
  /* una alerta automática que ya no aplica NO se borra: pasa leída al Archivo (se conserva 30 días) */
  for(const n of novs)if(n.auto&&!ids.has(n.id)&&!n.done){n.done=true;n.leido=true;n.arch=true;n.dts=Date.now();ch=true}
  novs=novs.filter(n=>!(n.done&&Date.now()-(n.dts||n.ts)>30*864e5));if(novs.length!==n0)ch=true;
@@ -824,9 +829,13 @@ let novDel=null;
 V.news=()=>{
  const arch=novF==='arch';
  if(novs.some(n=>n.leido&&!n.arch)){novs.forEach(n=>{if(n.leido)n.arch=true});novSave()}
- const nN=novs.filter(n=>!n.arch).length,nA=novs.filter(n=>n.arch).length;
- const list=novs.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
+ const inC=n=>novC==='todas'||novCat(n)===novC,vis=novs.filter(inC);
+ const nN=vis.filter(n=>!n.arch).length,nA=vis.filter(n=>n.arch).length;
+ const list=vis.filter(n=>!!n.arch===arch).sort((a,b)=>b.ts-a.ts);
+ const cn=k=>novs.filter(n=>!n.arch&&(k==='todas'||novCat(n)===k)).length;
+ const CT=[['todas','Todas'],['app','Mi app'],['suc','Sucursales'],['cli','Clientes']];
  app.innerHTML=`<h2>Novedades</h2>
+ <div class="seg" role="group" aria-label="Categoría">${CT.map(([k,t])=>`<button data-nc="${k}" class="${novC===k?'on':''}" aria-pressed="${novC===k}">${t}${cn(k)?' ('+cn(k)+')':''}</button>`).join('')}</div>
  <div class="seg"><button data-nf="nuevas" class="${arch?'':'on'}">Novedades (${nN})</button><button data-nf="arch" class="${arch?'on':''}">Archivo (Leídas) (${nA})</button></div>
  ${list.length?`<div class="nvtop">${arch?'<button id="nvac">Vaciar el archivo</button>':'<button id="nall">Marcar todas como leídas</button>'}</div>`:''}
  ${list.map(n=>`<div class="nv${n.leido?'':' un'}"><button class="nvm" data-o="${esc(n.id)}"><i>${NOVI[n.t]||'🔔'}</i><div><b>${esc(n.titulo)}</b><small>${esc(n.det||'')}</small><small>${hace(n.ts)}</small></div></button>
@@ -834,11 +843,12 @@ V.news=()=>{
  const sv=()=>{novSave();novBell();render()};
  const by=id=>novs.find(n=>n.id===id);
  app.querySelectorAll('[data-nf]').forEach(b=>b.onclick=()=>{novF=b.dataset.nf;novDel=null;render()});
+ app.querySelectorAll('[data-nc]').forEach(b=>b.onclick=()=>{novC=b.dataset.nc;novDel=null;render()});
  app.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.o);if(!n)return;n.leido=true;n.arch=true;novSave();novBell();backTo=['news'];go(...n.go)});
  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const n=by(b.dataset.t);n.leido=true;n.arch=true;sv()});
  app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const id=b.dataset.d;if(novDel!==id){novDel=id;render();return}novs=novs.filter(n=>n.id!==id);novDel=null;sv()});
- const al=$('#nall');if(al)al.onclick=()=>{novs.forEach(n=>{n.leido=true;n.arch=true});sv()};
- const vc=$('#nvac');if(vc)vc.onclick=()=>{novs=novs.filter(n=>!n.arch);sv()};
+ const al=$('#nall');if(al)al.onclick=()=>{novs.filter(inC).forEach(n=>{n.leido=true;n.arch=true});sv()};
+ const vc=$('#nvac');if(vc)vc.onclick=()=>{novs=novs.filter(n=>!(n.arch&&inC(n)));sv()};
 };
 let avF='todos',avO='recientes',avOpenC=null;
 V.notices=async()=>{
